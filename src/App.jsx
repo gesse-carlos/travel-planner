@@ -1,0 +1,707 @@
+import React, { useEffect, useId, useMemo, useState } from 'react';
+
+const STORAGE_KEY = 'rota-trip-planner-v1';
+
+const countryStyles = {
+  flight: { color: '#d8d8ca', ink: '#53625b' },
+  uk: { color: '#1d4565', ink: '#fff' },
+  fr: { color: '#354f9e', ink: '#fff' },
+  nl: { color: '#d76c38', ink: '#fff' },
+  ch: { color: '#db3d42', ink: '#fff' },
+  it: { color: '#27805a', ink: '#fff' },
+};
+const countryNames = { uk: 'Reino Unido', fr: 'França', nl: 'Países Baixos', ch: 'Suíça', it: 'Itália' };
+const countryAliases = {
+  uk: ['reino unido', 'united kingdom', 'uk'],
+  fr: ['frança', 'france', 'fr'],
+  nl: ['países baixos', 'holanda', 'netherlands', 'nl'],
+  ch: ['suíça', 'switzerland', 'ch'],
+  it: ['itália', 'italia', 'italy', 'it'],
+};
+const countryMatches = (stop, country) => countryAliases[stop.country]?.includes(country?.trim().toLowerCase());
+const findDestinationStop = (stops, city, country) => {
+  const destinations = stops.filter((stop) => stop.type !== 'flight');
+  return destinations.find((stop) => [stop.city, stop.name].some((place) => place?.toLowerCase() === city?.toLowerCase()))
+    || destinations.find((stop) => countryMatches(stop, country));
+};
+
+const initialState = {
+  trip: {
+    name: 'Eurotrip 2027',
+    startDate: '2027-11-26',
+    totalDays: 21,
+    budgetCurrency: 'BRL',
+    travelers: ['Você', 'Viajante 2'],
+  },
+  dayNotes: {},
+  comments: [],
+  stops: [
+    { id: 'out', name: 'Voo de ida', city: 'Brasil → Londres', country: 'flight', days: 1, type: 'flight' },
+    { id: 'london', name: 'Londres', city: 'Londres', country: 'uk', days: 4, type: 'destination' },
+    { id: 'france', name: 'França', city: 'França', country: 'fr', days: 3, type: 'destination' },
+    { id: 'amsterdam', name: 'Amsterdã', city: 'Amsterdã', country: 'nl', days: 3, type: 'destination' },
+    { id: 'switzerland', name: 'Suíça', city: 'Suíça', country: 'ch', days: 1, type: 'destination' },
+    { id: 'milan', name: 'Milão e bate-voltas', city: 'Milão', country: 'it', days: 3, type: 'destination' },
+    { id: 'rome', name: 'Roma', city: 'Roma', country: 'it', days: 5, type: 'destination' },
+    { id: 'back', name: 'Retorno ao Brasil', city: 'Roma → Brasil', country: 'flight', days: 1, type: 'flight' },
+  ],
+  activities: [
+    { id: 'idea-1', name: 'Passeio pelo centro histórico', city: 'Londres', country: 'Reino Unido', category: 'Passeio', date: '', time: '', price: '', currency: 'EUR', priority: 'Média', link: '', notes: 'Ideia demonstrativa — confirme horários e valores.' },
+    { id: 'idea-2', name: 'Restaurante para pesquisar', city: 'Roma', country: 'Itália', category: 'Gastronomia', date: '', time: '', price: '', currency: 'EUR', priority: 'Média', link: '', notes: 'Adicione o endereço e a reserva quando escolher.' },
+  ],
+  stays: [],
+  transports: [],
+  reservations: [],
+  budgets: [],
+  prepTasks: [
+    { id: 'p1', text: 'Verificar validade do passaporte e requisitos de entrada', category: 'Documentos', done: false },
+    { id: 'p2', text: 'Pesquisar seguro-viagem e guardar a apólice', category: 'Documentos', done: false },
+    { id: 'p3', text: 'Confirmar voos, hospedagens e transportes', category: 'Reservas', done: false },
+    { id: 'p4', text: 'Planejar bagagem e transporte local', category: 'Preparação', done: false },
+    { id: 'p5', text: 'Baixar mapas offline e salvar contatos de emergência', category: 'Preparação', done: false },
+    { id: 'p6', text: 'Conferir meios de pagamento, moeda e conectividade', category: 'Preparação', done: false },
+  ],
+  packingTasks: [
+    ...['Documentos', 'Cartões e carteira', 'Celular e carregadores', 'Adaptadores', 'Roupas adequadas ao clima', 'Calçados confortáveis', 'Higiene pessoal', 'Medicamentos de uso pessoal', 'Mochila', 'Garrafa reutilizável'].map((text, index) => ({ id: `b${index}`, text, category: 'Bagagem', done: false })),
+  ],
+  documents: [],
+};
+
+const navItems = [
+  { id: 'overview', label: 'Visão geral', icon: 'grid' },
+  { id: 'schedule', label: 'Cronograma', icon: 'calendar' },
+  { id: 'itinerary', label: 'Roteiro diário', icon: 'list' },
+  { id: 'places', label: 'Lugares e atividades', icon: 'pin' },
+  { id: 'stays', label: 'Hospedagens', icon: 'bed' },
+  { id: 'transport', label: 'Transportes', icon: 'train' },
+  { id: 'budget', label: 'Orçamento', icon: 'wallet' },
+  { id: 'reservations', label: 'Reservas', icon: 'ticket' },
+  { id: 'checklists', label: 'Checklists', icon: 'check' },
+  { id: 'documents', label: 'Documentos e notas', icon: 'file' },
+];
+
+const fmtDate = (date, options = { day: '2-digit', month: 'short' }) => {
+  if (!date) return '—';
+  return new Intl.DateTimeFormat('pt-BR', options).format(new Date(`${date}T12:00:00`)).replace('.', '');
+};
+const addDays = (date, count) => {
+  const result = new Date(`${date}T12:00:00`);
+  result.setDate(result.getDate() + count);
+  return `${result.getFullYear()}-${String(result.getMonth() + 1).padStart(2, '0')}-${String(result.getDate()).padStart(2, '0')}`;
+};
+const dayDiff = (first, last) => Math.round((new Date(`${last}T12:00:00`) - new Date(`${first}T12:00:00`)) / 86400000) + 1;
+const currency = (amount, code = 'BRL') => {
+  if (amount === '' || amount == null || Number.isNaN(Number(amount))) return '—';
+  try { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: code }).format(Number(amount)); }
+  catch { return `${code} ${Number(amount).toLocaleString('pt-BR')}`; }
+};
+const newId = () => `item-${Date.now()}-${Math.random().toString(16).slice(2, 7)}`;
+
+function Icon({ name, size = 18 }) {
+  const paths = {
+    grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
+    list: <><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></>,
+    pin: <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>,
+    bed: <><path d="M3 19V6M3 17h18v2M5 17v-5h15a1 1 0 0 1 1 1v4M6 12V8h5a2 2 0 0 1 2 2v2" /></>,
+    train: <><rect x="5" y="3" width="14" height="15" rx="4" /><path d="M8 21h8M9 18l-2 3M15 18l2 3M8 8h.01M16 8h.01M8 13h8" /></>,
+    wallet: <><rect x="3" y="5" width="18" height="15" rx="2" /><path d="M3 9h18M16 14h2M6 5V3h12v2" /></>,
+    ticket: <><path d="M3 8a2 2 0 0 0 0 4v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4a2 2 0 0 0 0-4V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2Z" /><path d="M13 5v2M13 11v2M13 17v2" /></>,
+    check: <><path d="m5 12 4 4L19 6" /><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" /></>,
+    file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8M8 17h8" /></>,
+    plane: <path d="m2 16 20-5-20-5 5 5-5 5Zm5-5 6 0" />,
+    arrow: <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
+    plus: <><path d="M12 5v14M5 12h14" /></>,
+    edit: <><path d="m16 4 4 4L8 20H4v-4Z" /><path d="m14 6 4 4" /></>,
+    trash: <><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" /></>,
+    heart: <path d="M20.8 8.6c0 5.4-8.8 11-8.8 11s-8.8-5.6-8.8-11a4.8 4.8 0 0 1 8.8-2.7 4.8 4.8 0 0 1 8.8 2.7Z" />,
+    close: <><path d="m6 6 12 12M18 6 6 18" /></>,
+    info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
+    download: <><path d="M12 3v12M7 10l5 5 5-5M4 20h16" /></>,
+    users: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6M23 11h-6" /></>,
+  };
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.file}</svg>;
+}
+
+function FlagIcon({ country, size = 16 }) {
+  const clip = useId().replace(/:/g, '');
+  const common = { width: size, height: size * 0.67, viewBox: '0 0 60 40', role: 'img', 'aria-label': `Bandeira de ${countryNames[country] || 'destino'}` };
+  const flags = {
+    fr: <><rect width="20" height="40" fill="#263e89" /><rect x="20" width="20" height="40" fill="#fff" /><rect x="40" width="20" height="40" fill="#e33d49" /></>,
+    nl: <><rect width="60" height="13.34" fill="#d94248" /><rect y="13.33" width="60" height="13.34" fill="#fff" /><rect y="26.66" width="60" height="13.34" fill="#244c91" /></>,
+    ch: <><rect width="60" height="40" fill="#d93642" /><path d="M25 8h10v9h9v8h-9v9H25v-9h-9v-8h9z" fill="#fff" /></>,
+    it: <><rect width="20" height="40" fill="#198b61" /><rect x="20" width="20" height="40" fill="#fff" /><rect x="40" width="20" height="40" fill="#df4350" /></>,
+    uk: <><rect width="60" height="40" fill="#23406f" /><path d="M0 0l60 40M60 0 0 40" stroke="#fff" strokeWidth="9" /><path d="M0 0l60 40M60 0 0 40" stroke="#d9414a" strokeWidth="4" /><path d="M30 0v40M0 20h60" stroke="#fff" strokeWidth="13" /><path d="M30 0v40M0 20h60" stroke="#d9414a" strokeWidth="6" /></>,
+  };
+  return <svg {...common} className="flag-graphic" focusable="false"><defs><clipPath id={clip}><rect width="60" height="40" rx="5" /></clipPath></defs><g clipPath={`url(#${clip})`}>{flags[country] || flags.it}</g></svg>;
+}
+
+function Field({ field, value, onChange }) {
+  const common = { id: field.name, value: value ?? '', onChange: (event) => onChange(field.name, event.target.value), required: field.required };
+  return <label className={`field ${field.wide ? 'field-wide' : ''}`} htmlFor={field.name}>
+    <span>{field.label}{field.required && <b aria-hidden="true"> *</b>}</span>
+    {field.type === 'select'
+      ? <select {...common}><option value="">Selecione</option>{field.options.map((option) => <option key={option.value || option} value={option.value || option}>{option.label || option}</option>)}</select>
+      : field.type === 'textarea'
+        ? <textarea {...common} rows={3} placeholder={field.placeholder || ''} />
+        : <input {...common} type={field.type || 'text'} placeholder={field.placeholder || ''} min={field.min} max={field.max} step={field.step} />}
+  </label>;
+}
+
+function FormModal({ modal, onClose, onSave }) {
+  const [values, setValues] = useState(modal.item || modal.initialValues || {});
+  const setValue = (name, value) => setValues((current) => ({ ...current, [name]: value }));
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <header className="modal-head"><div><p className="eyebrow">{modal.eyebrow || 'PLANEJAMENTO DA VIAGEM'}</p><h2 id="modal-title">{modal.title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
+      <form onSubmit={(event) => { event.preventDefault(); onSave(values); }}>
+        <div className="form-grid">{modal.fields.map((field) => <Field key={field.name} field={field} value={values[field.name]} onChange={setValue} />)}</div>
+        <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose}>Cancelar</button><button type="submit" className="button primary">{modal.item ? 'Salvar alterações' : 'Adicionar'}</button></div>
+      </form>
+    </section>
+  </div>;
+}
+
+function App() {
+  const [state, setState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return { ...initialState, ...JSON.parse(saved), trip: { ...initialState.trip, ...JSON.parse(saved).trip } };
+    } catch { /* Recarrega os dados de demonstração se o armazenamento estiver indisponível. */ }
+    return initialState;
+  });
+  const [totalDaysDraft, setTotalDaysDraft] = useState(String(state.trip.totalDays));
+  const [page, setPage] = useState('overview');
+  const [modal, setModal] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [allocation, setAllocation] = useState(null);
+  const [desiredEnd, setDesiredEnd] = useState('');
+  const [mobileNav, setMobileNav] = useState(false);
+
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); setNotice('Salvo neste dispositivo'); }
+    catch { setNotice('Não foi possível salvar neste dispositivo'); }
+    const timer = setTimeout(() => setNotice(''), 2200);
+    return () => clearTimeout(timer);
+  }, [state]);
+  useEffect(() => setTotalDaysDraft(String(state.trip.totalDays)), [state.trip.totalDays]);
+
+  const stopDates = useMemo(() => {
+    let offset = 0;
+    return state.stops.map((stop) => {
+      const start = addDays(state.trip.startDate, offset);
+      const end = addDays(start, stop.days - 1);
+      offset += stop.days;
+      return { ...stop, start, end };
+    });
+  }, [state.stops, state.trip.startDate]);
+  const sumDays = state.stops.reduce((sum, stop) => sum + Number(stop.days || 0), 0);
+  const balance = state.trip.totalDays - sumDays;
+  const tripEnd = addDays(state.trip.startDate, state.trip.totalDays - 1);
+  const destinationStops = stopDates.filter((stop) => stop.type !== 'flight');
+  const toBudgetCurrency = (item, value) => {
+    const amount = Number(value) || 0;
+    if (!amount) return 0;
+    if (item.currency === state.trip.budgetCurrency) return amount;
+    const rate = Number(item.exchangeRate);
+    return rate > 0 && item.exchangeCurrency === state.trip.budgetCurrency ? amount * rate : 0;
+  };
+  const totalSpend = state.budgets.reduce((sum, item) => sum + toBudgetCurrency(item, item.actual), 0);
+  const totalPlanned = state.budgets.reduce((sum, item) => sum + toBudgetCurrency(item, item.estimated), 0);
+  const pendingPrep = state.prepTasks.filter((task) => !task.done).length;
+  const pendingBookings = state.stays.filter((stay) => stay.status !== 'Reservado').length + state.reservations.filter((item) => item.status !== 'Reservado').length;
+  const dateConflicts = useMemo(() => {
+    const conflicts = [];
+    for (const stay of state.stays) {
+      if (!stay.checkIn || !stay.checkOut) continue;
+      const candidates = stopDates.filter((item) => item.type !== 'flight' && ([item.city, item.name].some((place) => place?.toLowerCase() === stay.city?.toLowerCase()) || countryMatches(item, stay.country)));
+      const stop = candidates.find((item) => [item.city, item.name].some((place) => place?.toLowerCase() === stay.city?.toLowerCase())) || candidates[0];
+      if (!stop && stay.city) conflicts.push(`${stay.name}: cidade ${stay.city} não corresponde a uma etapa atual do cronograma.`);
+      else if (stop && (stay.checkIn < stop.start || stay.checkOut > addDays(stop.end, 1))) conflicts.push(`${stay.name}: estadia ${fmtDate(stay.checkIn)}–${fmtDate(stay.checkOut)} fora das datas de ${stop.city}.`);
+    }
+    for (const activity of state.activities) {
+      const candidates = stopDates.filter((item) => item.type !== 'flight' && ([item.city, item.name].some((place) => place?.toLowerCase() === activity.city?.toLowerCase()) || countryMatches(item, activity.country)));
+      const stop = candidates.find((item) => [item.city, item.name].some((place) => place?.toLowerCase() === activity.city?.toLowerCase())) || candidates[0];
+      if (activity.date && (activity.date < state.trip.startDate || activity.date > tripEnd || (stop && (activity.date < stop.start || activity.date > stop.end)))) conflicts.push(`${activity.name}: atividade em ${fmtDate(activity.date)} fora do período do destino/viagem.`);
+      else if (activity.city && !stop) conflicts.push(`${activity.name}: cidade ${activity.city} não corresponde a uma etapa atual do cronograma.`);
+    }
+    for (const transport of state.transports) {
+      const linkedStops = stopDates.filter((item) => item.type !== 'flight' && [transport.from, transport.to].some((place) => [item.city, item.name].some((stopName) => stopName?.toLowerCase() === place?.toLowerCase())));
+      if (transport.date && (transport.date < state.trip.startDate || transport.date > tripEnd || (linkedStops.length && !linkedStops.some((item) => transport.date >= item.start && transport.date <= item.end)))) conflicts.push(`${transport.from} → ${transport.to}: trecho em ${fmtDate(transport.date)} fora das datas dos destinos/viagem.`);
+    }
+    for (const reservation of state.reservations) {
+      const linkedStop = stopDates.find((item) => item.type !== 'flight' && [item.city, item.name].some((place) => place?.toLowerCase() === reservation.destination?.toLowerCase()));
+      if (reservation.date && (reservation.date < state.trip.startDate || reservation.date > tripEnd || (linkedStop && (reservation.date < linkedStop.start || reservation.date > linkedStop.end)))) conflicts.push(`${reservation.name}: reserva em ${fmtDate(reservation.date)} fora das datas do destino/viagem.`);
+    }
+    return conflicts;
+  }, [state.stays, state.activities, state.transports, state.reservations, state.trip.startDate, state.trip.totalDays, stopDates, tripEnd]);
+  const addNotice = (text) => { setNotice(text); window.setTimeout(() => setNotice(''), 2500); };
+  const updateTrip = (changes) => setState((current) => ({ ...current, trip: { ...current.trip, ...changes } }));
+
+  const modalConfigs = {
+    activity: {
+      title: 'Adicionar lugar ou atividade', fields: [
+        { name: 'name', label: 'Nome', required: true }, { name: 'category', label: 'Categoria', type: 'select', options: ['Turismo', 'Gastronomia', 'Lazer', 'Compras', 'Vida noturna', 'Fotografia'] },
+        { name: 'city', label: 'Cidade', required: true }, { name: 'country', label: 'País' }, { name: 'date', label: 'Data', type: 'date' }, { name: 'time', label: 'Horário' },
+        { name: 'duration', label: 'Duração estimada', placeholder: 'Ex.: 2 horas' }, { name: 'price', label: 'Preço', type: 'number', min: '0', step: '0.01' }, { name: 'currency', label: 'Moeda', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
+        { name: 'address', label: 'Endereço', wide: true }, { name: 'link', label: 'Link', type: 'url', wide: true }, { name: 'notes', label: 'Notas e prioridade', type: 'textarea', wide: true },
+      ],
+    },
+    stay: {
+      title: 'Adicionar hospedagem', fields: [
+        { name: 'name', label: 'Nome da hospedagem', required: true }, { name: 'city', label: 'Cidade', required: true }, { name: 'country', label: 'País' }, { name: 'address', label: 'Endereço', wide: true },
+        { name: 'checkIn', label: 'Check-in', type: 'date' }, { name: 'checkOut', label: 'Check-out', type: 'date' }, { name: 'nights', label: 'Diárias', type: 'number', min: '1' },
+        { name: 'price', label: 'Valor total', type: 'number', min: '0', step: '0.01' }, { name: 'currency', label: 'Moeda', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
+        { name: 'status', label: 'Status', type: 'select', options: ['A reservar', 'A decidir', 'Reservado'] }, { name: 'link', label: 'Link', type: 'url', wide: true }, { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
+      ],
+    },
+    transport: {
+      title: 'Adicionar trecho de transporte', fields: [
+        { name: 'from', label: 'Origem', required: true }, { name: 'to', label: 'Destino', required: true }, { name: 'date', label: 'Data', type: 'date' }, { name: 'time', label: 'Horário' },
+        { name: 'mode', label: 'Meio de transporte', type: 'select', options: ['Avião', 'Trem', 'Ônibus', 'Carro', 'Barco', 'Táxi / aplicativo', 'A pé', 'Outro'] },
+        { name: 'status', label: 'Status', type: 'select', options: ['Não confirmado', 'A confirmar', 'Confirmado'] }, { name: 'distance', label: 'Distância (km, se conhecida)', type: 'number', min: '0', step: '0.1' },
+        { name: 'duration', label: 'Duração (se conhecida)', placeholder: 'Ex.: 2h 30min' }, { name: 'price', label: 'Valor (se conhecido)', type: 'number', min: '0', step: '0.01' }, { name: 'currency', label: 'Moeda', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
+        { name: 'link', label: 'Link ou reserva', type: 'url', wide: true }, { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
+      ],
+    },
+    budget: {
+      title: 'Lançar item no orçamento', fields: [
+        { name: 'name', label: 'Descrição', required: true }, { name: 'category', label: 'Categoria', type: 'select', options: ['Hospedagem', 'Transporte', 'Alimentação', 'Passeios', 'Compras', 'Seguro', 'Outros'] },
+        { name: 'destination', label: 'Destino' }, { name: 'traveler', label: 'Viajante', type: 'select', options: ['Você', 'Viajante 2', 'Compartilhado'] },
+        { name: 'estimated', label: 'Previsto', type: 'number', min: '0', step: '0.01' }, { name: 'actual', label: 'Realizado', type: 'number', min: '0', step: '0.01' },
+        { name: 'currency', label: 'Moeda original', type: 'select', options: ['BRL', 'EUR', 'GBP', 'CHF', 'USD'], required: true }, { name: 'exchangeRate', label: 'Taxa manual para BRL', type: 'number', min: '0', step: '0.0001', placeholder: 'Opcional' },
+        { name: 'status', label: 'Situação', type: 'select', options: ['Pendente', 'Pago'] }, { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
+      ],
+    },
+    reservation: {
+      title: 'Adicionar reserva', fields: [
+        { name: 'name', label: 'Nome da reserva', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: ['Hospedagem', 'Passagem', 'Ingresso', 'Restaurante', 'Outro'] },
+        { name: 'destination', label: 'Destino / atividade' }, { name: 'date', label: 'Data', type: 'date' }, { name: 'endDate', label: 'Data final', type: 'date' },
+        { name: 'price', label: 'Valor', type: 'number', min: '0', step: '0.01' }, { name: 'currency', label: 'Moeda', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
+        { name: 'status', label: 'Status', type: 'select', options: ['A reservar', 'A decidir', 'Reservado'] }, { name: 'link', label: 'Link / comprovante', type: 'url', wide: true }, { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
+      ],
+    },
+    document: {
+      title: 'Adicionar documento ou nota', fields: [
+        { name: 'name', label: 'Título', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: ['Passagem', 'Confirmação', 'Seguro', 'Contato de emergência', 'Nota', 'Outro'] },
+        { name: 'related', label: 'Reserva ou destino relacionado' }, { name: 'link', label: 'Link do arquivo ou documento', type: 'url', wide: true },
+        { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
+      ],
+    },
+    stop: {
+      title: 'Editar etapa', fields: [
+        { name: 'name', label: 'Nome da etapa', required: true }, { name: 'city', label: 'Cidade ou trecho' },
+        { name: 'country', label: 'País', type: 'select', options: [{ value: 'uk', label: 'Reino Unido' }, { value: 'fr', label: 'França' }, { value: 'nl', label: 'Países Baixos' }, { value: 'ch', label: 'Suíça' }, { value: 'it', label: 'Itália' }, { value: 'flight', label: 'Transporte / voo' }] },
+        { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }] },
+      ],
+    },
+    trip: {
+      title: 'Editar viagem', fields: [
+        { name: 'name', label: 'Nome da viagem', required: true, wide: true },
+      ],
+    },
+  };
+
+  const collections = { activity: 'activities', stay: 'stays', transport: 'transports', budget: 'budgets', reservation: 'reservations', document: 'documents' };
+  const openForm = (kind, item = null, initialValues = null) => {
+    const config = modalConfigs[kind];
+    const fields = kind === 'budget'
+      ? config.fields.map((field) => field.name === 'exchangeRate' ? { ...field, label: `Taxa manual para ${item?.exchangeCurrency || state.trip.budgetCurrency}` } : field)
+      : config.fields;
+    setModal({ ...config, fields, kind, item, initialValues, title: item ? (config.title.startsWith('Editar') ? config.title : `Editar ${config.title.toLowerCase().replace(/^adicionar /, '')}`) : config.title });
+  };
+  const saveForm = (values) => {
+    if (modal.kind === 'trip') {
+      updateTrip({ name: values.name });
+      setModal(null);
+      return;
+    }
+    const collection = collections[modal.kind];
+    setState((current) => {
+      const existing = current[collection] || [];
+      const id = modal.item?.id || newId();
+      const rateChanged = !modal.item || String(modal.item.exchangeRate ?? '') !== String(values.exchangeRate ?? '');
+      const storedValues = modal.kind === 'budget' && values.exchangeRate && rateChanged
+        ? { ...values, exchangeCurrency: state.trip.budgetCurrency }
+        : values;
+      const next = modal.item
+        ? existing.map((item) => item.id === id ? { ...item, ...storedValues } : item)
+        : [...existing, { ...storedValues, id }];
+      return { ...current, [collection]: next };
+    });
+    addNotice(modal.item ? 'Alterações salvas' : 'Item adicionado');
+    setModal(null);
+  };
+  const removeItem = (collection, id) => {
+    if (!window.confirm('Remover este item? Esta ação não pode ser desfeita.')) return;
+    setState((current) => ({ ...current, [collection]: current[collection].filter((item) => item.id !== id) }));
+  };
+  const addStop = () => setModal({
+    kind: 'newStop', title: 'Adicionar etapa ao cronograma', fields: [
+      { name: 'name', label: 'Nome da etapa', required: true }, { name: 'city', label: 'Cidade ou trecho' }, { name: 'country', label: 'País', type: 'select', options: [{ value: 'uk', label: 'Reino Unido' }, { value: 'fr', label: 'França' }, { value: 'nl', label: 'Países Baixos' }, { value: 'ch', label: 'Suíça' }, { value: 'it', label: 'Itália' }, { value: 'flight', label: 'Transporte / voo' }] },
+      { name: 'days', label: 'Dias', type: 'number', min: '1', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }] },
+    ],
+  });
+  const saveNewStop = (values) => {
+    const days = Math.max(1, Number(values.days) || 1);
+    if (days > balance) {
+      setAllocation({ pending: { ...values, days, id: newId() }, amount: days - Math.max(balance, 0), mode: 'add' });
+      setModal(null);
+      return;
+    }
+    setState((current) => ({ ...current, stops: [...current.stops.slice(0, -1), { ...values, days, id: newId(), country: values.country || 'it', type: values.type || 'destination' }, current.stops[current.stops.length - 1]] }));
+    setModal(null);
+  };
+  const saveStop = (values) => {
+    setState((current) => ({ ...current, stops: current.stops.map((stop) => stop.id === modal.item.id ? { ...stop, ...values } : stop) }));
+    setModal(null);
+  };
+  const removeStop = (stop) => {
+    const related = [
+      ...state.activities.filter((item) => item.city?.toLowerCase() === stop.city?.toLowerCase()),
+      ...state.stays.filter((item) => item.city?.toLowerCase() === stop.city?.toLowerCase()),
+      ...state.reservations.filter((item) => item.destination?.toLowerCase() === stop.city?.toLowerCase()),
+    ];
+    const suffix = related.length ? ` ${related.length} registro(s) relacionado(s) serão mantidos e poderão ficar sem etapa correspondente.` : '';
+    if (!window.confirm(`Remover “${stop.name}” do cronograma? Os demais dados não serão apagados.${suffix}`)) return;
+    setState((current) => ({ ...current, stops: current.stops.filter((item) => item.id !== stop.id) }));
+  };
+  const updateStayDates = (stay, stop) => {
+    const checkOut = addDays(stop.end, 1);
+    if (!window.confirm(`Atualizar check-in e check-out de ${stay.name} para ${fmtDate(stop.start)}–${fmtDate(checkOut)}?`)) return;
+    setState((current) => ({ ...current, stays: current.stays.map((item) => item.id === stay.id ? { ...item, checkIn: stop.start, checkOut, nights: stop.days } : item) }));
+  };
+  const askAllocation = (stop, change) => {
+    if (change < 0 && stop.days <= 1) return addNotice('Cada etapa precisa manter ao menos 1 dia.');
+    if (change > 0 && balance <= 0) return setAllocation({ stopId: stop.id, amount: 1, mode: 'transfer' });
+    setState((current) => ({ ...current, stops: current.stops.map((item) => item.id === stop.id ? { ...item, days: item.days + change } : item) }));
+  };
+  const applyAllocation = (transfers) => {
+    setState((current) => {
+      if (allocation.mode === 'add') {
+        const pending = allocation.pending;
+        const stages = [...current.stops.slice(0, -1), pending, current.stops[current.stops.length - 1]];
+        return { ...current, stops: stages.map((stop) => ({ ...stop, days: stop.days - (Number(transfers[stop.id]) || 0) })) };
+      }
+      return {
+        ...current,
+        stops: current.stops.map((stop) => {
+          const moved = Number(transfers[stop.id]) || 0;
+          if (allocation.mode === 'date') return { ...stop, days: stop.days - moved };
+          if (stop.id === allocation.stopId) return { ...stop, days: stop.days + allocation.amount };
+          return { ...stop, days: stop.days - moved };
+        }),
+        ...(allocation.mode === 'date' ? { trip: { ...current.trip, totalDays: allocation.requestedDays } } : {}),
+      };
+    });
+    setAllocation(null);
+    setDesiredEnd('');
+  };
+  const onEndDateChange = (value) => {
+    const requestedDays = dayDiff(state.trip.startDate, value);
+    if (!value || requestedDays < 1) return addNotice('A data final deve ser posterior à data inicial.');
+    setDesiredEnd(value);
+    const delta = requestedDays - sumDays;
+    if (delta >= 0) {
+      updateTrip({ totalDays: requestedDays });
+      setDesiredEnd('');
+      addNotice(delta ? `${delta} dia(s) disponível(is) para distribuir.` : 'Datas recalculadas.');
+    } else {
+      setAllocation({ mode: 'date', requestedDays, delta: Math.abs(delta) });
+    }
+  };
+  const commitTotalDays = (value) => {
+    const requestedDays = Number(value);
+    if (!Number.isInteger(requestedDays) || requestedDays < 1) {
+      setTotalDaysDraft(String(state.trip.totalDays));
+      return addNotice('Informe uma duração válida de pelo menos um dia.');
+    }
+    if (requestedDays >= sumDays) {
+      updateTrip({ totalDays: requestedDays });
+      return;
+    }
+    const delta = sumDays - requestedDays;
+    setDesiredEnd(addDays(state.trip.startDate, requestedDays - 1));
+    setAllocation({ mode: 'date', requestedDays, delta });
+  };
+  const reorderStop = (index, direction) => {
+    const target = index + direction;
+    if (target < 0 || target >= state.stops.length || state.stops[index].type === 'flight' || state.stops[target].type === 'flight') return;
+    setState((current) => {
+      const stops = [...current.stops];
+      [stops[index], stops[target]] = [stops[target], stops[index]];
+      return { ...current, stops };
+    });
+  };
+  const updateChecklist = (group, id, patch) => setState((current) => ({ ...current, [group]: current[group].map((task) => task.id === id ? { ...task, ...patch } : task) }));
+  const moveActivity = (id, direction, visibleActivities) => {
+    const orderedIds = visibleActivities.map((item) => item.id);
+    const index = orderedIds.indexOf(id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= orderedIds.length) return;
+    [orderedIds[index], orderedIds[target]] = [orderedIds[target], orderedIds[index]];
+    const orderById = new Map(orderedIds.map((activityId, position) => [activityId, position]));
+    setState((current) => ({ ...current, activities: current.activities.map((item) => orderById.has(item.id) ? { ...item, order: orderById.get(item.id) } : item) }));
+  };
+  const addTask = (group) => {
+    const task = window.prompt('Qual tarefa deseja adicionar?');
+    if (!task?.trim()) return;
+    setState((current) => ({ ...current, [group]: [...current[group], { id: newId(), text: task.trim(), category: group === 'prepTasks' ? 'Preparação' : 'Bagagem', done: false }] }));
+  };
+  const deleteTask = (group, id) => setState((current) => ({ ...current, [group]: current[group].filter((task) => task.id !== id) }));
+  const exportPdf = () => window.print();
+
+  const renderSchedule = () => <section className="panel schedule-panel">
+    <div className="section-top"><div><p className="eyebrow">ITINERÁRIO DA VIAGEM</p><h2>Cronograma de destinos</h2><p className="muted">Compare o tempo em cada etapa e ajuste a distribuição dos dias.</p></div><button className="button secondary" onClick={addStop}><Icon name="plus" size={16} /> Adicionar etapa</button></div>
+    <div className="trip-settings">
+      <label className="inline-field">Início <input type="date" value={state.trip.startDate} onChange={(event) => updateTrip({ startDate: event.target.value })} /></label>
+      <label className="inline-field">Duração <input type="number" min="1" value={totalDaysDraft} onChange={(event) => setTotalDaysDraft(event.target.value)} onBlur={(event) => commitTotalDays(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()} /> dias</label>
+      <label className="inline-field">Data final <input type="date" value={tripEnd} onChange={(event) => onEndDateChange(event.target.value)} /></label>
+      <div className={`day-balance ${balance < 0 ? 'negative' : ''}`}>{balance > 0 ? `${balance} ${balance === 1 ? 'dia disponível' : 'dias disponíveis'}` : balance === 0 ? 'Distribuição completa' : `${Math.abs(balance)} dias a redistribuir`}</div>
+    </div>
+    <div className="allocation-box">
+      <div className="allocation-meta"><span>DISTRIBUIÇÃO POR PAÍS</span><span>{sumDays} de {state.trip.totalDays} dias</span></div>
+      <div className="allocation-bar" aria-label="Distribuição proporcional dos dias">
+        {stopDates.map((stop) => {
+          const style = countryStyles[stop.country] || countryStyles.it;
+          const pct = Math.max(0, stop.days / state.trip.totalDays * 100);
+          return <div key={stop.id} className="allocation-segment" title={`${stop.name}: ${stop.days} ${stop.days === 1 ? 'dia' : 'dias'}`} style={{ width: `${pct}%`, backgroundColor: style.color, color: style.ink }}>
+            {pct > 8 ? <span>{stop.type === 'flight' ? <Icon name="plane" size={12} /> : <FlagIcon country={stop.country} size={13} />} {stop.days}d</span> : <span className="sr-only">{stop.type === 'flight' ? 'Voo' : stop.name}: {stop.days} dias</span>}
+          </div>;
+        })}
+      </div>
+      <div className="legend-row"><span><i className="legend-dot flight-dot" /> Voos / deslocamentos</span><span>As etapas compartilham a cor e a bandeira do país.</span></div>
+    </div>
+    {balance < 0 && <div className="alert warning"><Icon name="info" /> A soma das etapas excede a duração da viagem. Ajuste as etapas para continuar.</div>}
+    {dateConflicts.length > 0 && <div className="alert warning conflict-list"><Icon name="info" /><div><strong>Há registros fora das novas datas. Eles foram preservados:</strong><ul>{dateConflicts.map((conflict) => <li key={conflict}>{conflict}</li>)}</ul><span>Edite as datas na área correspondente para resolver cada conflito.</span></div></div>}
+    <div className="table-scroll">
+      <table className="schedule-table"><thead><tr><th>Etapa</th><th>Datas</th><th>Tempo relativo</th><th>Dias</th><th className="actions-col">Ações</th></tr></thead>
+        <tbody>{stopDates.map((stop, index) => {
+          const style = countryStyles[stop.country] || countryStyles.it;
+          return <tr key={stop.id}>
+            <td><div className="stop-name"><span className={`flag-pill ${stop.type === 'flight' ? 'flight-pill' : ''}`} style={{ backgroundColor: style.color, color: style.ink }}>{stop.type === 'flight' ? <Icon name="plane" size={14} /> : <FlagIcon country={stop.country} size={17} />}</span><div><strong>{stop.name}</strong>{stop.city !== stop.name && <small>{stop.city}</small>}</div></div></td>
+            <td>{fmtDate(stop.start)}–{fmtDate(stop.end)}</td>
+            <td><div className="bar-track" aria-label={`${stop.days} de ${Math.max(...state.stops.map((item) => item.days))} dias`}><div className="bar-fill" style={{ width: `${Math.max(8, stop.days / Math.max(...state.stops.map((item) => item.days)) * 100)}%`, backgroundColor: style.color }} /></div></td>
+            <td><strong>{stop.days}</strong></td>
+            <td><div className="row-actions"><button className="tiny-btn" aria-label={`Remover um dia de ${stop.name}`} onClick={() => askAllocation(stop, -1)} disabled={stop.days <= 1}>−</button><button className="tiny-btn" aria-label={`Adicionar um dia a ${stop.name}`} onClick={() => askAllocation(stop, 1)}>+</button><button className="tiny-btn" aria-label={`Mover ${stop.name} para cima`} onClick={() => reorderStop(index, -1)} disabled={index <= 1 || stop.type === 'flight'}>↑</button><button className="tiny-btn" aria-label={`Mover ${stop.name} para baixo`} onClick={() => reorderStop(index, 1)} disabled={index >= state.stops.length - 2 || stop.type === 'flight'}>↓</button><button className="tiny-btn" aria-label={`Editar ${stop.name}`} onClick={() => openForm('stop', stop)}><Icon name="edit" size={13} /></button><button className="tiny-btn danger-text" aria-label={`Remover etapa ${stop.name}`} onClick={() => removeStop(stop)}><Icon name="trash" size={13} /></button></div></td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+    <p className="table-foot">As barras são proporcionais à etapa mais longa. Voos ocupam dias do total; a data final é recalculada a partir da data inicial.</p>
+  </section>;
+
+  const renderOverview = () => {
+    const upcoming = [
+      ...state.activities.filter((item) => item.date && item.date >= state.trip.startDate && item.date <= tripEnd).map((item) => ({ ...item, kind: 'Atividade', icon: 'pin' })),
+      ...state.reservations.filter((item) => item.date && item.date >= state.trip.startDate && item.date <= tripEnd).map((item) => ({ ...item, kind: item.type || 'Reserva', icon: 'ticket' })),
+      ...state.transports.filter((item) => item.date && item.date >= state.trip.startDate && item.date <= tripEnd).map((item) => ({ ...item, name: `${item.from} → ${item.to}`, kind: item.mode || 'Transporte', icon: 'train' })),
+    ].sort((first, second) => first.date.localeCompare(second.date) || (first.time || '').localeCompare(second.time || '')).slice(0, 5);
+    return <div className="overview-page">
+    <section className="hero">
+      <div className="hero-copy"><p className="eyebrow hero-eyebrow"><span className="compass-mark">✧</span> SEU PLANEJADOR DE VIAGENS</p><div className="hero-title-line"><h1>{state.trip.name}</h1><button className="hero-edit" onClick={() => openForm('trip', state.trip)}><Icon name="edit" size={14} /> Editar viagem</button></div>
+        <div className="hero-meta"><span><Icon name="calendar" size={16} /> {fmtDate(state.trip.startDate, { day: '2-digit', month: 'short', year: 'numeric' })} – {fmtDate(tripEnd, { day: '2-digit', month: 'short', year: 'numeric' })}</span><span className="status-pill">Em planejamento</span><span className="traveler-count"><Icon name="users" size={14} /> {state.trip.travelers.length} viajantes</span></div></div>
+      <div className="hero-summary"><p className="eyebrow">ROTA DA VIAGEM</p><p className="route-line">{destinationStops.map((stop) => stop.city || stop.name).join(' → ')}</p><div className="hero-stats"><div><strong>{state.trip.totalDays}</strong><span>dias</span></div><div><strong>{new Set(destinationStops.map((stop) => stop.country)).size}</strong><span>países</span></div><div><strong>{destinationStops.length}</strong><span>paradas</span></div></div></div>
+    </section>
+    <div className="overview-grid">
+      <div className="main-column">
+        <section className="panel dashboard-schedule"><div className="section-top"><div><h2>Cronograma de destinos</h2><p className="muted">Sua viagem, etapa por etapa.</p></div><button className="text-button" onClick={() => setPage('schedule')}>Editar cronograma <Icon name="arrow" size={15} /></button></div>
+          <div className="allocation-box compact"><div className="allocation-meta"><span>DIAS POR ETAPA</span><span>{sumDays} dias atribuídos</span></div><div className="allocation-bar">{stopDates.map((stop) => { const style = countryStyles[stop.country] || countryStyles.it; return <div key={stop.id} className="allocation-segment" style={{ width: `${stop.days / Math.max(sumDays, 1) * 100}%`, backgroundColor: style.color, color: style.ink }} title={`${stop.name} — ${stop.days} dias`}>{stop.days / Math.max(sumDays, 1) * 100 > 8 && <span>{stop.type === 'flight' ? <Icon name="plane" size={11} /> : <FlagIcon country={stop.country} size={13} />} · {stop.days}</span>}</div>; })}</div></div>
+          <div className="mini-stops">{stopDates.map((stop) => <div className="mini-stop" key={stop.id}><span className="mini-flag" style={{ backgroundColor: (countryStyles[stop.country] || countryStyles.it).color }}>{stop.type === 'flight' ? <Icon name="plane" size={13} /> : <FlagIcon country={stop.country} size={15} />}</span><div><strong>{stop.name}</strong><small>{fmtDate(stop.start)} – {fmtDate(stop.end)}</small></div><b>{stop.days}d</b></div>)}</div>
+        </section>
+        <div className="stat-grid"><Stat label="Orçamento previsto" value={currency(totalPlanned, state.trip.budgetCurrency)} icon="wallet" sub={state.budgets.length ? 'Conversão apenas com taxa manual' : 'Adicione seus custos'} /><Stat label="Gastos registrados" value={currency(totalSpend, state.trip.budgetCurrency)} icon="ticket" sub={state.budgets.length ? 'Valores originais preservados' : 'Sem gastos lançados'} /><Stat label="Saldo disponível" value={currency(totalPlanned - totalSpend, state.trip.budgetCurrency)} icon="wallet" sub="Previsto menos realizado" /></div>
+      </div>
+      <aside className="panel dashboard-aside"><div className="section-top"><div><h2>Hospedagens</h2><p className="muted">Acompanhe suas estadias.</p></div><button className="small-primary" onClick={() => openForm('stay')}><Icon name="plus" size={14} /> Adicionar</button></div>
+        {destinationStops.slice(0, 6).map((stop) => { const stay = state.stays.find((item) => item.city?.toLowerCase() === stop.city?.toLowerCase() || item.city?.toLowerCase() === stop.name.toLowerCase()); return <div className="stay-summary" key={stop.id}><span className="soft-icon"><Icon name="bed" size={17} /></span><div><strong>{stay?.name || stop.city || stop.name}</strong><small>{stay ? `${fmtDate(stay.checkIn)} – ${fmtDate(stay.checkOut)}` : 'Adicione datas e detalhes'}</small></div><span className={`badge ${stay?.status === 'Reservado' ? 'good' : 'pending'}`}>{stay?.status || 'A reservar'}</span></div>; })}
+        <div className="info-note"><Icon name="info" size={16} /><span>Hospedagens são comparadas ao período de cada destino. Conflitos não removem seus registros.</span></div>
+      </aside>
+    </div>
+    <div className="shortcut-grid">{[
+      ['itinerary', 'calendar', 'Roteiro diário', `${state.trip.totalDays} dias`, 'Organize passeios e refeições por data.'],
+      ['transport', 'train', 'Transportes', `${state.transports.length} trechos`, 'Registre rotas, reservas e horários.'],
+      ['budget', 'wallet', 'Orçamento', state.budgets.length ? currency(totalSpend, 'BRL') : 'Planeje seus gastos', 'Registre custos previstos e realizados.'],
+      ['places', 'pin', 'Lugares e atividades', `${state.activities.length} ideias salvas`, 'Guarde atrações, restaurantes e notas.'],
+    ].map(([target, icon, title, value, sub]) => <button className="shortcut-card" key={target} onClick={() => setPage(target)}><div className="shortcut-head"><span className="soft-icon"><Icon name={icon} /></span><strong>{title}</strong><Icon name="arrow" size={16} /></div><b>{value}</b><small>{sub}</small></button>)}</div>
+    <section className="panel upcoming-panel"><div className="section-top"><div><p className="eyebrow">AGENDA DA VIAGEM</p><h2>Próximas atividades e reservas</h2><p className="muted">Itens organizados pela data informada.</p></div><button className="text-button" onClick={() => setPage('itinerary')}>Abrir roteiro <Icon name="arrow" size={15} /></button></div>{upcoming.length ? <div className="upcoming-list">{upcoming.map((item) => <div className="upcoming-row" key={`${item.kind}-${item.id}`}><span className="soft-icon"><Icon name={item.icon} size={16} /></span><div><strong>{item.name}</strong><small>{item.kind}{item.city ? ` · ${item.city}` : ''}{item.time ? ` · ${item.time}` : ''}</small></div><time>{fmtDate(item.date)}</time></div>)}</div> : <p className="upcoming-empty">Nenhuma atividade, reserva ou trecho com data cadastrada.</p>}</section>
+    <section className="next-steps"><div><p className="eyebrow">PRÓXIMOS PASSOS</p><h2>Pequenos passos, uma grande viagem.</h2><p className="muted">{pendingPrep} tarefas pré-viagem e {pendingBookings} reservas pendentes.</p></div><button className="button secondary" onClick={() => setPage(pendingPrep ? 'checklists' : 'reservations')}>{pendingPrep ? 'Ver checklist' : 'Ver reservas'} <Icon name="arrow" size={16} /></button></section>
+    <section className="panel comments-panel"><div><p className="eyebrow">ANOTAÇÕES DO GRUPO</p><h2>Comentários de planejamento</h2><p className="muted">Anotações locais neste dispositivo — não são compartilhadas com outros viajantes.</p></div><form onSubmit={(event) => { event.preventDefault(); const text = event.currentTarget.elements.comment.value.trim(); if (!text) return; setState((current) => ({ ...current, comments: [...current.comments, { id: newId(), text, createdAt: new Date().toISOString() }] })); event.currentTarget.reset(); }}><label className="sr-only" htmlFor="comment">Escrever comentário</label><textarea id="comment" name="comment" rows="2" placeholder="Anote uma ideia ou decisão para o grupo..." /><button className="button secondary" type="submit">Adicionar nota</button></form>{state.comments.map((comment) => <div className="comment-row" key={comment.id}><span className="profile-avatar">V</span><div><strong>Viajante</strong><small>{fmtDate(comment.createdAt.slice(0, 10), { day: '2-digit', month: 'short', year: 'numeric' })}</small><p>{comment.text}</p></div><button className="icon-btn danger-text" aria-label="Remover comentário" onClick={() => setState((current) => ({ ...current, comments: current.comments.filter((item) => item.id !== comment.id) }))}><Icon name="trash" size={15} /></button></div>)}</section>
+  </div>;
+  };
+
+  const renderPlaces = () => <section className="panel content-panel">
+    <div className="section-top"><div><p className="eyebrow">IDEIAS SALVAS</p><h2>Lugares e atividades</h2><p className="muted">Atrações, gastronomia, lazer, compras e pontos para fotografar.</p></div><button className="button primary" onClick={() => openForm('activity')}><Icon name="plus" /> Adicionar lugar</button></div>
+    <div className="filter-chips"><span className="chip active-chip">{state.activities.length} itens</span><span className="chip">Vincule uma cidade do cronograma</span></div>
+    <div className="record-grid">{state.activities.map((item) => <RecordCard key={item.id} item={item} icon="pin" onEdit={() => openForm('activity', item)} onDelete={() => removeItem('activities', item.id)} extra={<button className={`favorite-btn ${item.favorite ? 'favorited' : ''}`} aria-label={item.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'} onClick={() => setState((current) => ({ ...current, activities: current.activities.map((activity) => activity.id === item.id ? { ...activity, favorite: !activity.favorite } : activity) }))}><Icon name="heart" size={17} /></button>}><span>{item.category || 'Atividade'}{item.city ? ` · ${item.city}` : ''}</span>{item.date && <span>{fmtDate(item.date)} {item.time && `às ${item.time}`}</span>}{item.price && <span>{currency(item.price, item.currency)}</span>}{item.address && <span>{item.address}</span>}{item.notes && <p>{item.notes}</p>}{item.link && <a href={item.link} target="_blank" rel="noreferrer">Abrir link</a>}</RecordCard>)}
+      {!state.activities.length && <Empty icon="pin" title="Ainda sem lugares salvos" text="Adicione atrações, restaurantes e ideias para sua viagem." />}
+    </div>
+  </section>;
+
+  const renderStays = () => <section className="panel content-panel">
+    <div className="section-top"><div><p className="eyebrow">ESTADIAS</p><h2>Hospedagens</h2><p className="muted">Compare opções e acompanhe datas, diárias e status.</p></div><button className="button primary" onClick={() => openForm('stay')}><Icon name="plus" /> Adicionar hospedagem</button></div>
+    <div className="alert info-alert"><Icon name="info" /><span>As datas de check-in e check-out são comparadas com o cronograma. Ajustes no cronograma não alteram hospedagens automaticamente.</span></div>
+    {dateConflicts.length > 0 && <div className="alert warning conflict-list"><Icon name="info" /><div><strong>Conflitos detectados; nenhum dado foi alterado.</strong><ul>{dateConflicts.map((conflict) => <li key={conflict}>{conflict}</li>)}</ul></div></div>}
+    {state.stays.length ? <div className="record-grid">{state.stays.map((item) => {
+      const stop = findDestinationStop(stopDates, item.city, item.country);
+      const mismatch = stop && item.checkIn && item.checkOut && (item.checkIn < stop.start || item.checkOut > addDays(stop.end, 1));
+      return <RecordCard key={item.id} item={item} icon="bed" onEdit={() => openForm('stay', item)} onDelete={() => removeItem('stays', item.id)}><span>{item.city}{item.country ? ` · ${item.country}` : ''}</span><span>{fmtDate(item.checkIn)} – {fmtDate(item.checkOut)}{item.nights ? ` · ${item.nights} diárias` : ''}</span><span>{item.price ? currency(item.price, item.currency) : 'Valor não informado'}</span><span className={`badge ${item.status === 'Reservado' ? 'good' : 'pending'}`}>{item.status || 'A decidir'}</span>{mismatch && <button className="inline-action" onClick={() => updateStayDates(item, stop)}>Usar período do destino · {fmtDate(stop.start)}–{fmtDate(addDays(stop.end, 1))}</button>}{item.address && <span>{item.address}</span>}{item.link && <a href={item.link} target="_blank" rel="noreferrer">Abrir opção / reserva</a>}{item.notes && <p>{item.notes}</p>}</RecordCard>;
+    })}</div> : <Empty icon="bed" title="Nenhuma hospedagem cadastrada" text="Cadastre opções de hotel ou aluguel e relacione-as às datas do destino." />}
+    <h3 className="subheading">Destinos da viagem</h3><div className="destination-chips">{destinationStops.map((stop) => <span className="destination-chip" key={stop.id}><FlagIcon country={stop.country} size={15} />{stop.city || stop.name}<small>{fmtDate(stop.start)} – {fmtDate(stop.end)}</small></span>)}</div>
+  </section>;
+
+  const renderTransport = () => <section className="panel content-panel">
+    <div className="section-top"><div><p className="eyebrow">DESLOCAMENTOS</p><h2>Transportes e rotas</h2><p className="muted">Registre trechos manualmente; sem estimativas de distância ou tarifa inventadas.</p></div><button className="button primary" onClick={() => openForm('transport')}><Icon name="plus" /> Adicionar trecho</button></div>
+    <div className="alert info-alert"><Icon name="info" /><span>Mapas e cálculo automático de rotas exigem serviço e dados externos. Nenhum serviço de mapas está configurado. Custos/termos de hospedagem de servidores e atribuição OpenStreetMap precisam ser avaliados antes de integrar.</span></div>
+    <div className="map-placeholder"><span className="map-icon"><Icon name="pin" size={24} /></span><strong>Mapa não configurado</strong><p>Adicione endereços e trechos manualmente. Distâncias, tempo e tarifas só aparecerão quando você informar dados confiáveis.</p></div>
+    {state.transports.length ? <div className="record-grid">{state.transports.map((item) => <RecordCard key={item.id} item={item} icon="train" onEdit={() => openForm('transport', item)} onDelete={() => removeItem('transports', item.id)}><div className="route-pair"><strong>{item.from}</strong><Icon name="arrow" size={15} /><strong>{item.to}</strong></div><span>{item.mode || 'Meio não informado'} · {fmtDate(item.date)} {item.time}</span><span className={`badge ${item.status === 'Confirmado' ? 'good' : 'pending'}`}>{item.status || 'Não confirmado'}</span>{item.distance && <span>{item.distance} km informados · {item.duration || 'duração não informada'}</span>}{item.price && <span>{currency(item.price, item.currency)}</span>}{item.link && <a href={item.link} target="_blank" rel="noreferrer">Abrir reserva</a>}{item.notes && <p>{item.notes}</p>}</RecordCard>)}</div> : <Empty icon="train" title="Nenhum trecho registrado" text="Guarde origem, destino, horário, meio de transporte e estado da reserva." />}
+  </section>;
+
+  const renderBudget = () => {
+    const actualBase = state.budgets.reduce((sum, item) => {
+      const amount = Number(item.actual) || 0;
+      if (!amount) return sum;
+      if (item.currency === 'BRL' || !item.currency) return sum + amount;
+      return Number(item.exchangeRate) > 0 && item.exchangeCurrency === state.trip.budgetCurrency ? sum + amount * Number(item.exchangeRate) : sum;
+    }, 0);
+    const plannedBase = state.budgets.reduce((sum, item) => {
+      const amount = Number(item.estimated) || 0;
+      if (!amount) return sum;
+      if (item.currency === 'BRL' || !item.currency) return sum + amount;
+      return Number(item.exchangeRate) > 0 && item.exchangeCurrency === state.trip.budgetCurrency ? sum + amount * Number(item.exchangeRate) : sum;
+    }, 0);
+    return <section className="panel content-panel">
+      <div className="section-top"><div><p className="eyebrow">CUSTOS DA VIAGEM</p><h2>Orçamento</h2><p className="muted">Valores na moeda original; conversão só quando você informar a taxa.</p><label className="budget-currency">Moeda de referência <select value={state.trip.budgetCurrency} onChange={(event) => updateTrip({ budgetCurrency: event.target.value })}>{['BRL', 'EUR', 'GBP', 'CHF', 'USD'].map((value) => <option key={value}>{value}</option>)}</select></label></div><button className="button primary" onClick={() => openForm('budget')}><Icon name="plus" /> Adicionar custo</button></div>
+      <div className="budget-totals"><div><span>Previsto convertido para {state.trip.budgetCurrency}</span><strong>{currency(plannedBase, state.trip.budgetCurrency)}</strong></div><div><span>Realizado convertido para {state.trip.budgetCurrency}</span><strong>{currency(actualBase, state.trip.budgetCurrency)}</strong></div><div><span>Saldo (previsto − realizado)</span><strong>{currency(plannedBase - actualBase, state.trip.budgetCurrency)}</strong></div></div>
+      <div className="alert info-alert"><Icon name="info" /><span>Não há cotação em tempo real configurada. Itens em moeda estrangeira sem taxa manual são excluídos dos totais convertidos e permanecem visíveis na moeda original.</span></div>
+      {state.budgets.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Descrição</th><th>Destino / categoria</th><th>Viajante</th><th>Previsto</th><th>Realizado</th><th>Status</th><th></th></tr></thead><tbody>{state.budgets.map((item) => <tr key={item.id}><td><strong>{item.name}</strong>{item.exchangeRate && item.currency !== state.trip.budgetCurrency && <small>Taxa informada: 1 {item.currency} = {item.exchangeRate} {item.exchangeCurrency || '—'}</small>}</td><td>{item.destination || '—'}<small>{item.category || 'Sem categoria'}</small></td><td>{item.traveler || 'Compartilhado'}</td><td>{currency(item.estimated, item.currency)}</td><td>{currency(item.actual, item.currency)}</td><td><span className={`badge ${item.status === 'Pago' ? 'good' : 'pending'}`}>{item.status || 'Pendente'}</span></td><td><div className="row-actions"><button className="tiny-btn" aria-label={`Editar ${item.name}`} onClick={() => openForm('budget', item)}><Icon name="edit" size={14} /></button><button className="tiny-btn danger-text" aria-label={`Remover ${item.name}`} onClick={() => removeItem('budgets', item.id)}><Icon name="trash" size={14} /></button></div></td></tr>)}</tbody></table></div> : <Empty icon="wallet" title="Seu orçamento começa aqui" text="Registre custos previstos e realizados por destino, categoria e viajante." />}
+    </section>;
+  };
+
+  const renderReservations = () => <section className="panel content-panel">
+    <div className="section-top"><div><p className="eyebrow">CONFIRMAÇÕES</p><h2>Reservas</h2><p className="muted">Passagens, ingressos e confirmações relacionadas aos destinos.</p></div><button className="button primary" onClick={() => openForm('reservation')}><Icon name="plus" /> Adicionar reserva</button></div>
+    {state.reservations.length ? <div className="record-grid">{state.reservations.map((item) => <RecordCard key={item.id} item={item} icon="ticket" onEdit={() => openForm('reservation', item)} onDelete={() => removeItem('reservations', item.id)}><span>{item.type || 'Reserva'}{item.destination && ` · ${item.destination}`}</span><span>{fmtDate(item.date)}{item.endDate && ` – ${fmtDate(item.endDate)}`}</span>{item.price && <span>{currency(item.price, item.currency)}</span>}<span className={`badge ${item.status === 'Reservado' ? 'good' : 'pending'}`}>{item.status || 'A decidir'}</span>{item.link && <a href={item.link} target="_blank" rel="noreferrer">Abrir comprovante / link</a>}{item.notes && <p>{item.notes}</p>}</RecordCard>)}</div> : <Empty icon="ticket" title="Nenhuma reserva cadastrada" text="Hospedagens são gerenciadas na área de estadias; passagens e ingressos ficam aqui." />}
+    <h3 className="subheading">Trechos de transporte</h3><p className="muted">Reservas de transporte permanecem vinculadas aos trechos registrados.</p><div className="destination-chips">{state.transports.map((item) => <span className="destination-chip" key={item.id}>{item.from} → {item.to}<small>{item.status || 'Não confirmado'}</small></span>)}{!state.transports.length && <span className="muted">Nenhum trecho associado ainda.</span>}</div>
+  </section>;
+
+  const renderChecklists = () => <div className="checklist-grid">
+    <Checklist title="Pré-viagem" description="Tarefas para preparar a viagem." tasks={state.prepTasks} onAdd={() => addTask('prepTasks')} onToggle={(id, change) => updateChecklist('prepTasks', id, typeof change === 'boolean' ? { done: change } : change)} onDelete={(id) => deleteTask('prepTasks', id)} />
+    <Checklist title="Bagagem" description="Itens para conferir antes de sair." tasks={state.packingTasks} onAdd={() => addTask('packingTasks')} onToggle={(id, change) => updateChecklist('packingTasks', id, typeof change === 'boolean' ? { done: change } : change)} onDelete={(id) => deleteTask('packingTasks', id)} />
+  </div>;
+
+  const renderDocuments = () => <section className="panel content-panel">
+    <div className="section-top"><div><p className="eyebrow">ARQUIVOS E INFORMAÇÕES</p><h2>Documentos e notas</h2><p className="muted">Guarde links úteis, confirmações, seguro e contatos de emergência.</p></div><button className="button primary" onClick={() => openForm('document')}><Icon name="plus" /> Adicionar nota</button></div>
+    <div className="alert info-alert"><Icon name="info" /><span>Adicione apenas links de arquivos que você controla. Não inclua senhas, credenciais ou números completos de cartão. O app não faz upload de arquivos.</span></div>
+    {state.documents.length ? <div className="record-grid">{state.documents.map((item) => <RecordCard key={item.id} item={item} icon="file" onEdit={() => openForm('document', item)} onDelete={() => removeItem('documents', item.id)}><span>{item.type || 'Nota'}{item.related && ` · ${item.related}`}</span>{item.link && <a href={item.link} target="_blank" rel="noreferrer">Abrir link</a>}{item.notes && <p>{item.notes}</p>}</RecordCard>)}</div> : <Empty icon="file" title="Nenhum documento ou nota" text="Inclua referências úteis sem armazenar dados sensíveis." />}
+  </section>;
+
+  const renderItineraryPage = () => <Itinerary state={state} onAdd={(date, city) => openForm('activity', null, { date, city })} onEdit={(item) => openForm('activity', item)} onDelete={(id) => removeItem('activities', id)} onMove={moveActivity} onNoteChange={(date, note) => setState((current) => ({ ...current, dayNotes: { ...current.dayNotes, [date]: note } }))} />;
+
+  const content = {
+    overview: renderOverview,
+    schedule: renderSchedule,
+    itinerary: renderItineraryPage,
+    places: renderPlaces,
+    stays: renderStays,
+    transport: renderTransport,
+    budget: renderBudget,
+    reservations: renderReservations,
+    checklists: renderChecklists,
+    documents: renderDocuments,
+  }[page]?.();
+  const activeNav = navItems.find((item) => item.id === page);
+
+  return <div className="app-shell">
+    <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
+      <div className="brand"><div className="brand-mark">r</div><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
+      <div className="trip-switcher"><span className="trip-avatar">E</span><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span></div>
+      <p className="nav-caption">PLANEJAMENTO</p><NavContent page={page} onSelect={(nextPage) => { setPage(nextPage); setMobileNav(false); }} />
+      <div className="sidebar-bottom"><div className="local-save"><span className="save-dot" /><div><strong>Salvo neste dispositivo</strong><small>Sem sincronização online</small></div></div><div className="profile"><span className="profile-avatar">V</span><div><strong>Viajante</strong><small>Planejamento pessoal</small></div><button className="icon-btn" title="Colaboradores" onClick={() => addNotice('Edição simultânea exige um servidor compartilhado; os dados locais não são sincronizados.')}><Icon name="users" size={17} /></button></div></div>
+    </aside>
+    {mobileNav && <button className="mobile-backdrop" aria-label="Fechar menu" onClick={() => setMobileNav(false)} />}
+    <main className="main-area">
+      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><div className="breadcrumbs"><span>Minhas viagens</span><span>›</span><strong>{state.trip.name}</strong><span>›</span><b>{activeNav?.label}</b></div><div className="topbar-actions"><span className="save-status"><i /> {notice || 'Salvo neste dispositivo'}</span><button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
+      <div className="page-content">
+        {page !== 'overview' && <div className="page-heading"><div><p className="eyebrow">{page === 'schedule' ? 'DATAS E DESTINOS' : 'SUA VIAGEM'}</p><h1>{activeNav?.label}</h1></div><div className="heading-date"><Icon name="calendar" size={16} /> {fmtDate(state.trip.startDate, { day: '2-digit', month: 'short', year: 'numeric' })} – {fmtDate(tripEnd, { day: '2-digit', month: 'short', year: 'numeric' })}</div></div>}
+        {content}
+        <footer className="app-footer"><span>Rota · seus planos ficam neste dispositivo.</span><button onClick={() => addNotice('Mais sobre os dados: consulte README.md no projeto.')}>Sobre armazenamento e serviços externos</button></footer>
+      </div>
+    </main>
+    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} />}
+    {modal?.kind === 'newStop' && <FormModal modal={modal} onClose={() => setModal(null)} onSave={saveNewStop} />}
+    {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
+  </div>;
+}
+
+function RecordCard({ item, icon, onEdit, onDelete, extra, children }) {
+  return <article className="record-card"><div className="record-card-top"><span className="record-icon"><Icon name={icon} /></span><div className="record-title"><h3>{item.name}</h3>{item.priority && <small>Prioridade {item.priority.toLowerCase()}</small>}</div><div className="record-tools">{extra}<button className="icon-btn" aria-label={`Editar ${item.name}`} onClick={onEdit}><Icon name="edit" size={16} /></button><button className="icon-btn danger-text" aria-label={`Remover ${item.name}`} onClick={onDelete}><Icon name="trash" size={16} /></button></div></div><div className="record-content">{children}</div></article>;
+}
+
+function Stat({ label, value, icon, sub }) {
+  return <article className="panel stat-card"><div className="stat-icon"><Icon name={icon} /></div><div><span className="muted">{label}</span><strong>{value}</strong><small>{sub}</small></div></article>;
+}
+
+function NavContent({ page, onSelect }) {
+  return <nav className="nav-list" aria-label="Áreas da viagem">
+    {navItems.map((item) => <button key={item.id} className={`nav-link ${page === item.id ? 'active' : ''}`} onClick={() => onSelect(item.id)}><Icon name={item.icon} size={17} /><span>{item.label}</span></button>)}
+  </nav>;
+}
+
+function Empty({ icon, title, text }) {
+  return <div className="empty-state"><span className="empty-icon"><Icon name={icon} size={22} /></span><strong>{title}</strong><p>{text}</p></div>;
+}
+
+function Checklist({ title, description, tasks, onAdd, onToggle, onDelete }) {
+  const complete = tasks.filter((task) => task.done).length;
+  return <section className="panel checklist-panel"><div className="section-top"><div><p className="eyebrow">LISTA DE CONFERÊNCIA</p><h2>{title}</h2><p className="muted">{description}</p></div><button className="button secondary" onClick={onAdd}><Icon name="plus" /> Adicionar</button></div><div className="progress-line"><span style={{ width: `${tasks.length ? complete / tasks.length * 100 : 0}%` }} /></div><p className="progress-caption">{complete} de {tasks.length} concluídas</p><div className="task-list">{tasks.map((task) => <label className={`task-row ${task.done ? 'task-done' : ''}`} key={task.id}><input type="checkbox" checked={task.done} onChange={(event) => onToggle(task.id, event.target.checked)} /><span className="task-text">{task.text}<small>{task.category}</small></span><button type="button" className="icon-btn" aria-label={`Editar tarefa ${task.text}`} onClick={(event) => { event.preventDefault(); const text = window.prompt('Editar tarefa', task.text); if (text?.trim()) onToggle(task.id, { text: text.trim() }); }}><Icon name="edit" size={14} /></button><button type="button" className="icon-btn danger-text" aria-label={`Remover tarefa ${task.text}`} onClick={(event) => { event.preventDefault(); onDelete(task.id); }}><Icon name="trash" size={15} /></button></label>)}</div></section>;
+}
+
+function Itinerary({ state, onAdd, onEdit, onDelete, onMove, onNoteChange }) {
+  const [selected, setSelected] = useState('');
+  const [monthOffset, setMonthOffset] = useState(0);
+  const dates = useMemo(() => {
+    const start = new Date(`${state.trip.startDate}T12:00:00`);
+    start.setMonth(start.getMonth() + monthOffset);
+    const first = new Date(start.getFullYear(), start.getMonth(), 1, 12);
+    const last = new Date(start.getFullYear(), start.getMonth() + 1, 0, 12);
+    const mondayOffset = (first.getDay() + 6) % 7;
+    const rows = [];
+    for (let cursor = 0; cursor < mondayOffset; cursor++) rows.push(null);
+    for (let day = 1; day <= last.getDate(); day++) rows.push(`${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
+    return { rows, label: new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(first), year: first.getFullYear(), month: first.getMonth() };
+  }, [state.trip.startDate, monthOffset]);
+  const currentDate = selected || state.trip.startDate;
+  const destination = useMemo(() => {
+    let offset = 0;
+    for (const stop of state.stops) {
+      const start = addDays(state.trip.startDate, offset);
+      const end = addDays(start, stop.days - 1);
+      if (currentDate >= start && currentDate <= end) return stop;
+      offset += stop.days;
+    }
+    return null;
+  }, [state.stops, state.trip.startDate, currentDate]);
+  const activities = state.activities
+    .filter((item) => item.date === currentDate)
+    .sort((first, second) => (first.order ?? Number.MAX_SAFE_INTEGER) - (second.order ?? Number.MAX_SAFE_INTEGER) || (first.time || '').localeCompare(second.time || '') || first.name.localeCompare(second.name, 'pt-BR'));
+  return <div className="itinerary-layout"><section className="panel calendar-panel"><div className="section-top"><div><p className="eyebrow">CALENDÁRIO MENSAL</p><h2>{dates.label}</h2></div><div className="calendar-nav"><button className="tiny-btn" onClick={() => setMonthOffset((value) => value - 1)} aria-label="Mês anterior">‹</button><button className="tiny-btn" onClick={() => setMonthOffset((value) => value + 1)} aria-label="Próximo mês">›</button></div></div><div className="calendar-grid">{['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((label) => <span className="weekday" key={label}>{label}</span>)}{dates.rows.map((date, index) => <button key={date || `blank-${index}`} disabled={!date} className={`calendar-day ${date === currentDate ? 'selected-day' : ''} ${date && (date < state.trip.startDate || date > addDays(state.trip.startDate, state.trip.totalDays - 1)) ? 'outside-trip' : ''}`} onClick={() => date && setSelected(date)}>{date ? Number(date.slice(-2)) : ''}{date && state.activities.some((item) => item.date === date) && <i />}</button>)}</div><div className="calendar-legend"><span><i className="calendar-dot" /> Dia selecionado</span><span>• Atividades salvas</span></div></section>
+    <section className="panel day-panel"><div className="section-top"><div><p className="eyebrow">DETALHES DO DIA</p><h2>{fmtDate(currentDate, { weekday: 'long', day: '2-digit', month: 'long' })}</h2><p className="muted">{destination ? `${destination.city || destination.name} · Dia da viagem ${dayDiff(state.trip.startDate, currentDate)}` : 'Data fora do cronograma atual'}</p></div><button className="button primary" onClick={() => onAdd(currentDate, destination?.city || '')}><Icon name="plus" /> Adicionar atividade</button></div>
+      <div className="day-activities">{activities.length ? activities.map((item, index) => <article className="day-activity" key={item.id}><span className="activity-time">{item.time || '—'}</span><div className="activity-card"><div><strong>{item.name}</strong><small>{item.category || 'Atividade'} · {item.city || destination?.city || 'Destino não informado'}</small></div><div className="record-tools"><button className="icon-btn" aria-label={`Mover ${item.name} para cima`} onClick={() => onMove(item.id, -1, activities)} disabled={index === 0}>↑</button><button className="icon-btn" aria-label={`Mover ${item.name} para baixo`} onClick={() => onMove(item.id, 1, activities)} disabled={index === activities.length - 1}>↓</button><button className="icon-btn" aria-label={`Editar ${item.name}`} onClick={() => onEdit(item)}><Icon name="edit" size={15} /></button><button className="icon-btn danger-text" aria-label={`Remover ${item.name}`} onClick={() => onDelete(item.id)}><Icon name="trash" size={15} /></button></div>{item.notes && <p>{item.notes}</p>}</div></article>) : <Empty icon="calendar" title="Dia sem atividades" text="Adicione passeios, refeições e notas de deslocamento para este dia." />}</div>
+      <label className="field transport-note"><span>Notas de transporte do dia</span><textarea rows={3} value={state.dayNotes?.[currentDate] || ''} onChange={(event) => onNoteChange(currentDate, event.target.value)} placeholder="Registre conexões, pontos de encontro e observações..." /></label>
+    </section></div>;
+}
+
+function AllocationModal({ allocation, stops, desiredEnd, onClose, onApply }) {
+  const [transfers, setTransfers] = useState({});
+  const eligible = stops.filter((stop) => stop.id !== allocation.stopId && stop.days > 1);
+  const title = allocation.mode === 'date' ? 'Ajustar etapas para a nova data' : allocation.mode === 'add' ? 'Redistribuir dias para a nova etapa' : 'Realocar um dia';
+  const required = allocation.mode === 'date' ? allocation.delta : allocation.mode === 'add' ? allocation.amount : 1;
+  const selectedTotal = Object.values(transfers).reduce((sum, value) => sum + (Number(value) || 0), 0);
+  const capacity = eligible.reduce((sum, stop) => sum + stop.days - 1, 0);
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section className="modal allocation-modal" role="dialog" aria-modal="true" aria-labelledby="allocation-title"><header className="modal-head"><div><p className="eyebrow">CONFIRME A DISTRIBUIÇÃO</p><h2 id="allocation-title">{title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header><p className="muted">{allocation.mode === 'date' ? `A nova data final (${fmtDate(desiredEnd, { day: '2-digit', month: 'long', year: 'numeric' })}) exige liberar ${required} dia(s). Escolha de quais etapas retirar dias; seus outros dados serão preservados.` : `Não há saldo livre suficiente. Escolha explicitamente de quais etapas retirar ${required} dia(s).`}</p>
+      {allocation.mode === 'add' && <div className="transfer-target">Nova etapa: <strong>{allocation.pending.name}</strong> · {allocation.pending.days} dias</div>}
+      <div className="donor-list">{eligible.map((stop) => <label className={`donor-option ${Number(transfers[stop.id]) ? 'donor-selected' : ''}`} key={stop.id}><span>{stop.type === 'flight' ? <Icon name="plane" size={14} /> : <FlagIcon country={stop.country} size={16} />}</span><strong>{stop.name}</strong><small>{stop.days} → {stop.days - (Number(transfers[stop.id]) || 0)} dias</small><input type="number" aria-label={`Dias a retirar de ${stop.name}`} min="0" max={stop.days - 1} value={transfers[stop.id] || 0} onChange={(event) => setTransfers((current) => ({ ...current, [stop.id]: Math.min(stop.days - 1, Math.max(0, Number(event.target.value) || 0)) }))} /></label>)}</div>
+      {capacity < required ? <p className="alert warning">As etapas não têm dias suficientes para esta alteração sem ficarem abaixo de um dia.</p> : <p className={`transfer-total ${selectedTotal === required ? 'transfer-valid' : ''}`}>Selecionados: {selectedTotal} de {required} dias</p>}
+      <div className="modal-actions"><button className="button secondary" onClick={onClose}>Cancelar</button><button className="button primary" disabled={selectedTotal !== required || capacity < required} onClick={() => onApply(transfers)}>Confirmar realocação</button></div>
+    </section></div>;
+}
+
+export default App;
