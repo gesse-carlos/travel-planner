@@ -162,6 +162,30 @@ a suíte completa Supabase não foi executada por ausência de Docker e da CLI.
 Nenhum serviço ou dado de produção foi utilizado. Próximo passo: executar a
 integração Supabase local e revisar esta camada antes da integração do stack.
 
+## Correção de saldo e digitação — 20/12/2026
+
+Branch `gesse-carlos-corrigir-saldo-atualizacao-imediata`, sobre
+`gesse-carlos-historico-autoria-viagem` (PR #18); integração pendente. A data
+final acompanha a duração em edição, inclusive valores intermediários menores
+que os dias já alocados, identificados como provisórios até a redistribuição.
+Cliques rápidos verificam o saldo do estado atual; confirmações validam novamente
+os doadores e o total. Valores numéricos inseguros e datas fora do intervalo
+suportado são recusados.
+
+Na gravação, duração e alocação aumentam juntas e o saldo não diminui: o
+comportamento coincide com o código anterior ao PR #16. A revisão não permite
+identificar com certeza a versão implantada na gravação. Os testes anteriores
+usavam viagem sem etapas na digitação e eventos separados para alocação; não
+exercitavam valor parcial abaixo da soma nem cliques agrupados. As três novas
+regressões específicas falharam na base anterior à correção desta camada.
+Reprodução visual local com dados fictícios: 21→29 dias mostra 24/12 sem
+blur, os oito incrementos consomem o saldo e o nono exige realocação.
+O ambiente compartilhado da gravação não foi alterado nem reproduzido.
+
+Critério **AC-CRONO-07** em `src/App.test.jsx`; validar testes, build e
+rastreabilidade sobre a base atual antes da revisão do PR. Nenhum dado ou
+serviço de produção foi usado.
+
 ## Camada de autoria e histórico — 19/12/2026
 
 Branch `gesse-carlos-historico-autoria-viagem`, sobre

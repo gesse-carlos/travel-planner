@@ -1,7 +1,7 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
 
@@ -375,6 +375,110 @@ describe('funcionalidades locais do planejador', () => {
     expect(duration.value).toBe('12');
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).trip.totalDays).toBe(12);
     expect(screen.getByLabelText(/Data final/).value).toBe('2027-12-07');
+  });
+
+  it('AC-CRONO-07: duração parcial menor que as etapas mostra fim provisório sem perder foco', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 21 },
+      stops: [{ id: 'milan', name: 'Milão', city: 'Milão', country: 'it', type: 'destination', days: 21 }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    const duration = screen.getByLabelText(/Duração/);
+    await user.clear(duration);
+    await user.type(duration, '2');
+    expect(document.activeElement).toBe(duration);
+    expect(duration.value).toBe('2');
+    expect(screen.getByLabelText('Data final').value).toBe('2027-11-27');
+    expect(screen.getByText(/Data final provisória/)).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).trip.totalDays).toBe(21);
+    await user.type(duration, '9');
+    expect(document.activeElement).toBe(duration);
+    expect(screen.getByLabelText('Data final').value).toBe('2027-12-24');
+    expect(screen.getByText('8 dias disponíveis')).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).trip.totalDays).toBe(29);
+  });
+
+  it('AC-CRONO-07: cliques repetidos em Milão consomem saldo e bloqueiam excesso no mesmo lote', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 5 },
+      stops: [
+        { id: 'milan', name: 'Milão', city: 'Milão', country: 'it', type: 'destination', days: 2 },
+        { id: 'rome', name: 'Roma', city: 'Roma', country: 'it', type: 'destination', days: 2 },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(screen.getByText('1 dia disponível')).toBeTruthy();
+    const plus = screen.getByRole('button', { name: 'Adicionar um dia a Milão' });
+    act(() => { fireEvent.click(plus); fireEvent.click(plus); fireEvent.click(plus); });
+    let saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.trip.totalDays).toBe(5);
+    expect(saved.stops.map((stop) => stop.days)).toEqual([3, 2]);
+    expect(screen.getByText('Distribuição completa')).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Realocar um dia' });
+    expect(within(dialog).getByRole('button', { name: 'Confirmar realocação' }).disabled).toBe(true);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await user.click(screen.getByRole('button', { name: 'Remover um dia de Milão' }));
+    saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.stops.map((stop) => stop.days)).toEqual([2, 2]);
+    expect(screen.getByText('1 dia disponível')).toBeTruthy();
+  });
+
+  it('AC-CRONO-07: reprodução de 21 para 29 dias e incrementos em Milão consome os 8 dias', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 21 },
+      stops: [
+        { id: 'out', name: 'Voo de ida', city: 'GIG - LHR', country: 'flight', type: 'flight', days: 1 },
+        { id: 'uk', name: 'Reino Unido', city: 'Londres', country: 'uk', type: 'destination', days: 3 },
+        { id: 'fr', name: 'França', city: 'Paris', country: 'fr', type: 'destination', days: 3 },
+        { id: 'nl', name: 'Países Baixos', city: 'Amsterdã', country: 'nl', type: 'destination', days: 4 },
+        { id: 'milan', name: 'Milão', city: 'Milão', country: 'it', type: 'destination', days: 4 },
+        { id: 'rome', name: 'Roma', city: 'Roma', country: 'it', type: 'destination', days: 6 },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    const duration = screen.getByLabelText(/Duração/);
+    await user.clear(duration);
+    await user.type(duration, '29');
+    expect(document.activeElement).toBe(duration);
+    expect(screen.getByLabelText('Data final').value).toBe('2027-12-24');
+    expect(screen.getByText('8 dias disponíveis')).toBeTruthy();
+    for (let remaining = 7; remaining >= 0; remaining -= 1) {
+      await user.click(screen.getByRole('button', { name: 'Adicionar um dia a Milão' }));
+      expect(screen.getByText(remaining === 0 ? 'Distribuição completa' : `${remaining} ${remaining === 1 ? 'dia disponível' : 'dias disponíveis'}`)).toBeTruthy();
+    }
+    await user.click(screen.getByRole('button', { name: 'Adicionar um dia a Milão' }));
+    const dialog = screen.getByRole('dialog', { name: 'Realocar um dia' });
+    expect(within(dialog).getByRole('button', { name: 'Confirmar realocação' }).disabled).toBe(true);
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.trip.totalDays).toBe(29);
+    expect(saved.stops.find((stop) => stop.id === 'milan').days).toBe(12);
+    expect(saved.stops.find((stop) => stop.id === 'rome').days).toBe(6);
+  });
+
+  it('AC-CRONO-07: valores extremos não alteram a duração nem criam alocação inválida', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 5 },
+      stops: [{ id: 'milan', name: 'Milão', city: 'Milão', country: 'it', type: 'destination', days: 2 }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    const duration = screen.getByLabelText(/Duração/);
+    fireEvent.change(duration, { target: { value: '999999999999999999' } });
+    fireEvent.blur(duration);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).trip.totalDays).toBe(5);
+    await user.click(screen.getByRole('button', { name: 'Editar Milão' }));
+    const form = screen.getByRole('dialog');
+    fireEvent.change(within(form).getByLabelText('Dias alocados', { exact: false }), { target: { value: '999999999999999999' } });
+    await user.click(within(form).getByRole('button', { name: 'Salvar alterações' }));
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops[0].days).toBe(2);
+    expect(screen.getByText('Informe um número válido de dias alocados.')).toBeTruthy();
   });
 
   it('AC-CRONO-05: alterar data final recalcula a duração inclusiva', async () => {
