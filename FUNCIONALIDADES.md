@@ -60,7 +60,7 @@ Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor
 
 - **AC-HOSPEDAGEM-01 — Cadastro e datas:** exibir estadias cadastradas e apontar que a mudança de cronograma não as atualiza automaticamente; eventual ajuste exige ação explícita. **Automatizado:** `src/App.test.jsx` verifica cadastro e aviso.
 - **AC-HOSPEDAGEM-02 — País da estadia:** cartões e resumo exibem a bandeira acessível do país informado quando suportado ou, sem país informado, do destino com cidade inequívoca; país desconhecido, não suportado ou ambíguo recebe ícone neutro, sem bandeira inventada. Destinos sem hospedagem exibem sua bandeira quando suportada. **Automatizado:** `src/pages/Stays.test.jsx` e `src/App.test.jsx`.
-- **AC-HOSPEDAGEM-03 — Comparação da cidade:** nomes que diferem apenas por maiúsculas/minúsculas ou espaços Unicode no início/fim correspondem à mesma cidade nos registros existentes e novos; cidades diferentes e conflitos reais de datas continuam sinalizados. **Automatizado:** `src/App.test.jsx`.
+- **AC-HOSPEDAGEM-03 — Comparação da cidade:** nomes que diferem apenas por maiúsculas/minúsculas ou espaços Unicode no início/fim correspondem à mesma cidade nos registros existentes e novos. Para hospedagens, países informados também devem corresponder: Inglaterra/England e Reino Unido/United Kingdom/uk identificam o Reino Unido, inclusive em etapas legadas com nomes por extenso; países desconhecidos só correspondem quando seus nomes normalizados são iguais. Cidades ou países distintos não são associados. Datas de hospedagem fora da etapa continuam sinalizadas separadamente, inclusive quando os meses diferem; o check-out do destino não elimina essa divergência. **Automatizado:** `src/App.test.jsx`, `src/lib/stayDates.test.js` e `src/lib/dashboard.test.js`.
 - **AC-TRANSPORTE-01 — Trechos manuais:** exibir trechos cadastrados e deixar claro que mapa/cálculo automático não está configurado. **Automatizado:** `src/App.test.jsx`.
 
 ### Orçamento e reservas
@@ -138,7 +138,7 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 | AC-PDF-03 | `src/components/TripPrintDocument.test.jsx` |
 | AC-VISAO-01, AC-HOSPEDAGEM-01 | `src/lib/dashboard.test.js` |
 | AC-HOSPEDAGEM-02 | `src/pages/Stays.test.jsx`; `src/App.test.jsx` |
-| AC-HOSPEDAGEM-03 | `src/App.test.jsx` |
+| AC-HOSPEDAGEM-03 | `src/App.test.jsx`; `src/lib/stayDates.test.js`; `src/lib/dashboard.test.js` |
 | AC-CRONO-01, AC-CRONO-04, AC-CRONO-05 | `src/lib/stops.test.js`; `src/App.test.jsx` |
 | AC-CRONO-06 | `src/lib/stops.test.js`; `src/App.test.jsx` |
 | AC-CRONO-07 | `src/App.test.jsx` |

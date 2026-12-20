@@ -44,6 +44,15 @@ describe('resumos da visão geral', () => {
     expect(summaries[0].destination).toBeNull();
   });
 
+  it('AC-HOSPEDAGEM-03: só associa cidade homônima quando o país também corresponde', () => {
+    const london = { ...destinations[0], country: 'Reino Unido' };
+    const english = { id: 'english', city: 'Londres', country: 'Inglaterra' };
+    const canadian = { id: 'canadian', city: 'Londres', country: 'Canadá' };
+    const summaries = getDashboardStaySummaries([london], [canadian, english]);
+    expect(summaries.find((row) => row.destination)?.stay).toBe(english);
+    expect(summaries.find((row) => row.stay === canadian)?.destination).toBeNull();
+  });
+
   it('AC-VISAO-01: empty collections keep the dashboard without invented stays', () => {
     expect(getDashboardStaySummaries(destinations, [])).toEqual([
       { id: 'stay-london', stay: undefined, destination: destinations[0] },

@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import AuthPanel from './components/AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
 import { getMaxAllocatedDays, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate } from './lib/stops.js';
-import { findStayStop, stayFitsStop } from './lib/stayDates.js';
+import { findStayStop, stayFitsStop, stayMatchesStop } from './lib/stayDates.js';
 import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { setTimeoutAsync } from './lib/asyncTimer.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
@@ -815,7 +815,7 @@ function AppContent() {
   const removeStop = (stop) => {
     const related = [
       ...state.activities.filter((item) => sameCity(item.city, stop.city)),
-      ...state.stays.filter((item) => sameCity(item.city, stop.city)),
+      ...state.stays.filter((item) => stayMatchesStop(item, stop)),
       ...state.reservations.filter((item) => sameCity(item.destination, stop.city)),
     ];
     const suffix = related.length ? ` ${related.length} registro(s) relacionado(s) serão mantidos e poderão ficar sem etapa correspondente.` : '';

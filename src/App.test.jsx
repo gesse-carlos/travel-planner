@@ -397,6 +397,36 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.queryByText(/cidade .*não corresponde a uma etapa atual do cronograma/)).toBeNull();
   });
 
+  it('AC-HOSPEDAGEM-03: distingue Inglaterra/Reino Unido de datas em meses diferentes', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 10 },
+      stops: [{ id: 'london', name: 'Reino Unido', city: 'Londres', country: 'uk', type: 'destination', days: 3, startDate: '2027-11-27', endDate: '2027-11-29', checkOut: '2027-11-30' }],
+      stays: [{ id: 'hotel', name: 'Hotel Londres', city: 'Londres', country: 'Inglaterra', checkIn: '2027-12-27', checkOut: '2027-12-30' }],
+    }));
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(screen.queryByText(/cidade .*não corresponde a uma etapa atual do cronograma/)).toBeNull();
+    expect(screen.getByText(/Hotel Londres: estadia 27 de dez.*30 de dez fora das datas de Londres.*30 de nov/)).toBeTruthy();
+    await openPage(user, 'Hospedagens');
+    expect(screen.getByRole('button', { name: /Usar período do destino/ })).toBeTruthy();
+  });
+
+  it('AC-HOSPEDAGEM-03: não alerta após corrigir a estadia para novembro e o check-out da etapa', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 10 },
+      stops: [{ id: 'london', name: 'Reino Unido', city: 'Londres', country: 'uk', type: 'destination', days: 3, startDate: '2027-11-27', endDate: '2027-11-29', checkOut: '2027-11-30' }],
+      stays: [{ id: 'hotel', name: 'Hotel Londres', city: 'Londres', country: 'Inglaterra', checkIn: '2027-11-27', checkOut: '2027-11-30' }],
+    }));
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(screen.queryByText(/Hotel Londres: cidade/)).toBeNull();
+    expect(screen.queryByText(/Hotel Londres: estadia/)).toBeNull();
+    await openPage(user, 'Hospedagens');
+    expect(screen.queryByRole('button', { name: /Usar período do destino/ })).toBeNull();
+  });
+
   it('AC-TRANSPORTE-01: permite registrar trechos manualmente sem afirmar que há mapa conectado', async () => {
     const user = userEvent.setup();
     render(<App />);

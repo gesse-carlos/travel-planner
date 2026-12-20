@@ -1,9 +1,7 @@
-import { sameCity } from '../data/countries.js';
+import { stayMatchesStop } from './stayDates.js';
 
 export const findStayForDestination = (destination, stays) =>
-  stays.find((stay) => {
-    return [destination.city, destination.name].some((place) => sameCity(place, stay.city));
-  });
+  stays.find((stay) => stayMatchesStop(stay, destination));
 
 export const getDashboardStaySummaries = (destinationStops, stays, limit = 6) => {
   const destinations = Array.isArray(destinationStops) ? destinationStops : [];

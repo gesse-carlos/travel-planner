@@ -1,5 +1,20 @@
 # Progresso do Rota
 
+## País e datas das hospedagens — 20/12/2026
+
+Uma reprodução local fictícia mostrou que a comparação rejeitava Inglaterra para
+uma etapa com país `uk`, e também rejeitava países de etapa salvos por extenso.
+Inglaterra/England agora são reconhecidos como Reino Unido; o país da etapa e o
+da hospedagem são normalizados, inclusive em registros legados. O painel usa o
+mesmo critério de local, sem associar cidades homônimas de países distintos
+(**AC-HOSPEDAGEM-03**). A hospedagem de 27–30 de dezembro continua fora da etapa
+de 27–29 de novembro, mesmo com check-out em 30 de novembro. A versão e os
+dados efetivamente exibidos ao usuário não foram verificados; nenhuma produção
+foi consultada ou alterada. O usuário informou depois que corrigiu as datas para
+novembro, mas o aviso persistiu; a reprodução local também cobre esse cenário,
+sem afirmar que os campos atuais ou a versão publicada sejam iguais aos da
+reprodução. Validação: `npm test` (124 testes) e `npm run build` aprovados.
+
 ## Check-out por destino — 20/12/2026
 
 Destinos podem ter check-out independente da contagem de dias; sem valor salvo,

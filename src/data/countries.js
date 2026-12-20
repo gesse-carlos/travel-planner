@@ -13,15 +13,22 @@ export const sameCity = (first, second) => {
   return normalizedFirst !== '' && normalizedFirst === normalizeCityName(second);
 };
 const countryAliases = {
-  uk: ['reino unido', 'united kingdom', 'uk'],
+  uk: ['reino unido', 'united kingdom', 'uk', 'inglaterra', 'england'],
   fr: ['frança', 'france', 'fr'],
   nl: ['países baixos', 'holanda', 'netherlands', 'nl'],
   ch: ['suíça', 'switzerland', 'ch'],
   it: ['itália', 'italia', 'italy', 'it'],
 };
-export const countryMatches = (stop, country) => countryAliases[stop.country]?.includes(country?.trim().toLowerCase());
 export const getCountryCode = (country) =>
-  Object.keys(countryAliases).find((code) => countryMatches({ country: code }, country));
+  Object.keys(countryAliases).find((code) => countryAliases[code].includes(normalizeCityName(country)));
+export const countryMatches = (stop, country) => {
+  const first = normalizeCityName(stop.country);
+  const second = normalizeCityName(country);
+  if (!first || !second) return false;
+  const firstCode = getCountryCode(first);
+  const secondCode = getCountryCode(second);
+  return firstCode && secondCode ? firstCode === secondCode : first === second;
+};
 
 export const getStayCountry = (stay, destinations) => {
   if (stay.country?.trim()) return getCountryCode(stay.country);
