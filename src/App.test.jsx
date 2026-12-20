@@ -51,6 +51,15 @@ describe('funcionalidades locais do planejador', () => {
     vi.restoreAllMocks();
   });
 
+  it('AC-TEMA-01: disponibiliza a alternância na aplicação sem modificar a viagem', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const before = window.localStorage.getItem(STORAGE_KEY);
+    await user.click(screen.getByRole('button', { name: 'Modo escuro' }));
+    expect(window.localStorage.getItem('rota-interface-theme')).toMatch(/^(dark|light)$/);
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(before);
+  });
+
   it('AC-CRONO-06: cria, valida, exibe, edita e restaura bate-volta de um dia sem hospedagem', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       trip: { startDate: '2027-11-26', totalDays: 5 },
