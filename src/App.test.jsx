@@ -610,6 +610,47 @@ describe('funcionalidades locais do planejador', () => {
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements).toHaveLength(1);
   });
 
+  it('AC-HOSPEDAGEM-05: edita uma alternativa existente e preserva as linhas das instruções', async () => {
+    const instructions = 'Primeira linha\nSegunda linha\n\nÚltima linha';
+    const movements = [
+      { id: 'metro', routeKey: 'route-1', from: 'Aeroporto', to: 'Hotel Londres', mode: 'Metrô', preferred: true, instructions: 'Rota de metrô' },
+      { id: 'bus', routeKey: 'route-1', from: 'Aeroporto', to: 'Hotel Londres', mode: 'Ônibus', preferred: false, instructions: 'Rota antiga', waypoints: ['Estação'] },
+    ];
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 3 },
+      stays: [{ id: 'hotel', name: 'Hotel Londres', city: 'Londres', address: 'Hotel Londres' }],
+      localMovements: movements,
+    }));
+    const user = userEvent.setup();
+    const app = render(<App />);
+    await openPage(user, 'Hospedagens');
+    await user.click(screen.getByText('Como chegar'));
+    await user.click(screen.getByRole('button', { name: 'Editar deslocamento Aeroporto → Hotel Londres, Ônibus' }));
+    const dialog = screen.getByRole('dialog', { name: 'Editar deslocamento local' });
+    const input = within(dialog).getByLabelText('Instruções detalhadas');
+    expect(input.value).toBe('Rota antiga');
+    await user.clear(input);
+    await user.type(input, instructions);
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements;
+      expect(saved).toHaveLength(2);
+      expect(saved[0]).toMatchObject(movements[0]);
+      expect(saved[1]).toMatchObject({ ...movements[1], instructions });
+    });
+    const rendered = screen.getByText((_, element) => element.classList.contains('directions-instructions') && element.textContent === instructions);
+    expect(rendered.textContent).toBe(instructions);
+    expect(readFileSync('src/assets/styles.css', 'utf8')).toMatch(/\.directions-instructions\s*\{[^}]*white-space:\s*pre-wrap\s*;/);
+    app.unmount();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    const transportInstructions = screen.getByText((_, element) => element.tagName === 'P' && element.textContent === instructions);
+    await user.click(within(transportInstructions.closest('article')).getByRole('button', { name: 'Editar Aeroporto → Hotel Londres' }));
+    expect(within(screen.getByRole('dialog')).getByLabelText('Instruções detalhadas').value).toBe(instructions);
+  });
+
   it('AC-TRANSPORTE-05: planeja chegada a partir do ponto cadastrado sem assumir o modal local', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       trip: { startDate: '2027-11-26', totalDays: 3 },

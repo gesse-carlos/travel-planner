@@ -18,7 +18,7 @@ export const renderStays = ({ state, stopDates, dateConflicts, openForm, removeI
       const country = getStayCountry(item, destinationStops);
       const mismatch = stop && item.checkIn && item.checkOut && !stayFitsStop(item, stop);
       return <RecordCard key={item.id} item={item} icon="pin" iconContent={country && <FlagIcon country={country} size={18} />} onEdit={() => openForm('stay', item)} onDelete={() => removeItem('stays', item.id)}><span>{item.city}{item.country ? ` · ${item.country}` : ''}</span><span>{fmtDate(item.checkIn)} – {fmtDate(item.checkOut)}{item.nights ? ` · ${item.nights} diárias` : ''}</span><span>{item.price ? currency(item.price, item.currency) : 'Valor não informado'}</span><span className={`badge ${item.status === 'Reservado' ? 'good' : 'pending'}`}>{item.status || 'A decidir'}</span>{mismatch && <button className="inline-action" onClick={() => updateStayDates(item, stop)}>Usar período do destino · {fmtDate(stop.start)}–{fmtDate(getStopCheckout(stop))}</button>}{item.address && <span>{item.address}</span>}{item.link && <a href={item.link} target="_blank" rel="noreferrer">Abrir opção / reserva</a>}{item.notes && <p>{item.notes}</p>}
-        <DirectionsDetails movements={state.localMovements} to={item.address || item.name || item.city} travelers={travelers} onPlan={() => openForm('localMovement', null, {
+        <DirectionsDetails movements={state.localMovements} to={item.address || item.name || item.city} travelers={travelers} onEdit={(movement) => openForm('localMovement', movement)} onPlan={() => openForm('localMovement', null, {
           from: '',
           to: item.address || item.name || item.city,
           category: 'Personalizado',
