@@ -83,6 +83,7 @@ function AppContent() {
   const [profileIconsByUser, setProfileIconsByUser] = useState({});
   const [profileError, setProfileError] = useState('');
   const [profileRetry, setProfileRetry] = useState(0);
+  const [historyProfileRevision, setHistoryProfileRevision] = useState(0);
   const profileRequestRef = useRef(0);
 
   useEffect(() => {
@@ -137,10 +138,10 @@ function AppContent() {
     let active = true;
     const request = ++profileRequestRef.current;
     const loadProfiles = async () => {
-      const { data, error } = await supabase.from('user_profiles').select('user_id, icon, photo_path');
+      const { data, error } = await supabase.from('user_profiles').select('user_id, icon, photo_path, display_name');
       if (error) throw error;
       if (active && request === profileRequestRef.current) {
-        setProfileIconsByUser(Object.fromEntries((data || []).map((profile) => [profile.user_id, { icon: profile.icon, photoPath: profile.photo_path, photoUrl: profilePhotoUrl(supabase, profile.photo_path) }])));
+        setProfileIconsByUser(Object.fromEntries((data || []).map((profile) => [profile.user_id, { icon: profile.icon, photoPath: profile.photo_path, photoUrl: profilePhotoUrl(supabase, profile.photo_path), displayName: profile.display_name }])));
         setProfileError('');
       }
     };
@@ -148,10 +149,10 @@ function AppContent() {
     return () => { active = false; };
   }, [authSession?.user?.id, cloudReady, cloudTripId, cloudVersion, profileRetry]);
 
-  const saveProfileIcon = async ({ icon, photo, useExistingPhoto }) => {
+  const saveProfileIcon = async ({ icon, photo, useExistingPhoto, displayName }) => {
     const userId = authSession.user.id;
     const photoPath = photo ? await uploadProfilePhoto(supabase, userId, photo) : useExistingPhoto ? profileIconsByUser[userId]?.photoPath : null;
-    const { error } = await supabase.from('user_profiles').upsert({ user_id: userId, icon: photoPath ? null : icon || null, photo_path: photoPath || null });
+    const { error } = await supabase.from('user_profiles').upsert({ user_id: userId, icon: photoPath ? null : icon || null, photo_path: photoPath || null, display_name: displayName || null });
     if (error) {
       if (photo) {
         const { error: cleanupError } = await supabase.storage.from(PROFILE_PHOTO_BUCKET).remove([photoPath]);
@@ -160,7 +161,8 @@ function AppContent() {
       throw error;
     }
     profileRequestRef.current += 1;
-    setProfileIconsByUser((current) => ({ ...current, [userId]: { icon: photoPath ? null : icon, photoPath, photoUrl: profilePhotoUrl(supabase, photoPath) } }));
+    setProfileIconsByUser((current) => ({ ...current, [userId]: { icon: photoPath ? null : icon, photoPath, photoUrl: profilePhotoUrl(supabase, photoPath), displayName } }));
+    setHistoryProfileRevision((value) => value + 1);
     setProfileError('');
   };
 
@@ -1034,7 +1036,7 @@ function AppContent() {
         <div className="local-save"><span className="save-dot" /><div><strong>{cloudReady ? 'Salvo na viagem compartilhada' : 'Salvo neste dispositivo'}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
         <div className="profile"><ChosenIcon value={profileIconsByUser[authSession?.user?.id]} options={profileIcons} fallback={authSession?.user?.email?.slice(0, 1).toUpperCase() || 'V'} className="profile-avatar" /><div className="profile-details"><strong title={authSession?.user?.email || 'Viajante'}>{authSession?.user?.email || 'Viajante'}</strong><small>{cloudReady ? (isTripOwner ? 'Proprietário da viagem' : 'Membro da viagem') : 'Planejamento local'}</small></div>
           <div className="profile-actions">
-          {authSession && cloudReady && <button className="icon-btn" title="Alterar ícone do perfil" aria-label="Alterar ícone do perfil" onClick={() => setProfileDialogOpen(true)}><Icon name="edit" size={17} /></button>}
+          {authSession && cloudReady && <button className="icon-btn" title="Editar perfil" aria-label="Editar perfil" onClick={() => setProfileDialogOpen(true)}><Icon name="edit" size={17} /></button>}
           {cloudReady && isTripOwner && <button className="icon-btn" title="Convidar colaborador" aria-label="Convidar colaborador" onClick={() => setInviteModal(true)}><Icon name="users" size={17} /></button>}
           {authSession && <button className="icon-btn" title="Sair da conta" aria-label="Sair da conta" onClick={signOut}><Icon name="logout" size={17} /></button>}
           {!authSession && cloudConfigured && guestMode && <button className="small-primary" onClick={() => setGuestMode(false)}>Entrar</button>}
@@ -1044,7 +1046,7 @@ function AppContent() {
     </aside>
     {mobileNav && <button className="mobile-backdrop" aria-label="Fechar menu" onClick={() => setMobileNav(false)} />}
     <main className="main-area">
-      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><div className="breadcrumbs">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span>›</span><strong>{state.trip.name}</strong><span>›</span><b>{activeNav?.label}</b></div><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : notice || 'Salvo neste dispositivo'}</span>{cloudReady && <TripChangeHistory key={cloudTripId} supabase={supabase} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
+      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><div className="breadcrumbs">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span>›</span><strong>{state.trip.name}</strong><span>›</span><b>{activeNav?.label}</b></div><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : notice || 'Salvo neste dispositivo'}</span>{cloudReady && <TripChangeHistory key={cloudTripId} supabase={supabase} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} profileRevision={historyProfileRevision} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
       <div className="page-content">
         {cloudError && <div className="alert warning cloud-alert" role="status"><Icon name="info" /><div><strong>Sincronização indisponível</strong><p>{cloudError}</p><button className="button secondary" onClick={retryCloudSave}>Tentar sincronizar novamente</button></div></div>}
         {syncConflict && <div className="alert warning cloud-alert conflict-banner" role="alert"><Icon name="info" /><div><strong>Outra pessoa salvou alterações nesta viagem.</strong><p>Para evitar sobrescrever os dados, suas mudanças ficaram preservadas neste navegador. Baixe uma cópia antes de recarregar a versão compartilhada.</p><div className="conflict-actions"><button className="button secondary" onClick={downloadConflictCopy}>Baixar minha cópia</button><button className="button primary" onClick={reloadSharedTrip}>Recarregar versão compartilhada</button></div></div></div>}

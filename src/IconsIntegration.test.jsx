@@ -34,22 +34,22 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 it('AC-ICONES-01: carrega ícones da conta e de participantes nas notas e grava a escolha na conta', async () => {
   const user = userEvent.setup();
   render(<App />);
-  const button = await screen.findByRole('button', { name: 'Alterar ícone do perfil' });
+  const button = await screen.findByRole('button', { name: 'Editar perfil' });
   await waitFor(() => expect(button.closest('.profile').querySelector('.profile-avatar svg')).toBeTruthy());
   expect(screen.getByText('Olá').closest('.comment-row').querySelector('.profile-avatar img').src).toBe('https://example.test/other/photo.png');
   await user.click(button);
-  const dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  const dialog = screen.getByRole('dialog', { name: 'Editar perfil' });
   expect(within(dialog).getByRole('radio', { name: 'Coração' }).checked).toBe(true);
   await user.click(within(dialog).getByRole('radio', { name: 'Calendário' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ícone do perfil' })).toBeNull());
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar perfil' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar perfil' })).toBeNull());
   const upsert = client.from.mock.results.map((result) => result.value.upsert).find((mock) => mock?.mock.calls.length);
-  expect(upsert).toHaveBeenCalledWith({ user_id: 'me', icon: 'calendar', photo_path: null });
+  expect(upsert).toHaveBeenCalledWith({ user_id: 'me', icon: 'calendar', photo_path: null, display_name: null });
 });
 
 it('AC-PERFIL-01: mantém dados e ações do perfil em regiões separadas', async () => {
   render(<App />);
-  const profile = (await screen.findByRole('button', { name: 'Alterar ícone do perfil' })).closest('.profile');
+  const profile = (await screen.findByRole('button', { name: 'Editar perfil' })).closest('.profile');
   expect(profile.querySelector('.profile-details').textContent).toContain('me@example.test');
   expect(profile.querySelector('.profile-details').textContent).toContain('Proprietário da viagem');
   expect(within(profile.querySelector('.profile-actions')).getByRole('button', { name: 'Convidar colaborador' })).toBeTruthy();
@@ -59,28 +59,28 @@ it('AC-PERFIL-01: mantém dados e ações do perfil em regiões separadas', asyn
 it('AC-FOTO-01: envia foto própria, salva perfil e exibe em perfil e notas', async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Alterar ícone do perfil' }));
-  const dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  await user.click(await screen.findByRole('button', { name: 'Editar perfil' }));
+  const dialog = screen.getByRole('dialog', { name: 'Editar perfil' });
   const file = new File(['image'], 'foto.png', { type: 'image/png' });
   await user.upload(within(dialog).getByLabelText(/Ou escolha uma foto/), file);
-  await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ícone do perfil' })).toBeNull());
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar perfil' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar perfil' })).toBeNull());
   const path = storage.upload.mock.calls[0][0];
   expect(path).toMatch(/^me\/[0-9a-f-]+\.png$/);
   expect(storage.upload).toHaveBeenCalledWith(path, file, { contentType: 'image/png', upsert: false });
   const upsert = client.from.mock.results.map((result) => result.value.upsert).find((mock) => mock?.mock.calls.length);
-  expect(upsert).toHaveBeenCalledWith({ user_id: 'me', icon: null, photo_path: path });
-  expect(screen.getByRole('button', { name: 'Alterar ícone do perfil' }).closest('.profile').querySelector('img').src).toBe(`https://example.test/${path}`);
+  expect(upsert).toHaveBeenCalledWith({ user_id: 'me', icon: null, photo_path: path, display_name: null });
+  expect(screen.getByRole('button', { name: 'Editar perfil' }).closest('.profile').querySelector('img').src).toBe(`https://example.test/${path}`);
 });
 
 it('AC-FOTO-01: informa falha de autorização sem salvar perfil', async () => {
   storage.upload.mockResolvedValueOnce({ error: new Error('Acesso negado') });
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Alterar ícone do perfil' }));
-  const dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  await user.click(await screen.findByRole('button', { name: 'Editar perfil' }));
+  const dialog = screen.getByRole('dialog', { name: 'Editar perfil' });
   await user.upload(within(dialog).getByLabelText(/Ou escolha uma foto/), new File(['x'], 'foto.png', { type: 'image/png' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar perfil' }));
   expect((await within(dialog).findByRole('alert')).textContent).toContain('Acesso negado');
   expect(client.from.mock.results.every((result) => !result.value.upsert?.mock.calls.length)).toBe(true);
 });
@@ -89,10 +89,10 @@ it('AC-FOTO-01: orienta quando o bucket está ausente e mantém a foto seleciona
   storage.upload.mockResolvedValueOnce({ error: { status: 400, message: 'Bucket not found' } });
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Alterar ícone do perfil' }));
-  const dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  await user.click(await screen.findByRole('button', { name: 'Editar perfil' }));
+  const dialog = screen.getByRole('dialog', { name: 'Editar perfil' });
   await user.upload(within(dialog).getByLabelText(/Ou escolha uma foto/), new File(['x'], 'foto.webp', { type: 'image/webp' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar perfil' }));
   const message = (await within(dialog).findByRole('alert')).textContent;
   expect(message).toContain('administrador');
   expect(message).toContain('migrations pendentes');
@@ -108,10 +108,10 @@ it('AC-FOTO-01: remove o novo arquivo se salvar o perfil falhar e exibe o erro',
     : original(table));
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Alterar ícone do perfil' }));
-  const dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  await user.click(await screen.findByRole('button', { name: 'Editar perfil' }));
+  const dialog = screen.getByRole('dialog', { name: 'Editar perfil' });
   await user.upload(within(dialog).getByLabelText(/Ou escolha uma foto/), new File(['x'], 'foto.png', { type: 'image/png' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar perfil' }));
   expect((await within(dialog).findByRole('alert')).textContent).toContain('falha no perfil');
   expect(storage.remove).toHaveBeenCalledWith([storage.upload.mock.calls[0][0]]);
 });
@@ -124,27 +124,63 @@ it('AC-SCHEMA-01: restringe erro de perfil ao diálogo e permite recuperar a esc
     : original(table));
   const user = userEvent.setup();
   render(<App />);
-  const profileButton = await screen.findByRole('button', { name: 'Alterar ícone do perfil' });
+  const profileButton = await screen.findByRole('button', { name: 'Editar perfil' });
   await waitFor(() => expect(select).toHaveBeenCalled());
   await user.click(profileButton);
-  let dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  let dialog = screen.getByRole('dialog', { name: 'Editar perfil' });
   expect((await within(dialog).findByRole('alert')).textContent).toContain('aplicar as migrations pendentes');
   expect(within(dialog).getByRole('alert').textContent).toContain('user_profiles missing in schema cache');
-  expect(within(dialog).queryByRole('button', { name: 'Salvar ícone' })).toBeNull();
+  expect(within(dialog).queryByRole('button', { name: 'Salvar perfil' })).toBeNull();
   await user.click(within(dialog).getByRole('button', { name: 'Fechar' }));
   expect(screen.queryByText(/Não foi possível carregar os ícones de perfil/)).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Cronograma' }));
   expect(screen.queryByText(/Não foi possível carregar os ícones de perfil/)).toBeNull();
   await user.click(profileButton);
-  dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  dialog = screen.getByRole('dialog', { name: 'Editar perfil' });
   client.from.mockImplementation(original);
   await user.click(within(dialog).getByRole('button', { name: 'Tentar novamente' }));
   await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull());
   expect(within(dialog).getByRole('radio', { name: 'Coração' }).checked).toBe(true);
-  await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ícone do perfil' })).toBeNull());
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar perfil' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar perfil' })).toBeNull());
   const upsert = client.from.mock.results.map((result) => result.value.upsert).find((mock) => mock?.mock.calls.length);
-  expect(upsert).toHaveBeenCalledWith({ user_id: 'me', icon: 'heart', photo_path: null });
+  expect(upsert).toHaveBeenCalledWith({ user_id: 'me', icon: 'heart', photo_path: null, display_name: null });
+});
+
+it('AC-NOME-01: edita e persiste o nome sem remover a foto, e o recupera ao reabrir', async () => {
+  const original = client.from.getMockImplementation();
+  const upsert = vi.fn().mockResolvedValue({ error: null });
+  let profile = { user_id: 'me', icon: null, photo_path: 'me/photo.png', display_name: 'Anterior' };
+  upsert.mockImplementation(async (value) => { profile = value; return { error: null }; });
+  client.from.mockImplementation((table) => table === 'user_profiles'
+    ? { select: vi.fn().mockImplementation(async () => ({ data: [profile], error: null })), upsert }
+    : original(table));
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Editar perfil' }));
+  const name = await screen.findByLabelText('Nome de exibição');
+  await waitFor(() => expect(name.value).toBe('Anterior'));
+  await user.clear(name);
+  await user.type(name, '  Marina  ');
+  await user.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+  await waitFor(() => expect(upsert).toHaveBeenCalledWith({ user_id: 'me', icon: null, photo_path: 'me/photo.png', display_name: 'Marina' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await user.click(screen.getByRole('button', { name: 'Editar perfil' }));
+  expect(screen.getByLabelText('Nome de exibição').value).toBe('Marina');
+});
+
+it('AC-NOME-01: informa falha de salvamento sem fechar ou perder o nome digitado', async () => {
+  const original = client.from.getMockImplementation();
+  client.from.mockImplementation((table) => table === 'user_profiles'
+    ? { ...original(table), upsert: vi.fn().mockResolvedValue({ error: new Error('falha no perfil') }) }
+    : original(table));
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Editar perfil' }));
+  await user.type(screen.getByLabelText('Nome de exibição'), 'Marina');
+  await user.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('falha no perfil');
+  expect(screen.getByLabelText('Nome de exibição').value).toBe('Marina');
 });
 
 it('AC-ICONES-02: mostra ícone compartilhado na seleção e persiste edição no salvamento versionado', async () => {

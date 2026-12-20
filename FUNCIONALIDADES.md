@@ -23,6 +23,7 @@ O aplicativo oferece visão geral, cronograma, roteiro diário, lugares e ativid
 - **AC-ICONES-02 — Ícone da viagem:** edição acessível com prévia e escolha padrão; ícone integra o estado local ou compartilhado e aparece na identificação e seleção da viagem, preservando fallback para dados antigos. **Automatizado:** `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
 - **AC-FOTO-01 — Foto da conta:** uma conta pode enviar JPEG, PNG ou WebP não vazio de até 2 MiB, escolher novamente um ícone integrado ou padrão e ver a foto no perfil e nas notas atribuídas ao autor. O arquivo fica em bucket público, acessível pelo link; somente o dono pode gravar na sua pasta. Falhas de upload ou salvamento são informadas; bucket ausente orienta a procurar um administrador para verificar o projeto e as migrations, preservando a seleção. **Automatizado:** `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `src/lib/profilePhoto.test.js`; **integração local:** `tests/integration/profile-photos.test.js`.
 - **AC-PERFIL-01 — Perfil na navegação:** dados e ações ocupam linhas separadas; email e papel não quebram nem são cobertos pelos botões, usando reticências se necessário. **Automatizado:** `src/IconsIntegration.test.jsx`; **verificação visual:** larguras desktop e móvel.
+- **AC-NOME-01 — Nome de exibição:** a própria conta pode salvar ou remover um nome de até 120 caracteres na edição do perfil, preservando ícone e foto e recebendo erros de salvamento. O histórico usa o nome salvo nas novas alterações e preenche registros anteriores sem nome somente quando possuem o mesmo autor identificado; nomes já registrados e entradas sem autor permanecem inalterados. Sem nome, mantém-se o fallback. Apenas a própria conta edita seu perfil; a visibilidade segue as políticas existentes. **Automatizado:** `src/IconsIntegration.test.jsx`, `src/components/TripChangeHistory.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
 
 ### Dados locais e visão geral
 
@@ -140,6 +141,7 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 | AC-CLOUD-04 | `src/lib/asyncTimer.test.js` |
 | AC-HIST-01 | `src/components/TripChangeHistory.test.jsx` |
 | AC-HIST-02 | `tests/integration/shared-trips.test.js` |
+| AC-NOME-01 | `src/IconsIntegration.test.jsx`; `src/components/TripChangeHistory.test.jsx`; `tests/integration/shared-trips.test.js` |
 | AC-ICONES-01 | `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `tests/integration/shared-trips.test.js` |
 | AC-ICONES-02 | `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `tests/integration/shared-trips.test.js` |
 | AC-AUTH-01 | `src/AuthPanel.test.jsx` |

@@ -53,6 +53,7 @@ Em uma instância local nova, `npx supabase start` aplica as migrations de `supa
 3. `20261219220000_trip_change_history.sql`: histórico; depende de viagens e membros.
 4. `20261219230000_profile_icons.sql`: `user_profiles`; depende de membros.
 5. `20261220000000_profile_photos.sql`: `photo_path`, bucket e políticas; depende de `user_profiles`.
+6. `20261220010000_profile_display_names.sql`: nome de exibição e autoria no histórico; depende de perfis e histórico.
 
 Para recriar um banco **local descartável** depois de alterações, use `npx supabase db reset --local`: isso apaga todos os dados locais e reaplica todas as migrations, em ordem. Nunca use esse procedimento em dados que precisa preservar.
 
@@ -67,6 +68,8 @@ Se o envio mostrar `Bucket not found`, peça a um administrador para conferir se
 O bucket **`profile-photos`** é público para download/exibição por URL, inclusive sem autenticação; não armazene fotos privadas. Listagem e upload, update e delete via Storage exigem autenticação e são limitados à pasta do próprio usuário. O caminho exato é `<auth.uid()>/<uuid-v4>.<extensão>`, com UUIDs minúsculos e extensão `jpg`, `png` ou `webp`, sem subpastas. Gere um novo UUID v4 aleatório (por exemplo `crypto.randomUUID()`) para cada nova foto, evitando sobrescrita e cache de URL. Envie `Content-Type` respectivamente `image/jpeg`, `image/png` ou `image/webp`; limite por arquivo: **2.097.152 bytes (2 MiB)**. O limite e a lista MIME são impostos pelo Storage; MIME informado não garante que o conteúdo seja uma imagem válida.
 
 Após upload bem-sucedido, o cliente salva `upsert({ user_id, icon: null, photo_path })` em `user_profiles`, usando o caminho relativo, não a URL. A constraint aceita `null` ou esse caminho exato com prefixo igual a `user_id`; não verifica se o objeto existe nem se sua extensão corresponde ao MIME. A URL pública é obtida com `supabase.storage.from('profile-photos').getPublicUrl(photo_path)`. Se o salvamento falhar, o cliente tenta remover o novo arquivo e informa eventual falha nessa limpeza. RLS de `user_profiles` continua limitando quem pode ler o caminho, mas qualquer pessoa com a URL pode baixar a imagem. Fotos substituídas ou removidas do perfil permanecem no Storage e acessíveis pelo link; a aplicação não as exclui automaticamente. Também não há exclusão automática quando a conta é excluída: é necessária limpeza pelo dono antes da exclusão da conta ou por processo administrativo separado.
+
+O nome de exibição é opcional e segue a visibilidade e as permissões do perfil. Novas alterações usam o nome salvo; ao definir um nome, registros anteriores com autor identificado e fallback de nome são preenchidos. Registros já nomeados ou sem autor não são reatribuídos.
 
 ## Testes
 
