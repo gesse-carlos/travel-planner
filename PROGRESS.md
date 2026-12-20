@@ -1,5 +1,14 @@
 # Progresso do Rota
 
+## Erro de carregamento do perfil — 20/12/2026
+
+Falhas de carregamento dos ícones aparecem no diálogo de perfil, com detalhe,
+orientação e nova tentativa, em vez de um aviso global. A edição aguarda a
+recuperação dos dados para preservar a escolha existente (**AC-SCHEMA-01**).
+Validação local: `npm test` (94 testes) e `npm run build` aprovados. Nenhum
+serviço ou dado de produção foi acessado ou alterado. Próximo passo: revisão do
+PR independente, sem merge automático.
+
 ## Paleta do modo escuro — 20/12/2026
 
 O tema escuro usa `#0B110D` no fundo, `#162A2E` nas superfícies e
