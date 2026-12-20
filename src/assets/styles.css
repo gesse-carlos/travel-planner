@@ -135,6 +135,8 @@ h2, h3, p { overflow-wrap: anywhere; }
 .hero-eyebrow { display: flex; align-items: center; gap: 8px; color: #d4d7b4; font-size: 12px; }
 .compass-mark { font-size: 21px; }
 .hero-title-line { display: flex; align-items: center; gap: 14px; }
+.hero-title-line .trip-avatar { width: 56px; height: 56px; flex-basis: 56px; border-radius: 13px; font-size: 28px; }
+.hero-title-line .trip-avatar svg { width: 28px; height: 28px; }
 .hero h1 { margin: 6px 0 10px; font: 500 clamp(38px, 4vw, 60px)/1.07 var(--font-stack); letter-spacing: -1.5px; }
 .hero-edit { min-height: 36px; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; border: 1px solid rgba(237,241,231,.3); border-radius: 7px; background: rgba(255,255,255,.04); color: #e7ede2; font-size: 12px; cursor: pointer; }
 .hero-edit:hover { background: rgba(255,255,255,.12); }
@@ -512,6 +514,8 @@ h2, h3, p { overflow-wrap: anywhere; }
   .hero { padding: 18px 16px; border-radius: 14px; }
   .hero h1 { letter-spacing: -.8px; }
   .hero-title-line { align-items: flex-start; flex-direction: column; gap: 0; }
+  .hero-title-line .trip-avatar { width: 48px; height: 48px; flex-basis: 48px; border-radius: 12px; font-size: 24px; }
+  .hero-title-line .trip-avatar svg { width: 24px; height: 24px; }
   .hero-edit { margin-bottom: 5px; }
   .hero-meta { gap: 8px; font-size: 12px; }
   .hero-summary { padding: 12px; }
