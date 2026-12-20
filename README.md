@@ -32,6 +32,12 @@ Para acrescentar uma seção, consulte `src/lib/routes.js`, `src/data/navigation
 
 O arquivo `public/european-cities.json` é servido pelo próprio aplicativo e não depende de APIs de terceiros em tempo de execução. É uma adaptação de [cities.json 1.1.67](https://github.com/lutangar/cities.json), derivado de [GeoNames](https://www.geonames.org/), sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Foram mantidos apenas os nomes únicos por país europeu, sem coordenadas ou divisões administrativas. A fonte inclui cidades com população acima de 1.000 habitantes ou sedes administrativas até PPLA3; não garante todas as localidades. Atualizações exigem gerar e publicar um novo snapshot. Se o catálogo não carregar, o formulário avisa e permite nova tentativa usando uma lista local limitada enquanto isso.
 
+## Rotas do Google Maps
+
+Em **Transportes → Deslocamentos locais**, cole o link compartilhado de uma rota. Quando o formato permitir, o app identifica a origem, as paradas e o destino; confira e ajuste os pontos antes de salvar. Se já houver pontos preenchidos, use o botão para substituir pelos locais identificados. Caso o link não possa ser interpretado, informe os pontos manualmente. A timeline mostra a sequência e o botão abre o mesmo link informado, mesmo quando os pontos foram alterados manualmente. Inverter um trajeto não altera a rota no Google Maps: informe outro link para a rota invertida.
+
+Links curtos exigem uma consulta ao Google feita pela função `/api/maps-link`; não há chave ou API de roteamento. Essa consulta envia o link ao servidor e ao Google, e depende da disponibilidade e do formato dos redirecionamentos. O Vite isolado não executa funções Vercel: nesse ambiente, use links completos ou preencha os pontos manualmente. A função não implementa limite distribuído de requisições; configure proteção contra abuso na hospedagem. O app não calcula distâncias ou trajetos.
+
 ## Configurar Supabase
 
 1. Para desenvolvimento, inicie o Supabase local conforme a seção de testes. O uso de projetos hospedados está sujeito aos limites e preços vigentes do provedor.
@@ -61,6 +67,7 @@ Em uma instância local nova, `npx supabase start` aplica as migrations de `supa
 5. `20261220000000_profile_photos.sql`: `photo_path`, bucket e políticas; depende de `user_profiles`.
 6. `20261220010000_profile_display_names.sql`: nome de exibição e autoria no histórico; depende de perfis e histórico.
 7. `20261220020000_trip_participants.sql`: consulta autorizada aos participantes e seus nomes/ícones; depende das migrations anteriores.
+8. `20261220030000_trip_icons.sql`: imagem privada da viagem e política de leitura por membros, gravação pelo proprietário; depende das viagens, membros e Supabase Storage.
 
 Caso uma versão anterior da função de participantes tenha sido aplicada manualmente, a versão 7 a substitui e passa a usar o nome salvo no perfil. Antes de aplicar, confira e reconcilie o histórico de migrations com o schema existente; a versão `20261220010000` pertence ao nome de perfil.
 
@@ -79,6 +86,10 @@ O bucket **`profile-photos`** é público para download/exibição por URL, incl
 Após upload bem-sucedido, o cliente salva `upsert({ user_id, icon: null, photo_path })` em `user_profiles`, usando o caminho relativo, não a URL. A constraint aceita `null` ou esse caminho exato com prefixo igual a `user_id`; não verifica se o objeto existe nem se sua extensão corresponde ao MIME. A URL pública é obtida com `supabase.storage.from('profile-photos').getPublicUrl(photo_path)`. Se o salvamento falhar, o cliente tenta remover o novo arquivo e informa eventual falha nessa limpeza. RLS de `user_profiles` continua limitando quem pode ler o caminho, mas qualquer pessoa com a URL pode baixar a imagem. Fotos substituídas ou removidas do perfil permanecem no Storage e acessíveis pelo link; a aplicação não as exclui automaticamente. Também não há exclusão automática quando a conta é excluída: é necessária limpeza pelo dono antes da exclusão da conta ou por processo administrativo separado.
 
 O nome de exibição é opcional e segue a visibilidade e as permissões do perfil. Novas alterações usam o nome salvo; ao definir um nome, registros anteriores com autor identificado e fallback de nome são preenchidos. Registros já nomeados ou sem autor não são reatribuídos.
+
+### Contrato de ícones de viagem
+
+Imagens de viagem ficam no bucket privado **`trip-icons`**, com até 2 MiB e MIME `image/jpeg`, `image/png` ou `image/webp`. O caminho é `<trip-id>/<uuid-v4>.<extensão>`; integrantes autorizados podem gerar URLs assinadas para leitura, mas somente o proprietário pode enviar, trocar ou remover a imagem. Cada envio usa um UUID novo e a aplicação atualiza o caminho da viagem com controle de versão; ao trocar ou remover a imagem, tenta excluir o arquivo anterior. A URL assinada expira e é renovada ao atualizar ou reabrir a viagem. A migration só é aplicada automaticamente em um Supabase local novo, não em ambientes remotos.
 
 ## Testes
 

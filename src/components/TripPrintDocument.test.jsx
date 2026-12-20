@@ -1,4 +1,5 @@
 import React from 'react';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { render, within } from '@testing-library/react';
 import TripPrintDocument from './TripPrintDocument.jsx';
@@ -43,5 +44,17 @@ describe('documento de impressão', () => {
       expect(doc.getByText(text, { exact: false })).toBeTruthy();
     }
     expect(container.querySelector('input, textarea, select, button')).toBeNull();
+  });
+
+  it('AC-HOSPEDAGEM-06 / AC-PDF-03: imprime notas de hospedagem com espaços e linhas vazias como texto', () => {
+    const state = createEmptyTripState('Viagem de teste');
+    const notes = 'Check-in:  15h\n\n  Estação próxima\n<img src=x onerror=alert(1)>';
+    state.stays = [{ id: 's', name: 'Hotel', notes }];
+    const { container } = render(<TripPrintDocument state={state} stopDates={[]} tripEnd={state.trip.startDate} />);
+    const hotel = within(container).getByRole('heading', { name: 'Hotel' }).closest('article');
+    const note = within(hotel).getByText('Notas').nextElementSibling;
+    expect(note.textContent).toBe(notes);
+    expect(note.children).toHaveLength(0);
+    expect(readFileSync('src/assets/styles.css', 'utf8')).toMatch(/\.print-details dd\s*\{[^}]*white-space:\s*pre-wrap\s*;/);
   });
 });

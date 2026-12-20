@@ -20,6 +20,10 @@ Referência: `main` no commit [`a10ed6e`](https://github.com/gesse-carlos/travel
 
 O único PR aberto identificado na consulta, [#28](https://github.com/gesse-carlos/travel-planner/pull/28), não altera arquivos SQL. O estado dos PRs pode mudar após esta coleta; atualize esta seção ao incorporar outra migration. Arquivos em `supabase/tests` são testes, não migrations.
 
+## Migration desta alteração
+
+O branch desta funcionalidade adiciona [`20261220030000_trip_icons.sql`](./supabase/migrations/20261220030000_trip_icons.sql), planejada como a próxima migration após as sete entradas acima. Ela adiciona o caminho da imagem à viagem, cria o bucket privado `trip-icons`, permite leitura apenas aos membros autorizados, restringe upload e remoção ao proprietário e fornece uma RPC de atualização com controle otimista de versão. Depende de viagens, membros e Supabase Storage. Esta migration **não foi aplicada a nenhum ambiente remoto**; sua presença no branch ou um futuro merge não comprova aplicação. Registre evidências de envio, execução e ledger somente após confirmação pelo administrador do ambiente.
+
 ## SQL manual anterior de participantes
 
 Na conversa principal, em 20/12/2026 às 04:07 UTC, foi enviado diretamente ao usuário um `create function public.get_trip_participants(p_trip_id uuid)`, seguido de `revoke`, `grant` e `notify`. O relato geral do usuário confirma sua execução; o banco, o instante efetivo e o registro no ledger não foram verificados. O texto corresponde à versão histórica [`20261220010000_trip_participants.sql` no commit `40fc547`](https://github.com/gesse-carlos/travel-planner/blob/40fc547/supabase/migrations/20261220010000_trip_participants.sql), que não é um arquivo da árvore atual.

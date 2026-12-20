@@ -11,6 +11,8 @@ Sem sessão compartilhada ativa, o estado do planejador é salvo no `localStorag
 
 - **AC-LOCAL-01 — Persistência local:** alterações feitas sem conta aparecem novamente no mesmo navegador; os dados iniciais demonstrativos são identificáveis pelo conteúdo de exemplo. **Automatizado:** `src/App.test.jsx`.
 - **AC-VISAO-01 — Resumo e comentários:** a visão geral deriva seus totais e próximos itens dos registros; comentário vazio não é incluído e uma anotação adicionada pode ser removida. **Automatizado:** `src/App.test.jsx` cobre adicionar/remover comentário.
+- **AC-VISAO-02 — Identidade da viagem:** o ícone vetorial ou personalizado da viagem ativa aparece na visão geral e na navegação; a imagem de viagens compartilhadas é assinada e sincronizada para membros autorizados, enquanto viagens locais e antigas preservam o ícone/fallback existente. **Automatizado:** `src/IconsIntegration.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
+- **AC-VISAO-03 — Proporção do ícone:** o avatar da viagem no cabeçalho da visão geral acompanha a escala do título sem alterar outros avatares; ícones vetoriais e fallback mantêm proporção, e o avatar reduz em telas de até 480 px. **Automatizado:** `src/pages/Overview.test.jsx` verifica as regras de tamanho para desktop e móvel; **verificação visual manual:** cabeçalho em desktop e móvel.
 - **AC-VIAJANTES-01 — Participantes:** em viagem compartilhada, o cabeçalho conta membros efetivos, incluindo proprietário, e abre uma lista acessível com nome disponível, ícone ou foto e fallback para perfil ausente. Convites não aceitos não contam; falhas são informadas com opção de repetição. Somente membros podem consultar participantes. No modo local, usa a lista do planejamento. **Automatizado:** `src/components/TripParticipants.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
 
 ## Matriz de rastreabilidade
@@ -19,3 +21,5 @@ Sem sessão compartilhada ativa, o estado do planejador é salvo no `localStorag
 |---|---|
 | AC-LOCAL-01, AC-VISAO-01 | `src/App.test.jsx` |
 | AC-VISAO-01 | `src/lib/dashboard.test.js` |
+| AC-VISAO-02 | `src/IconsIntegration.test.jsx`; `tests/integration/shared-trips.test.js` |
+| AC-VISAO-03 | `src/pages/Overview.test.jsx` |

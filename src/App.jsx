@@ -6,12 +6,20 @@ import { getMaxAllocatedDays, getStopCheckout, getStopDateRanges, insertStopBefo
 import { findStayStop, stayFitsStop } from './lib/stayDates.js';
 import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { setTimeoutAsync } from './lib/asyncTimer.js';
+import {
+  getLocationSuggestions,
+  getMatchingMovements,
+  getStayLocation,
+  getSuggestedStay,
+  locationsMatch,
+} from './lib/movements.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
 import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement.js';
 import { PROFILE_PHOTO_BUCKET, profilePhotoUrl, uploadProfilePhoto } from './lib/profilePhoto.js';
+import { createTripIconUrl, removeTripIcon, uploadTripIcon } from './lib/tripIcon.js';
 import { describeSchemaError } from './lib/schemaError.js';
 import { initialState, normalizeTripState, createEmptyTripState } from './data/trip.js';
-import { countryMatches, sameCity } from './data/countries.js';
+import { countryMatches, getCountryCode, sameCity } from './data/countries.js';
 import { ensureEuropeanLocations, fallbackEuropeanLocations } from './data/locationData.js';
 import { getPageTitle, navItems } from './data/navigation.js';
 import { addDays, dayDiff, fmtDate, stableStringify, newId } from './lib/format.js';
@@ -35,7 +43,7 @@ import { renderSchedule } from './pages/Schedule.jsx';
 import { renderOverview } from './pages/Overview.jsx';
 import { renderPlaces } from './pages/Places.jsx';
 import { renderStays } from './pages/Stays.jsx';
-import { renderTransport } from './pages/Transport.jsx';
+import Transport from './pages/Transport.jsx';
 import { renderBudget } from './pages/Budget.jsx';
 import { renderReservations } from './pages/Reservations.jsx';
 import { renderChecklists } from './pages/Checklists.jsx';
@@ -76,6 +84,8 @@ function AppContent() {
   const [syncRetry, setSyncRetry] = useState(0);
   const [workspaceRetry, setWorkspaceRetry] = useState(0);
   const [cloudTrips, setCloudTrips] = useState([]);
+  const [tripIconUrlsByTrip, setTripIconUrlsByTrip] = useState({});
+  const [tripIconError, setTripIconError] = useState('');
   const [tripManagerOpen, setTripManagerOpen] = useState(false);
   const [inviteModal, setInviteModal] = useState(false);
   const [totalDaysDraft, setTotalDaysDraft] = useState(String(state.trip.totalDays));
@@ -98,7 +108,7 @@ function AppContent() {
   const profileRequestRef = useRef(0);
 
   useEffect(() => {
-    if (!['activity', 'stay', 'stop', 'newStop'].includes(modal?.kind)) return undefined;
+    if (!['activity', 'stay', 'stop', 'newStop', 'localMovement'].includes(modal?.kind)) return undefined;
     let active = true;
     setLocationStatus('loading');
     ensureEuropeanLocations().then((locations) => {
@@ -175,6 +185,33 @@ function AppContent() {
     return () => { active = false; };
   }, [authSession?.user?.id, cloudReady, cloudTripId, cloudVersion, profileRetry]);
 
+  useEffect(() => {
+    if (!supabase || !authSession?.user?.id || !cloudReady) {
+      setTripIconUrlsByTrip({});
+      setTripIconError('');
+      return undefined;
+    }
+    let active = true;
+    const loadTripIcons = async () => {
+      const results = await Promise.all(cloudTrips
+        .filter((trip) => trip.icon_path)
+        .map(async (trip) => {
+          try { return { id: trip.id, url: await createTripIconUrl(supabase, trip.icon_path) }; }
+          catch (error) { return { id: trip.id, error }; }
+        }));
+      if (!active) return;
+      setTripIconUrlsByTrip(Object.fromEntries(results.filter((result) => result.url).map(({ id, url }) => [id, url])));
+      const failed = results.find((result) => result.error);
+      setTripIconError(failed
+        ? `Não foi possível carregar um ícone de viagem: ${describeSchemaError(failed.error)}`
+        : '');
+    };
+    loadTripIcons().catch((error) => {
+      if (active) setTripIconError(`Não foi possível carregar os ícones das viagens: ${describeSchemaError(error)}`);
+    });
+    return () => { active = false; };
+  }, [authSession?.user?.id, cloudReady, cloudTrips, cloudVersion]);
+
   const saveProfileIcon = async ({ icon, photo, useExistingPhoto, displayName }) => {
     const userId = authSession.user.id;
     const photoPath = photo ? await uploadProfilePhoto(supabase, userId, photo) : useExistingPhoto ? profileIconsByUser[userId]?.photoPath : null;
@@ -248,7 +285,7 @@ function AppContent() {
       const loadTrips = async () => {
         const { data, error } = await supabase
           .from('trips')
-          .select('id, name, state, version, updated_at, owner_id')
+          .select('id, name, state, version, updated_at, owner_id, icon_path')
           .order('updated_at', { ascending: false });
         if (error) throw error;
         return data || [];
@@ -330,6 +367,7 @@ function AppContent() {
       if (!incoming || incoming.id !== tripIdRef.current) return;
       const incomingVersion = Number(incoming.version);
       if (incomingVersion <= versionRef.current) return;
+      setCloudTrips((current) => current.map((trip) => trip.id === incoming.id ? { ...trip, ...incoming } : trip));
       const sameAsSubmitted = pendingWriteRef.current
         && Number(pendingWriteRef.current.version) === incomingVersion
         && stableStringify(pendingWriteRef.current.state) === stableStringify(incoming.state);
@@ -366,7 +404,7 @@ function AppContent() {
         } else if (status === 'SUBSCRIBED') {
           setCloudError('');
           supabase.from('trips')
-            .select('id, name, state, version, updated_at, owner_id')
+            .select('id, name, state, version, updated_at, owner_id, icon_path')
             .eq('id', cloudTripId)
             .maybeSingle()
             .then(({ data, error }) => {
@@ -669,9 +707,10 @@ function AppContent() {
     activity: {
       title: 'Adicionar lugar ou atividade', fields: [
         { name: 'name', label: 'Nome', required: true }, { name: 'category', label: 'Categoria', type: 'select', options: ['Turismo', 'Gastronomia', 'Lazer', 'Compras', 'Vida noturna', 'Fotografia'] },
-        { name: 'country', label: 'País', type: 'select', required: true, options: () => europeanLocations.countries.map((country) => ({ value: country.code, label: country.name })) },
-        { name: 'city', label: 'Cidade', type: 'select', required: true, options: (values) => (europeanLocations.cities[values.country] || []).map((city) => ({ value: city, label: city })) },
+        { name: 'country', label: 'País', type: 'select', options: () => europeanLocations.countries.map((country) => ({ value: country.code, label: country.name })) },
+        { name: 'city', label: 'Cidade', required: true, suggestions: (values) => [...(europeanLocations.cities[values.country] || []), ...getLocationSuggestions(state)] },
         { name: 'date', label: 'Data', type: 'date' }, { name: 'time', label: 'Horário' },
+        { name: 'departureFrom', label: 'Origem sugerida para o deslocamento', placeholder: 'Hospedagem ou outro local' },
         { name: 'duration', label: 'Duração estimada', placeholder: 'Ex.: 2 horas' }, { name: 'price', label: 'Preço', type: 'number', min: '0', step: '0.01' }, { name: 'currency', label: 'Moeda', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
         { name: 'address', label: 'Endereço', wide: true }, { name: 'link', label: 'Link', type: 'url', wide: true }, { name: 'notes', label: 'Notas e prioridade', type: 'textarea', wide: true },
       ],
@@ -689,11 +728,58 @@ function AppContent() {
     },
     transport: {
       title: 'Adicionar trecho de transporte', fields: [
-        { name: 'from', label: 'Origem', required: true }, { name: 'to', label: 'Destino', required: true }, { name: 'date', label: 'Data', type: 'date' }, { name: 'time', label: 'Horário' },
+        { name: 'from', label: 'Origem', required: true }, { name: 'to', label: 'Destino', required: true },
+        { name: 'departurePointType', label: 'Tipo do ponto de embarque', type: 'select', options: ['Aeroporto', 'Estação ferroviária', 'Outro'] },
+        { name: 'departurePoint', label: 'Aeroporto / estação de embarque' },
+        { name: 'arrivalPointType', label: 'Tipo do ponto de desembarque', type: 'select', options: ['Aeroporto', 'Estação ferroviária', 'Outro'] },
+        { name: 'arrivalPoint', label: 'Aeroporto / estação de desembarque' },
+        { name: 'city', label: 'Cidade de chegada / partida' }, { name: 'country', label: 'País' },
+        { name: 'date', label: 'Data', type: 'date' }, { name: 'time', label: 'Horário' },
+        { name: 'routeType', label: 'Tipo de trecho', type: 'select', options: ['Voo nacional / internacional', 'Trem entre cidades / países', 'Ônibus intermunicipal / internacional', 'Outro'] },
         { name: 'mode', label: 'Meio de transporte', type: 'select', options: ['Avião', 'Trem', 'Ônibus', 'Carro', 'Barco', 'Táxi / aplicativo', 'A pé', 'Outro'] },
         { name: 'status', label: 'Status', type: 'select', options: ['Não confirmado', 'A confirmar', 'Confirmado'] }, { name: 'distance', label: 'Distância (km, se conhecida)', type: 'number', min: '0', step: '0.1' },
-        { name: 'duration', label: 'Duração (se conhecida)', placeholder: 'Ex.: 2h 30min' }, { name: 'price', label: 'Valor (se conhecido)', type: 'number', min: '0', step: '0.01' }, { name: 'currency', label: 'Moeda', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
+        { name: 'duration', label: 'Duração (se conhecida)', placeholder: 'Ex.: 2h 30min' }, { name: 'pricePerPerson', label: 'Valor por pessoa', type: 'number', min: '0', step: '0.01' }, { name: 'price', label: 'Valor total (se conhecido)', type: 'number', min: '0', step: '0.01' }, { name: 'currency', label: 'Moeda', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
+        { name: 'exchangeRate', label: 'Taxa manual para BRL', type: 'number', min: '0', step: '0.0001', placeholder: 'Opcional' },
+        { name: 'includeInBudget', label: 'Incluir custo no orçamento geral', type: 'checkbox' }, { name: 'linkedBudgetId', label: 'Vincular a custo já cadastrado', type: 'select', options: [] },
         { name: 'link', label: 'Link ou reserva', type: 'url', wide: true }, { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
+      ],
+    },
+    localMovement: {
+      title: 'Adicionar deslocamento local', fields: [
+        { name: 'category', label: 'Tipo de deslocamento', type: 'select', options: ['Aeroporto → hospedagem', 'Estação → hospedagem', 'Hospedagem → atividade', 'Atividade → atividade', 'Atividade → hospedagem', 'Hospedagem → aeroporto', 'Hospedagem → estação', 'Personalizado'] },
+        { name: 'country', label: 'País', type: 'select', options: (values, locations = europeanLocations) => {
+          const names = [...locations.countries.map((country) => country.name), ...[...state.stops, ...state.stays, ...state.activities, ...state.localMovements].map((item) => item.country).filter(Boolean)];
+          return [...new Set(names)].map((name) => ({ value: name, label: name }));
+        } },
+        { name: 'city', label: 'Cidade', type: 'select', options: (values, locations = europeanLocations) => {
+          const code = getCountryCode(values.country);
+          const registered = [...state.stops, ...state.stays, ...state.activities, ...state.localMovements]
+            .filter((item) => item.country && (getCountryCode(item.country) || item.country) === (code || values.country))
+            .map((item) => item.city).filter(Boolean);
+          return [...new Set([...(locations.cities[code] || []), ...registered])].map((city) => ({ value: city, label: city }));
+        } },
+        { name: 'mapsUrl', label: 'Link da rota no Google Maps', type: 'url', wide: true, placeholder: 'Cole o link compartilhado da rota' },
+        { name: 'from', label: 'Origem / endereço', required: true }, { name: 'to', label: 'Destino / endereço', required: true },
+        { name: 'date', label: 'Data', type: 'date' },
+        { name: 'mode', label: 'Modalidade', type: 'select', options: ['A pé', 'Metrô', 'Ônibus', 'Trem', 'Avião', 'Carro', 'Táxi / aplicativo', 'Bicicleta', 'Outro'] },
+        { name: 'boardingPoint', label: 'Ponto de embarque', visible: (values) => ['Metrô', 'Ônibus', 'Trem', 'Avião', 'Outro'].includes(values.mode) },
+        { name: 'arrivalPoint', label: 'Ponto de desembarque', visible: (values) => ['Metrô', 'Ônibus', 'Trem', 'Avião', 'Outro'].includes(values.mode) },
+        { name: 'lines', label: 'Linhas de metrô / trem / ônibus', visible: (values) => ['Metrô', 'Ônibus', 'Trem', 'Outro'].includes(values.mode) },
+        { name: 'transfers', label: 'Baldeações', visible: (values) => ['Metrô', 'Ônibus', 'Trem', 'Avião', 'Outro'].includes(values.mode) },
+        { name: 'walking', label: 'Trechos a pé', visible: (values) => ['Metrô', 'Ônibus', 'Trem', 'Avião', 'Outro'].includes(values.mode) },
+        { name: 'distance', label: 'Distância (km informados)', type: 'number', min: '0', step: '0.1' },
+        { name: 'duration', label: 'Duração informada', placeholder: 'Ex.: 25 min' },
+        { name: 'pricePerPerson', label: 'Custo por pessoa', type: 'number', min: '0', step: '0.01' },
+        { name: 'priceTotal', label: 'Custo total (ou calculado para viajantes)', type: 'number', min: '0', step: '0.01' },
+        { name: 'currency', label: 'Moeda local', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
+        { name: 'exchangeRate', label: 'Taxa manual para BRL', type: 'number', min: '0', step: '0.0001', placeholder: 'Opcional' },
+        { name: 'payment', label: 'Formas de pagamento' },
+        { name: 'includeInBudget', label: 'Incluir custo no orçamento geral', type: 'checkbox' },
+        { name: 'linkedBudgetId', label: 'Vincular a custo já cadastrado', type: 'select', options: [] },
+        { name: 'status', label: 'Status', type: 'select', options: ['Não confirmado', 'A confirmar', 'Confirmado'] },
+        { name: 'instructions', label: 'Instruções detalhadas', type: 'textarea', wide: true },
+        { name: 'link', label: 'Link externo / reserva', type: 'url', wide: true },
+        { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
       ],
     },
     budget: {
@@ -738,23 +824,110 @@ function AppContent() {
     },
   };
 
-  const collections = { activity: 'activities', stay: 'stays', transport: 'transports', budget: 'budgets', reservation: 'reservations', document: 'documents' };
+  const collections = { activity: 'activities', stay: 'stays', transport: 'transports', localMovement: 'localMovements', budget: 'budgets', reservation: 'reservations', document: 'documents' };
   const openForm = (kind, item = null, initialValues = null) => {
     const config = modalConfigs[kind];
-    let formItem = kind === 'stop' && item
+    const formItem = kind === 'stop' && item
       ? {
         ...state.stops.find((stop) => stop.id === item.id),
         startDate: stopDates.find((stop) => stop.id === item.id)?.startDate,
         endDate: stopDates.find((stop) => stop.id === item.id)?.endDate,
       }
       : item;
-    const fields = kind === 'budget'
-      ? config.fields.map((field) => field.name === 'exchangeRate' ? { ...field, label: `Taxa manual para ${item?.exchangeCurrency || state.trip.budgetCurrency}` } : field)
-      : config.fields;
-    setModal({ ...config, fields, kind, item: formItem, initialValues, title: item ? (config.title.startsWith('Editar') ? config.title : `Editar ${config.title.toLowerCase().replace(/^adicionar /, '')}`) : config.title });
+    const suggestedOrigin = (values) => getStayLocation(getSuggestedStay(state.stays, values));
+    const nextInitialValues = item ? initialValues : {
+      ...(kind === 'transport' || kind === 'localMovement' ? { includeInBudget: true, status: 'Não confirmado' } : {}),
+      ...(initialValues || {}),
+    };
+    if (kind === 'localMovement' && !item && nextInitialValues.from && nextInitialValues.to && !nextInitialValues.routeKey) {
+      const existingRoute = getMatchingMovements(state.localMovements, nextInitialValues.from, nextInitialValues.to)[0];
+      if (existingRoute) {
+        nextInitialValues.routeKey = existingRoute.routeKey || existingRoute.id;
+        nextInitialValues.preferred = false;
+      }
+    }
+    if (kind === 'activity' && !item) {
+      nextInitialValues.departureFrom = nextInitialValues.departureFrom || suggestedOrigin(nextInitialValues);
+    }
+    const locationSuggestions = getLocationSuggestions(state);
+    const fields = config.fields.map((field) => {
+      if (['from', 'to', 'departurePoint', 'arrivalPoint', 'departureFrom', 'boardingPoint'].includes(field.name)) {
+        return { ...field, suggestions: locationSuggestions };
+      }
+      if (field.name === 'linkedBudgetId') {
+        return {
+          ...field,
+          options: [
+            { value: '', label: 'Criar despesa do deslocamento separadamente' },
+            ...state.budgets.map((budget) => ({ value: budget.id, label: budget.name })),
+          ],
+        };
+      }
+      if (field.name === 'exchangeRate') {
+        return { ...field, label: `Taxa manual para ${item?.exchangeCurrency || state.trip.budgetCurrency}` };
+      }
+      return field;
+    });
+    setModal({
+      ...config,
+      fields,
+      kind,
+      item: formItem,
+      initialValues: nextInitialValues,
+      locationSuggestions,
+      suggestOrigin: kind === 'activity' ? suggestedOrigin : undefined,
+      title: item ? (config.title.startsWith('Editar') ? config.title : `Editar ${config.title.toLowerCase().replace(/^adicionar /, '')}`) : config.title,
+    });
   };
-  const saveForm = (values) => {
+  const saveForm = async (values) => {
     if (modal.kind === 'trip') {
+      const currentIconPath = activeCloudTrip?.icon_path || null;
+      let nextIconPath = currentIconPath;
+      let uploadedIconPath = null;
+      if (values.tripIconFile || values.removeTripIcon) {
+        if (!cloudReady || activeCloudTrip?.owner_id !== authSession?.user?.id) {
+          throw new Error('Somente o proprietário da viagem compartilhada pode alterar a imagem.');
+        }
+        try {
+          if (values.tripIconFile) {
+            uploadedIconPath = await uploadTripIcon(supabase, cloudTripId, values.tripIconFile);
+            nextIconPath = uploadedIconPath;
+          } else {
+            nextIconPath = null;
+          }
+          if (nextIconPath !== currentIconPath) {
+            const { data, error } = await supabase.rpc('set_shared_trip_icon', {
+              p_trip_id: cloudTripId,
+              p_expected_version: versionRef.current,
+              p_icon_path: nextIconPath,
+            });
+            if (error) throw error;
+            if (data?.conflict) throw new Error('A viagem mudou. Recarregue a versão compartilhada antes de alterar o ícone.');
+            versionRef.current = Number(data.version);
+            setCloudVersion(Number(data.version));
+            setCloudTrips((current) => current.map((trip) => trip.id === cloudTripId ? { ...trip, ...data } : trip));
+            setTripIconUrlsByTrip((current) => {
+              const next = { ...current };
+              delete next[cloudTripId];
+              return next;
+            });
+            if (currentIconPath) {
+              try { await removeTripIcon(supabase, currentIconPath); }
+              catch (cleanupError) {
+                setNotice(`Ícone atualizado, mas o arquivo anterior não foi removido: ${describeSchemaError(cleanupError)}`);
+              }
+            }
+          }
+        } catch (saveError) {
+          if (uploadedIconPath) {
+            try { await removeTripIcon(supabase, uploadedIconPath); }
+            catch (cleanupError) {
+              throw new Error(`${describeSchemaError(saveError)} Não foi possível remover a nova imagem enviada: ${describeSchemaError(cleanupError)}`);
+            }
+          }
+          throw saveError;
+        }
+      }
       updateTrip({ name: values.name, icon: values.icon || '' });
       setModal(null);
       return;
@@ -764,9 +937,31 @@ function AppContent() {
       const existing = current[collection] || [];
       const id = modal.item?.id || newId();
       const rateChanged = !modal.item || String(modal.item.exchangeRate ?? '') !== String(values.exchangeRate ?? '');
-      const storedValues = modal.kind === 'budget' && values.exchangeRate && rateChanged
-        ? { ...values, exchangeCurrency: state.trip.budgetCurrency }
-        : values;
+      let storedValues = values;
+      if (['budget', 'transport', 'localMovement'].includes(modal.kind) && values.exchangeRate && rateChanged) {
+        storedValues = { ...storedValues, exchangeCurrency: state.trip.budgetCurrency };
+      }
+      if (modal.kind === 'localMovement') {
+        const existingMovement = existing.find((movement) => movement.id === id);
+        const existingRouteKey = existingMovement?.routeKey || existingMovement?.id;
+        const routeEndpointsChanged = existingMovement
+          && (!locationsMatch(existingMovement.from, values.from) || !locationsMatch(existingMovement.to, values.to));
+        const matchingGroup = existing.filter((movement) =>
+          (movement.routeKey || movement.id) === (values.routeKey || existingRouteKey)
+          && locationsMatch(movement.from, values.from)
+          && locationsMatch(movement.to, values.to),
+        );
+        const routeKey = routeEndpointsChanged || (values.routeKey && !matchingGroup.length)
+          ? id
+          : values.routeKey || existingRouteKey || id;
+        storedValues = {
+          ...storedValues,
+          name: values.name?.trim() || `${values.from} → ${values.to}`,
+          routeKey,
+          preferred: routeEndpointsChanged ? true : existingMovement ? Boolean(existingMovement.preferred) : (values.preferred ?? !matchingGroup.length),
+          priceTotal: values.priceTotal,
+        };
+      }
       const next = saveCollectionItem(existing, modal.item, storedValues, id);
       return { ...current, [collection]: next };
     });
@@ -778,7 +973,28 @@ function AppContent() {
     const tripId = tripIdRef.current;
     if (!await confirm({ title: 'Remover item', confirmLabel: 'Remover', message: 'Remover este item? Esta ação não pode ser desfeita.' })) return;
     if (tripIdRef.current !== tripId || stableStringify(stateRef.current[collection].find((item) => item.id === id)) !== snapshot) return addNotice('O item mudou. Revise antes de remover.');
-    setState((current) => ({ ...current, [collection]: removeCollectionItem(current[collection], id) }));
+    setState((current) => {
+      const removed = current[collection].find((item) => item.id === id);
+      const next = { ...current, [collection]: removeCollectionItem(current[collection], id) };
+      if (collection === 'localMovements' && removed?.preferred) {
+        const routeKey = removed.routeKey || removed.id;
+        const alternatives = next.localMovements.filter((item) => (item.routeKey || item.id) === routeKey);
+        if (alternatives.length && !alternatives.some((item) => item.preferred)) {
+          next.localMovements = next.localMovements.map((item) =>
+            item.id === alternatives[0].id ? { ...item, preferred: true } : item,
+          );
+        }
+      }
+      if (collection === 'budgets') {
+        next.transports = next.transports.map((item) =>
+          item.linkedBudgetId === id ? { ...item, linkedBudgetId: '', includeInBudget: true } : item,
+        );
+        next.localMovements = next.localMovements.map((item) =>
+          item.linkedBudgetId === id ? { ...item, linkedBudgetId: '', includeInBudget: true } : item,
+        );
+      }
+      return next;
+    });
   };
   const addStop = () => setModal({
     kind: 'newStop', title: 'Adicionar etapa ao cronograma', initialValues: (() => {
@@ -1028,15 +1244,102 @@ function AppContent() {
   const exportPdf = () => window.print();
 
   const renderSchedulePage = () => renderSchedule({ state, totalDaysDraft, changeTotalDays, commitTotalDays, tripEnd: scheduleEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, updateTrip, askAllocation, reorderStop, openForm, removeStop });
-  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId: authSession?.user?.id, profileIconsByUser, supabase, cloudTripId, cloudVersion });
-  const renderPlacesPage = () => renderPlaces({ state, setState, openForm, removeItem });
-  const renderStaysPage = () => renderStays({ state, stopDates, dateConflicts, openForm, removeItem, updateStayDates, destinationStops });
-  const renderTransportPage = () => renderTransport({ state, openForm, removeItem });
-  const renderBudgetPage = () => renderBudget({ state, updateTrip, openForm, removeItem });
+  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId: authSession?.user?.id, profileIconsByUser, supabase, cloudTripId, cloudVersion, tripIconUrl: tripIconUrlsByTrip[cloudTripId] });
+  const renderPlacesPage = () => renderPlaces({ state, setState, openForm, removeItem, travelers: state.trip.travelers?.length || 1 });
+  const renderStaysPage = () => renderStays({ state, stopDates, dateConflicts, openForm, removeItem, updateStayDates, destinationStops, travelers: state.trip.travelers?.length || 1 });
+  const preferMovement = (movementId) => setState((current) => {
+    const selected = current.localMovements.find((movement) => movement.id === movementId);
+    if (!selected) return current;
+    const routeKey = selected.routeKey || selected.id;
+    return {
+      ...current,
+      localMovements: current.localMovements.map((movement) =>
+        (movement.routeKey || movement.id) === routeKey ? { ...movement, preferred: movement.id === movementId } : movement,
+      ),
+    };
+  });
+  const duplicateMovement = (movement) => openForm('localMovement', null, {
+    ...movement, id: undefined, name: '', routeKey: movement.routeKey || movement.id, preferred: false,
+  });
+  const invertMovement = (movement) => openForm('localMovement', null, {
+    ...movement,
+    id: undefined,
+    name: '',
+    routeKey: newId(),
+    from: movement.to,
+    to: movement.from,
+    waypoints: [...(movement.waypoints || [])].reverse(),
+    routePoints: [...(movement.routePoints || [])].reverse(),
+    mapsUrl: '',
+    walkingRoute: null,
+    category: ({
+      'Aeroporto → hospedagem': 'Hospedagem → aeroporto',
+      'Estação → hospedagem': 'Hospedagem → estação',
+      'Hospedagem → atividade': 'Atividade → hospedagem',
+      'Atividade → hospedagem': 'Hospedagem → atividade',
+    })[movement.category] || movement.category,
+    boardingPoint: movement.arrivalPoint || '',
+    arrivalPoint: movement.boardingPoint || '',
+    preferred: true,
+  });
+  const duplicateTransport = (transport) => openForm('transport', null, {
+    ...transport,
+    id: undefined,
+    name: '',
+    includeInBudget: transport.includeInBudget ?? true,
+  });
+  const invertTransport = (transport) => openForm('transport', null, {
+    ...transport,
+    id: undefined,
+    name: '',
+    from: transport.to,
+    to: transport.from,
+    departurePoint: transport.arrivalPoint || '',
+    arrivalPoint: transport.departurePoint || '',
+    includeInBudget: transport.includeInBudget ?? true,
+  });
+  const planTransfer = (suggestion) => openForm('localMovement', null, {
+    from: suggestion.from,
+    to: suggestion.to,
+    city: suggestion.city,
+    country: suggestion.country,
+    date: suggestion.date,
+    name: suggestion.title,
+    category: suggestion.type === 'arrival'
+      ? (suggestion.pointType === 'Aeroporto' ? 'Aeroporto → hospedagem' : suggestion.pointType === 'Estação ferroviária' ? 'Estação → hospedagem' : 'Personalizado')
+      : (suggestion.pointType === 'Aeroporto' ? 'Hospedagem → aeroporto' : suggestion.pointType === 'Estação ferroviária' ? 'Hospedagem → estação' : 'Personalizado'),
+    includeInBudget: true,
+    preferred: true,
+  });
+  const renderTransportPage = () => <Transport
+    state={state}
+    openForm={openForm}
+    removeItem={removeItem}
+    preferMovement={preferMovement}
+    duplicateMovement={duplicateMovement}
+    invertMovement={invertMovement}
+    duplicateTransport={duplicateTransport}
+    invertTransport={invertTransport}
+    planTransfer={planTransfer}
+    travelers={state.trip.travelers?.length || 1}
+  />;
+  const renderBudgetPage = () => renderBudget({ state, updateTrip, openForm, removeItem, travelers: state.trip.travelers?.length || 1 });
   const renderReservationsPage = () => renderReservations({ state, openForm, removeItem });
   const renderChecklistsPage = () => renderChecklists({ state, addTask: setTaskGroup, updateChecklist, deleteTask });
   const renderDocumentsPage = () => renderDocuments({ state, openForm, removeItem });
-  const renderItineraryPage = () => <Itinerary state={state} onAdd={(date, city) => openForm('activity', null, { date, city })} onEdit={(item) => openForm('activity', item)} onDelete={(id) => removeItem('activities', id)} onMove={moveActivity} onNoteChange={(date, note) => setState((current) => ({ ...current, dayNotes: { ...current.dayNotes, [date]: note } }))} />;
+  const renderItineraryPage = () => <Itinerary
+    state={state}
+    travelers={state.trip.travelers?.length || 1}
+    onPlanMovement={(values) => openForm('localMovement', null, { ...values, includeInBudget: true, preferred: true })}
+    onAdd={(date, city) => {
+      const suggested = getStayLocation(getSuggestedStay(state.stays, { city, date }));
+      openForm('activity', null, { date, city, departureFrom: suggested });
+    }}
+    onEdit={(item) => openForm('activity', item)}
+    onDelete={(id) => removeItem('activities', id)}
+    onMove={moveActivity}
+    onNoteChange={(date, note) => setState((current) => ({ ...current, dayNotes: { ...current.dayNotes, [date]: note } }))}
+  />;
 
   const content = {
     overview: renderOverviewPage,
@@ -1089,9 +1392,9 @@ function AppContent() {
       </div>
       {cloudReady && authSession
         ? <button className="trip-switcher" type="button" onClick={() => setTripManagerOpen(true)} aria-label={`Gerenciar viagens. Atual: ${state.trip.name}`}>
-          <ChosenIcon value={state.trip.icon} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span>
+          <ChosenIcon value={{ icon: state.trip.icon, photoUrl: tripIconUrlsByTrip[cloudTripId] }} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span>
         </button>
-        : <div className="trip-switcher"><ChosenIcon value={state.trip.icon} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div></div>}
+        : <div className="trip-switcher"><ChosenIcon value={{ icon: state.trip.icon, photoUrl: tripIconUrlsByTrip[cloudTripId] }} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div></div>}
       <p className="nav-caption">PLANEJAMENTO</p><NavContent page={page} onSelect={(nextPage) => { setPage(nextPage); setMobileNav(false); }} />
       <div className="sidebar-bottom">
         <div className="local-save"><span className="save-dot" /><div><strong>{cloudReady ? 'Salvo na viagem compartilhada' : 'Salvo neste dispositivo'}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
@@ -1109,16 +1412,17 @@ function AppContent() {
       </div>
     </main>
     {taskGroup && <ChecklistTaskModal onClose={() => setTaskGroup(null)} onSave={addTask} />}
-    {modal && <FormModal modal={modal} hidden={Boolean(allocation)} locations={europeanLocations} locationStatus={locationStatus} onRetryLocations={() => setLocationRetry((value) => value + 1)} onClose={() => setModal(null)} onSave={modal.kind === 'newStop' ? saveNewStop : modal.kind === 'stop' ? saveStop : saveForm} />}
+    {modal && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'newStop' ? saveNewStop : modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} locations={europeanLocations} locationStatus={locationStatus} onRetryLocations={() => setLocationRetry((value) => value + 1)} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}
     {profileDialogOpen && <ProfileIconDialog value={profileIconsByUser[authSession.user.id]} loadError={profileError} onRetry={() => setProfileRetry((value) => value + 1)} onSave={saveProfileIcon} onClose={() => setProfileDialogOpen(false)} />}
     {tripManagerOpen && <TripManagerDialog
-      trips={cloudTrips.map((trip) => trip.id === cloudTripId ? { ...trip, name: state.trip.name, state } : trip)}
+      trips={cloudTrips.map((trip) => trip.id === cloudTripId ? { ...trip, name: state.trip.name, state } : trip).map((trip) => ({ ...trip, iconUrl: tripIconUrlsByTrip[trip.id] }))}
       activeTripId={cloudTripId}
       userId={authSession?.user?.id}
       inviteToken={inviteTokenInUrl}
       blockedReason={tripChangeBlockReason()}
+      tripIconError={tripIconError}
       onClose={() => setTripManagerOpen(false)}
       onSelectTrip={switchSharedTrip}
       onCreate={createSharedTrip}

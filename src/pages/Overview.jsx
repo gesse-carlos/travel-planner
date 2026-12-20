@@ -8,7 +8,7 @@ import { getDashboardStaySummaries } from '../lib/dashboard.js';
 import { ChosenIcon, profileIcons, tripIcons } from '../components/IconPicker.jsx';
 import TripParticipants from '../components/TripParticipants.jsx';
 
-export const renderOverview = ({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId, profileIconsByUser, supabase, cloudTripId, cloudVersion }) => {
+export const renderOverview = ({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId, profileIconsByUser, supabase, cloudTripId, cloudVersion, tripIconUrl }) => {
     const upcoming = [
       ...state.activities.filter((item) => item.date && item.date >= state.trip.startDate && item.date <= tripEnd).map((item) => ({ ...item, kind: 'Atividade', icon: 'pin' })),
       ...state.reservations.filter((item) => item.date && item.date >= state.trip.startDate && item.date <= tripEnd).map((item) => ({ ...item, kind: item.type || 'Reserva', icon: 'ticket' })),
@@ -16,7 +16,7 @@ export const renderOverview = ({ state, setState, tripEnd, destinationStops, set
     ].sort((first, second) => first.date.localeCompare(second.date) || (first.time || '').localeCompare(second.time || '')).slice(0, 5);
     return <div className="overview-page">
     <section className="hero">
-      <div className="hero-copy"><p className="eyebrow hero-eyebrow"><span className="compass-mark">✧</span> SEU PLANEJADOR DE VIAGENS</p><div className="hero-title-line"><ChosenIcon value={state.trip.icon} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><h1>{state.trip.name}</h1><button className="hero-edit" onClick={() => openForm('trip', state.trip)}><Icon name="edit" size={14} /> Editar viagem</button></div>
+      <div className="hero-copy"><p className="eyebrow hero-eyebrow"><span className="compass-mark">✧</span> SEU PLANEJADOR DE VIAGENS</p><div className="hero-title-line"><ChosenIcon value={{ icon: state.trip.icon, photoUrl: tripIconUrl }} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><h1>{state.trip.name}</h1><button className="hero-edit" onClick={() => openForm('trip', state.trip)}><Icon name="edit" size={14} /> Editar viagem</button></div>
         <div className="hero-meta"><span><Icon name="calendar" size={16} /> {fmtDate(state.trip.startDate, { day: '2-digit', month: 'short', year: 'numeric' })} – {fmtDate(tripEnd, { day: '2-digit', month: 'short', year: 'numeric' })}</span><span className="status-pill">Em planejamento</span><TripParticipants key={cloudReady ? cloudTripId : 'local'} supabase={supabase} tripId={cloudReady ? cloudTripId : null} version={cloudVersion} localTravelers={state.trip.travelers} /></div></div>
       <div className="hero-summary"><p className="eyebrow">ROTA DA VIAGEM</p><p className="route-line">{destinationStops.map((stop) => stop.city || stop.name).join(' → ')}</p><div className="hero-stats"><div><strong>{state.trip.totalDays}</strong><span>dias</span></div><div><strong>{new Set(destinationStops.map((stop) => stop.country)).size}</strong><span>países</span></div><div><strong>{destinationStops.length}</strong><span>paradas</span></div></div></div>
     </section>

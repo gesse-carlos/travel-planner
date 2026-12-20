@@ -459,12 +459,270 @@ describe('funcionalidades locais do planejador', () => {
     render(<App />);
     await openPage(user, 'Transportes');
 
-    expect(screen.getByText('Mapa não configurado')).toBeTruthy();
+    expect(screen.getByText(/horários, duração e custos devem ser informados manualmente/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Adicionar trecho' }));
     await submitForm(user, { Origem: 'Londres', Destino: 'Paris' });
 
     expect(screen.getByText('Londres')).toBeTruthy();
     expect(screen.getByText('Paris')).toBeTruthy();
+  });
+
+  it('AC-TRANSPORTE-08: identifica as ações dos cartões de transporte', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      transports: [{ id: 'intercity', name: 'Viagem Paris', from: 'Londres', to: 'Paris' }],
+      localMovements: [{ id: 'local', name: 'Passeio Paris', from: 'Torre', to: 'Louvre', preferred: false }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    const checkActions = (name, actions) => {
+      for (const [action, tooltip] of actions) {
+        const button = screen.getByRole('button', { name: `${action} ${name}` });
+        expect(button.getAttribute('data-action-tooltip')).toBe(tooltip);
+        button.focus();
+        expect(document.activeElement).toBe(button);
+      }
+    };
+    checkActions('Viagem Paris', [['Duplicar', 'Duplicar'], ['Inverter', 'Inverter trajeto'], ['Editar', 'Editar'], ['Remover', 'Remover']]);
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    checkActions('Passeio Paris', [['Preferir', 'Definir como preferencial'], ['Duplicar', 'Duplicar'], ['Inverter', 'Inverter trajeto'], ['Editar', 'Editar'], ['Remover', 'Remover']]);
+  });
+
+  it('AC-TRANSPORTE-07: salva paradas ordenadas e exibe a timeline', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar deslocamento local' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar parada' }));
+    await user.type(within(dialog).getByRole('combobox', { name: 'Parada 1' }), 'Arco');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar parada' }));
+    await user.type(within(dialog).getByRole('combobox', { name: 'Parada 2' }), 'Louvre');
+    await user.click(within(dialog).getByRole('button', { name: 'Subir parada 2' }));
+    await submitForm(user, { 'Origem / endereço': 'Torre', 'Destino / endereço': 'Notre-Dame', Modalidade: 'A pé' });
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements.at(-1).waypoints).toEqual(['Louvre', 'Arco']));
+    const timeline = screen.getByRole('list', { name: 'Pontos do trajeto' });
+    expect(within(timeline).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Torre', 'Louvre', 'Arco', 'Notre-Dame']);
+  });
+
+  it('AC-TRANSPORTE-07: importa link curto e abre o mesmo link salvo', async () => {
+    const url = 'https://maps.app.goo.gl/PTMApeDDLL8pPeud6';
+    const points = ['Torre Eiffel', 'Arco do Triunfo', 'Praça da Concórdia', 'Louvre', 'Notre-Dame'];
+    fetch.mockImplementation((resource) => resource === '/api/maps-link'
+      ? Promise.resolve({ ok: true, json: async () => ({ points }) })
+      : Promise.reject(new Error('API indisponível no teste')));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar deslocamento local' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Link da rota no Google Maps'), { target: { value: url } });
+    await waitFor(() => expect(within(dialog).getByLabelText('Origem / endereço', { exact: false }).value).toBe('Torre Eiffel'));
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    const timeline = await screen.findByRole('list', { name: 'Pontos do trajeto' });
+    expect(within(timeline).getAllByRole('listitem').map((item) => item.textContent)).toEqual(points);
+    expect(screen.getByRole('link', { name: 'Ver rota no Google Maps' }).getAttribute('href')).toBe(url);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements.at(-1)).toMatchObject({
+      mapsUrl: url, from: points[0], to: points.at(-1), waypoints: points.slice(1, -1),
+    });
+    await user.click(screen.getByRole('button', { name: 'Inverter Torre Eiffel → Notre-Dame' }));
+    expect(within(screen.getByRole('dialog')).getByLabelText('Link da rota no Google Maps').value).toBe('');
+  });
+
+  it('AC-ROTEIRO-02: reconhece trecho intermediário e não atribui custo total à etapa', async () => {
+    const url = 'https://maps.app.goo.gl/PTMApeDDLL8pPeud6';
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 1 },
+      stays: [{ id: 'hotel', name: 'Hotel', city: 'Paris', checkIn: '2027-11-26', checkOut: '2027-11-27' }],
+      activities: [
+        { id: 'a', name: 'Torre', city: 'Paris', date: '2027-11-26', order: 0 },
+        { id: 'b', name: 'Louvre', city: 'Paris', date: '2027-11-26', order: 1 },
+      ],
+      localMovements: [{ id: 'rota', from: 'Hotel', to: 'Louvre', waypoints: ['Torre'], mapsUrl: url, priceTotal: '25', duration: '90 min', preferred: true }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Roteiro diário');
+    const legs = document.querySelectorAll('.day-movement-leg');
+    expect(legs[0].textContent).toContain('Trecho de uma rota cadastrada');
+    expect(legs[1].textContent).toContain('Trecho de uma rota cadastrada');
+    expect(legs[0].textContent).not.toContain('90 min');
+    expect(legs[0].textContent).not.toContain('25');
+    await user.click(within(legs[0]).getByLabelText('Como chegar de Hotel a Torre'));
+    expect(within(legs[0]).getByRole('link', { name: 'Ver rota no Google Maps' }).getAttribute('href')).toBe(url);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements).toHaveLength(1);
+  });
+
+  it('AC-TRANSPORTE-07: adapta campos à modalidade e preserva dados ocultos ao editar', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      localMovements: [{ id: 'legacy', name: 'Trajeto', from: 'Hotel', to: 'Museu', country: 'França', city: 'Paris', mode: 'Metrô', boardingPoint: 'Estação A', transfers: 'Linha 2' }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    await user.click(screen.getByRole('button', { name: 'Editar Trajeto' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByLabelText('País').tagName).toBe('SELECT');
+    expect(dialog.getByLabelText('Cidade').value).toBe('Paris');
+    expect(dialog.getByLabelText('Ponto de embarque').value).toBe('Estação A');
+    await user.selectOptions(dialog.getByLabelText('Modalidade'), 'A pé');
+    expect(dialog.queryByLabelText('Ponto de embarque')).toBeNull();
+    expect(dialog.queryByLabelText('Baldeações')).toBeNull();
+    await user.selectOptions(dialog.getByLabelText('Modalidade'), 'Metrô');
+    expect(dialog.getByLabelText('Baldeações').value).toBe('Linha 2');
+    await user.selectOptions(dialog.getByLabelText('Modalidade'), 'A pé');
+    await user.click(dialog.getByRole('button', { name: 'Salvar alterações' }));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements[0]).toEqual(expect.objectContaining({
+      country: 'França', city: 'Paris', mode: 'A pé', boardingPoint: 'Estação A', transfers: 'Linha 2',
+    })));
+  });
+
+  it('AC-TRANSPORTE-07: oferece locais personalizados fora das listas', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar deslocamento local' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.selectOptions(dialog.getByLabelText('País'), '__custom__');
+    await user.type(dialog.getByLabelText('Outro país'), 'Japão');
+    await user.selectOptions(dialog.getByLabelText('Cidade'), '__custom__');
+    await user.type(dialog.getByLabelText('Outra cidade'), 'Tóquio');
+    await user.type(dialog.getByRole('combobox', { name: 'Origem / endereço' }), 'Hotel');
+    await user.type(dialog.getByRole('combobox', { name: 'Destino / endereço' }), 'Museu');
+    await user.click(dialog.getByRole('button', { name: 'Adicionar' }));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements.at(-1)).toEqual(expect.objectContaining({ country: 'Japão', city: 'Tóquio' })));
+  });
+
+  it('AC-TRANSPORTE-07: oferece cidades do país selecionado e limpa cidade ao mudar país', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar deslocamento local' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.selectOptions(dialog.getByLabelText('País'), 'França');
+    await user.selectOptions(dialog.getByLabelText('Cidade'), 'Paris');
+    await user.selectOptions(dialog.getByLabelText('País'), 'Itália');
+    expect(dialog.getByLabelText('Cidade').value).toBe('');
+    expect(within(dialog.getByLabelText('Cidade')).getByRole('option', { name: 'Roma' })).toBeTruthy();
+  });
+
+  it('AC-TRANSPORTE-02: sugere hospedagem pela cidade e data ao cadastrar atividade', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 5 },
+      stays: [
+        { id: 'early', name: 'Hotel anterior', city: 'Londres', address: 'Rua Antiga', checkIn: '2027-11-26', checkOut: '2027-11-28' },
+        { id: 'late', name: 'Hotel atual', city: 'LONDRES', address: 'Rua Nova', checkIn: '2027-11-28', checkOut: '2027-12-01' },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Lugares e atividades');
+    await user.click(screen.getByRole('button', { name: 'Adicionar lugar' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Cidade', { exact: false }), 'Londres');
+    const origin = within(dialog).getByLabelText('Origem sugerida para o deslocamento', { exact: false });
+    expect(origin.value).toBe('Rua Antiga');
+    fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: '2027-11-29' } });
+    expect(origin.value).toBe('Rua Nova');
+    await user.clear(origin);
+    await user.type(origin, 'Origem personalizada');
+    expect(origin.value).toBe('Origem personalizada');
+  });
+
+  it('AC-TRANSPORTE-03 AC-ROTEIRO-02: reutiliza deslocamentos locais na linha do tempo e em Como chegar', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 3, travelers: ['Ana', 'Bia'] },
+      stays: [{ id: 'hotel', name: 'Hotel Londres', city: 'Londres', address: 'Hotel Londres', checkIn: '2027-11-26', checkOut: '2027-11-29' }],
+      activities: [
+        { id: 'activity-1', name: 'Buckingham Palace', city: 'Londres', address: 'Buckingham Palace', date: '2027-11-26', time: '09:00', order: 0 },
+        { id: 'activity-2', name: 'Big Ben', city: 'Londres', address: 'Big Ben', date: '2027-11-26', time: '13:00', order: 1 },
+      ],
+      localMovements: [{
+        id: 'movement-1', name: 'Hotel Londres → Buckingham Palace', routeKey: 'stay-palace',
+        from: 'Hotel Londres', to: 'Buckingham Palace', category: 'Hospedagem → atividade',
+        mode: 'Metrô', date: '2027-11-26', distance: '4.5', duration: '20 min',
+        pricePerPerson: '3', currency: 'GBP', preferred: true,
+      }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    expect(screen.getByRole('heading', { name: 'Hotel Londres → Buckingham Palace' })).toBeTruthy();
+    await openPage(user, 'Roteiro diário');
+    expect(screen.getByText(/Metrô · 4\.5 km informados · 20 min/)).toBeTruthy();
+    expect(screen.getAllByText('Como chegar').length).toBeGreaterThan(0);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements).toHaveLength(1);
+  });
+
+  it('AC-HOSPEDAGEM-05: edita uma alternativa existente e preserva as linhas das instruções', async () => {
+    const instructions = 'Primeira linha\nSegunda linha\n\nÚltima linha';
+    const movements = [
+      { id: 'metro', routeKey: 'route-1', from: 'Aeroporto', to: 'Hotel Londres', mode: 'Metrô', preferred: true, instructions: 'Rota de metrô' },
+      { id: 'bus', routeKey: 'route-1', from: 'Aeroporto', to: 'Hotel Londres', mode: 'Ônibus', preferred: false, instructions: 'Rota antiga', waypoints: ['Estação'] },
+    ];
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 3 },
+      stays: [{ id: 'hotel', name: 'Hotel Londres', city: 'Londres', address: 'Hotel Londres' }],
+      localMovements: movements,
+    }));
+    const user = userEvent.setup();
+    const app = render(<App />);
+    await openPage(user, 'Hospedagens');
+    await user.click(screen.getByText('Como chegar'));
+    await user.click(screen.getByRole('button', { name: 'Editar deslocamento Aeroporto → Hotel Londres, Ônibus' }));
+    const dialog = screen.getByRole('dialog', { name: 'Editar deslocamento local' });
+    const input = within(dialog).getByLabelText('Instruções detalhadas');
+    expect(input.value).toBe('Rota antiga');
+    await user.clear(input);
+    await user.type(input, instructions);
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements;
+      expect(saved).toHaveLength(2);
+      expect(saved[0]).toMatchObject(movements[0]);
+      expect(saved[1]).toMatchObject({ ...movements[1], instructions });
+    });
+    const rendered = screen.getByText((_, element) => element.classList.contains('directions-instructions') && element.textContent === instructions);
+    expect(rendered.textContent).toBe(instructions);
+    expect(readFileSync('src/assets/styles.css', 'utf8')).toMatch(/\.directions-instructions\s*\{[^}]*white-space:\s*pre-wrap\s*;/);
+    app.unmount();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    const transportInstructions = screen.getByText((_, element) => element.tagName === 'P' && element.textContent === instructions);
+    await user.click(within(transportInstructions.closest('article')).getByRole('button', { name: 'Editar Aeroporto → Hotel Londres' }));
+    expect(within(screen.getByRole('dialog')).getByLabelText('Instruções detalhadas').value).toBe(instructions);
+  });
+
+  it('AC-TRANSPORTE-05: planeja chegada a partir do ponto cadastrado sem assumir o modal local', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 3 },
+      transports: [{
+        id: 'train-arrival', from: 'Paris', to: 'Amsterdam', mode: 'Trem',
+        arrivalPoint: 'Amsterdam Centraal', arrivalPointType: 'Estação ferroviária', date: '2027-11-27',
+      }],
+      stays: [{
+        id: 'hotel-amsterdam', name: 'Hotel Canal', city: 'Amsterdam', address: 'Canal Street',
+        checkIn: '2027-11-27', checkOut: '2027-11-29',
+      }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    await user.click(screen.getByRole('button', { name: 'Planejar trecho' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByLabelText('Origem / endereço', { exact: false }).value).toBe('Amsterdam Centraal');
+    expect(within(dialog).getByLabelText('Destino / endereço', { exact: false }).value).toBe('Canal Street');
+    expect(within(dialog).getByLabelText('Tipo de deslocamento', { exact: false }).value).toBe('Estação → hospedagem');
+    expect(within(dialog).getByLabelText('Modalidade', { exact: false }).value).toBe('');
   });
 
   it('AC-CRONO-04: exibe a chegada do voo no dia seguinte e ordena etapas por data editável', async () => {
@@ -824,6 +1082,23 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText(/Taxa informada: 1 EUR = 2 BRL/)).toBeTruthy();
     expect(screen.getByText('R$ 20,00')).toBeTruthy();
     expect(screen.getByText('R$ 18,00')).toBeTruthy();
+  });
+
+  it('AC-ORCAMENTO-05: inclui somente o custo preferencial não duplicado no previsto geral', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { budgetCurrency: 'BRL', travelers: ['Ana', 'Bia'] },
+      budgets: [{ id: 'budget-1', name: 'Deslocamento registrado', estimated: '25', actual: '', currency: 'BRL' }],
+      localMovements: [
+        { id: 'preferred', routeKey: 'route', name: 'Trajeto principal', from: 'Hotel', to: 'Museu', preferred: true, includeInBudget: true, linkedBudgetId: 'budget-1', priceTotal: '100', currency: 'BRL' },
+        { id: 'alternative', routeKey: 'route', name: 'Alternativa', from: 'Hotel', to: 'Museu', preferred: false, includeInBudget: true, priceTotal: '200', currency: 'BRL' },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Orçamento');
+    const plannedTotal = screen.getByText('Previsto convertido para BRL').closest('div');
+    expect(plannedTotal.textContent).toContain('25,00');
+    expect(plannedTotal.textContent).not.toContain('225,00');
   });
 
   it('AC-RESERVA-01: registra reservas manualmente e permite consultar seu status', async () => {

@@ -15,7 +15,9 @@ export function ChosenIcon({ value, options, fallback, className }) {
 }
 
 export default function IconPicker({ label, value, onChange, options, showPreview = true }) {
-  const selected = value === null ? null : options.some(([name]) => name === value) ? value : '';
+  const icon = typeof value === 'object' && value ? value.icon : value;
+  const selected = icon === null ? null : options.some(([name]) => name === icon) ? icon : '';
+  const photoUrl = typeof value === 'object' && value ? value.photoUrl : null;
   return <fieldset className="icon-picker">
     <legend>{label}</legend>
     <div className="icon-picker-options">
@@ -24,6 +26,6 @@ export default function IconPicker({ label, value, onChange, options, showPrevie
         <span>{name ? <Icon name={name} size={20} /> : 'Aa'} <small>{text}</small></span>
       </label>)}
     </div>
-    {showPreview && <div className="icon-preview">Prévia: <ChosenIcon value={selected} options={options} fallback="A" className="profile-avatar" /></div>}
+    {showPreview && <div className="icon-preview">Prévia: <ChosenIcon value={photoUrl ? { icon: selected, photoUrl } : selected} options={options} fallback="A" className="profile-avatar" /></div>}
   </fieldset>;
 }

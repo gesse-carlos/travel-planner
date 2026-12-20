@@ -50,7 +50,9 @@ describe('histórico de alterações', () => {
     const supabase = clientWithPages({ 0: { data: entries, error: null }, 20: { data: entries.slice(20), error: null } });
     const { rerender } = render(<TripChangeHistory supabase={supabase} tripId="trip-a" version={30} />);
     await user.click(await screen.findByRole('button', { name: 'Pessoa 0 · última alteração' }));
-    await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
+    const loadMore = screen.getByRole('button', { name: 'Carregar mais' });
+    expect(loadMore.classList.contains('small-primary')).toBe(true);
+    await user.click(loadMore);
     expect(await screen.findByText('Pessoa 20')).toBeTruthy();
     supabase.query.range.mockResolvedValueOnce({ data: [{ ...entries[0], version: 31, author_name: 'Nova autora' }], error: null });
     rerender(<TripChangeHistory supabase={supabase} tripId="trip-a" version={31} />);

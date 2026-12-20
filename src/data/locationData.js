@@ -23,7 +23,6 @@ export const fallbackEuropeanLocations = {
     gr: ['Atenas', 'Salônica', 'Heraclião', 'Rodes'],
   },
 };
-
 let locationsPromise;
 
 export const ensureEuropeanLocations = () => {
@@ -53,4 +52,3 @@ export const ensureEuropeanLocations = () => {
   }
   return locationsPromise;
 };
-
