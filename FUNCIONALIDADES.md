@@ -16,6 +16,7 @@ O aplicativo oferece visão geral, cronograma, roteiro diário, lugares e ativid
 
 - **AC-NAV-01 — Rotas das seções:** cada seção abre na sua rota, inclusive por acesso direto; barra final, query e fragmento não impedem identificar a página; caminho desconhecido retorna à visão geral. **Automatizado:** `src/lib/routes.test.js` e `src/App.test.jsx`.
 - **AC-NAV-02 — Histórico e menu móvel:** voltar/avançar atualiza a seção; selecionar uma opção fecha o menu móvel. **Verificação manual:** requer navegador em larguras desktop e móvel.
+- **AC-NAV-03 — Identidade da aba:** o favicon usa o mesmo símbolo da marca do painel; o título identifica a seção em acesso direto, navegação interna e histórico, com visão geral como fallback para rota desconhecida. **Automatizado:** `src/App.test.jsx` e `src/lib/routes.test.js`.
 
 ### Dados locais e visão geral
 
@@ -45,6 +46,7 @@ O roteiro mostra um calendário mensal, atividades do dia selecionado, ordenaç�
 Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor, moeda, status, link e notas. O app compara o período com a etapa do cronograma e oferece ação explícita para usar as datas daquela etapa; uma mudança de cronograma não altera a estadia sozinha. Transportes registram origem/destino, data, hora, modal, estado, distância/duração informadas, valor, link e notas. Não há mapa, geocodificação, busca de horários, tarifas ou cálculo automático de rota.
 
 - **AC-HOSPEDAGEM-01 — Cadastro e datas:** exibir estadias cadastradas e apontar que a mudança de cronograma não as atualiza automaticamente; eventual ajuste exige ação explícita. **Automatizado:** `src/App.test.jsx` verifica cadastro e aviso.
+- **AC-HOSPEDAGEM-02 — País da estadia:** cartões e resumo exibem a bandeira acessível do país informado quando suportado ou, sem país informado, do destino com cidade inequívoca; país desconhecido, não suportado ou ambíguo recebe ícone neutro, sem bandeira inventada. Destinos sem hospedagem exibem sua bandeira quando suportada. **Automatizado:** `src/pages/Stays.test.jsx` e `src/App.test.jsx`.
 - **AC-TRANSPORTE-01 — Trechos manuais:** exibir trechos cadastrados e deixar claro que mapa/cálculo automático não está configurado. **Automatizado:** `src/App.test.jsx`.
 
 ### Orçamento e reservas
@@ -110,8 +112,10 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 | Critério | Teste automatizado |
 |---|---|
 | AC-NAV-01 | `src/lib/routes.test.js` |
+| AC-NAV-03 | `src/App.test.jsx`; `src/lib/routes.test.js` |
 | AC-LOCAL-01, AC-VISAO-01, AC-ROTEIRO-01, AC-LUGARES-01, AC-HOSPEDAGEM-01, AC-TRANSPORTE-01, AC-ORCAMENTO-01, AC-RESERVA-01, AC-CHECKLIST-01, AC-DOCUMENTOS-01, AC-PDF-01 | `src/App.test.jsx` |
 | AC-VISAO-01, AC-HOSPEDAGEM-01 | `src/lib/dashboard.test.js` |
+| AC-HOSPEDAGEM-02 | `src/pages/Stays.test.jsx`; `src/App.test.jsx` |
 | AC-CRONO-01, AC-CRONO-04 | `src/lib/stops.test.js`; `src/App.test.jsx` |
 | AC-CRONO-03 | `src/lib/stops.test.js` |
 | AC-CLOUD-04 | `src/lib/asyncTimer.test.js` |

@@ -30,7 +30,7 @@ function TripWorkspaceSetup({ email, localState, inviteToken, error, onCreate, o
   };
 
   return <main className="auth-page"><section className="auth-card workspace-setup">
-    <div className="brand auth-brand"><div className="brand-mark">r</div><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
+    <div className="brand auth-brand"><img className="brand-mark" src="/rota-mark.svg" alt="" /><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
     <p className="eyebrow">CONTA CONECTADA</p><h1>Configure sua viagem compartilhada</h1>
     <p className="muted">Conectado como <strong>{email}</strong>. Crie uma viagem ou aceite um convite para acessar o mesmo cronograma em tempo real.</p>
     {inviteToken && <div className="auth-message">Encontramos um convite neste link. Entre com o email convidado e confirme sua conta para aceitá-lo.</div>}

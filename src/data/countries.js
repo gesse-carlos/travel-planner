@@ -15,6 +15,18 @@ const countryAliases = {
   it: ['itália', 'italia', 'italy', 'it'],
 };
 export const countryMatches = (stop, country) => countryAliases[stop.country]?.includes(country?.trim().toLowerCase());
+export const getCountryCode = (country) =>
+  Object.keys(countryAliases).find((code) => countryMatches({ country: code }, country));
+
+export const getStayCountry = (stay, destinations) => {
+  if (stay.country?.trim()) return getCountryCode(stay.country);
+  const city = stay.city?.trim().toLowerCase();
+  if (!city) return undefined;
+  const matches = destinations.filter((destination) => destination.type !== 'flight'
+    && [destination.city, destination.name].some((place) => place?.trim().toLowerCase() === city));
+  const codes = new Set(matches.map((destination) => getCountryCode(destination.country)));
+  return codes.size === 1 ? [...codes][0] : undefined;
+};
 export const findDestinationStop = (stops, city, country) => {
   const destinations = stops.filter((stop) => stop.type !== 'flight');
   return destinations.find((stop) => [stop.city, stop.name].some((place) => place?.toLowerCase() === city?.toLowerCase()))
