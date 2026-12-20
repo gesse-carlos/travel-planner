@@ -174,17 +174,21 @@ suportado são recusados.
 
 Na gravação, duração e alocação aumentam juntas e o saldo não diminui: o
 comportamento coincide com o código anterior ao PR #16. A revisão não permite
-identificar com certeza a versão implantada na gravação. Os testes anteriores
-usavam viagem sem etapas na digitação e eventos separados para alocação; não
-exercitavam valor parcial abaixo da soma nem cliques agrupados. As três novas
-regressões específicas falharam na base anterior à correção desta camada.
+identificar com certeza a versão implantada na gravação. Os testes do PR #16
+teriam detectado o saldo antigo no código testado, mas usavam ambiente local
+simulado e não verificavam qual versão estava implantada; na digitação usavam
+viagem sem etapas e, na alocação, eventos separados. Não exercitavam valor
+parcial abaixo da soma nem cliques agrupados. As três novas regressões específicas
+falharam na base anterior à correção desta camada.
 Reprodução visual local com dados fictícios: 21→29 dias mostra 24/12 sem
 blur, os oito incrementos consomem o saldo e o nono exige realocação.
 O ambiente compartilhado da gravação não foi alterado nem reproduzido.
 
-Critério **AC-CRONO-07** em `src/App.test.jsx`; validar testes, build e
-rastreabilidade sobre a base atual antes da revisão do PR. Nenhum dado ou
-serviço de produção foi usado.
+Critério **AC-CRONO-07** em `src/App.test.jsx`. Sobre a base atual:
+`npm test` (86 testes), `npm run build` e
+`npm run check:criteria -- origin/gesse-carlos-historico-autoria-viagem` aprovados. Nenhum dado ou serviço
+de produção foi usado. Próximo passo: revisar o PR e a versão efetivamente
+implantada, sem merge automático.
 
 ## Camada de autoria e histórico — 19/12/2026
 
