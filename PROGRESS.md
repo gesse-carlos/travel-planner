@@ -114,13 +114,13 @@ esta camada e integrar os PRs na ordem do stack, sem merge automático.
 ## Camada de consistência de datas — 19/12/2026
 
 Branch `gesse-carlos-sincronizar-datas-cronograma`, criada como camada linear
-sobre o histórico do PR #12. A cadeia anterior foi integrada à `main`; esta
-camada abrirá PR contra `main`, sem fazer merge. Alocação por etapa, datas e
-duração total estão alinhadas; a semântica de chegada de voo no dia seguinte
-para voo alocado por um dia foi preservada; etapas consecutivas são movidas ao
-redimensionar uma etapa e lacunas de datas explícitas são mantidas. Início move
-as datas sem mudar a duração; duração e data final seguem o intervalo geral
-inclusivo. Valores que excedem o intervalo visível são recusados.
+sobre o histórico do PR #12. A cadeia anterior foi integrada à `main`; PR #13
+está aberto contra `main`, sem merge. Alocação por etapa, datas e duração total
+estão alinhadas; a semântica de chegada de voo no dia seguinte para voo alocado
+por um dia foi preservada; etapas consecutivas são movidas ao redimensionar uma
+etapa e lacunas de datas explícitas são mantidas. Início move as datas sem mudar
+a duração; duração e data final seguem o intervalo geral inclusivo. Valores que
+excedem o intervalo visível são recusados.
 
 Critérios: **AC-CRONO-01** e **AC-CRONO-05**, rastreados em
 `src/lib/stops.test.js` e `src/App.test.jsx`; os testes cobrem botões +/−,
@@ -128,7 +128,7 @@ início, duração, fim, alocação incompatível, etapas explicitamente separad
 voo de um dia com chegada no dia seguinte. Validação: `npm test` (61 testes),
 `npm run build` e `npm run check:criteria -- origin/main` aprovados; testes
 focados também aprovados sob `TZ=Pacific/Honolulu`. Nenhum
-serviço ou dado de produção foi usado. Abrir PR contra `main`, sem fazer merge.
+serviço ou dado de produção foi usado. Integração permanece pendente.
 
 ## Atualização contínua
 
