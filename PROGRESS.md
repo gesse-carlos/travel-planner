@@ -75,15 +75,17 @@ depois preparar dark mode em camada própria, sem antecipá-lo nesta refatoraç�
 
 Branch `gesse-carlos-refatorar-arquitetura-frontend`, baseada no PR
 [#9](https://github.com/gesse-carlos/travel-planner/pull/9)
-(`gesse-carlos-registro-progresso-rota`); integração pendente. A interface foi
+(`gesse-carlos-registro-progresso-rota`); PR
+[#10](https://github.com/gesse-carlos/travel-planner/pull/10) aberto, integração
+pendente. A interface foi
 separada em telas e componentes, preservando o estado central e os fluxos de
 sincronização. Dados iniciais, utilitários e estilos têm locais identificáveis;
 o README explica onde continuar o desenvolvimento.
 
-Validação local: `npm test` (48 testes aprovados) e `npm run build` aprovados.
+Validação local: `npm test` (48 testes aprovados), `npm run build` e
+`npm run check:criteria -- origin/gesse-carlos-registro-progresso-rota` aprovados.
 Os testes de integração Supabase/Postgres não foram executados: Docker não está
 disponível neste ambiente; nenhum serviço de produção foi utilizado.
-O PR desta camada será registrado aqui após sua criação.
 
 ## Atualização contínua
 
