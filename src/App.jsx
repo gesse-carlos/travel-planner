@@ -20,6 +20,11 @@ import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement
 import { PROFILE_PHOTO_BUCKET, profilePhotoUrl, uploadProfilePhoto } from './lib/profilePhoto.js';
 import { createTripIconUrl, removeTripIcon, uploadTripIcon } from './lib/tripIcon.js';
 import { describeSchemaError } from './lib/schemaError.js';
+import {
+  buildBudgetTravelerOptions,
+  getBudgetTravelerSelection,
+  resolveBudgetTravelerSelection,
+} from './lib/budgetTravelers.js';
 import { initialState, normalizeTripState, createEmptyTripState } from './data/trip.js';
 import { countryMatches, getCountryCode, sameCity } from './data/countries.js';
 import { ensureEuropeanLocations, fallbackEuropeanLocations } from './data/locationData.js';
@@ -104,10 +109,13 @@ function AppContent() {
   const [profileError, setProfileError] = useState('');
   const [profileRetry, setProfileRetry] = useState(0);
   const [historyProfileRevision, setHistoryProfileRevision] = useState(0);
+  const [budgetMembersState, setBudgetMembersState] = useState({ tripId: null, members: [], status: 'idle', error: '' });
+  const [budgetMembersRetry, setBudgetMembersRetry] = useState(0);
   const [europeanLocations, setEuropeanLocations] = useState(fallbackEuropeanLocations);
   const [locationStatus, setLocationStatus] = useState('idle');
   const [locationRetry, setLocationRetry] = useState(0);
   const profileRequestRef = useRef(0);
+  const budgetMembersRequestRef = useRef(0);
 
   useEffect(() => {
     if (!['activity', 'stay', 'stop', 'newStop', 'localMovement'].includes(modal?.kind)) return undefined;
@@ -186,6 +194,41 @@ function AppContent() {
     loadProfiles().catch((error) => { if (active && request === profileRequestRef.current) setProfileError(`Não foi possível carregar os ícones de perfil: ${describeSchemaError(error)}`); });
     return () => { active = false; };
   }, [authSession?.user?.id, cloudReady, cloudTripId, cloudVersion, profileRetry]);
+
+  useEffect(() => {
+    if (!supabase || !authSession?.user?.id || !cloudReady || !cloudTripId || guestMode) {
+      setBudgetMembersState({ tripId: null, members: [], status: 'idle', error: '' });
+      return undefined;
+    }
+
+    let active = true;
+    const request = ++budgetMembersRequestRef.current;
+    setBudgetMembersState({ tripId: cloudTripId, members: [], status: 'loading', error: '' });
+    const loadMembers = async () => {
+      const { data, error } = await supabase.rpc('get_trip_participants', { p_trip_id: cloudTripId });
+      if (error) throw error;
+      if (!Array.isArray(data)) throw new Error('A resposta de participantes da viagem é inválida.');
+      if (active && request === budgetMembersRequestRef.current) {
+        setBudgetMembersState({
+          tripId: cloudTripId,
+          members: data.filter((member) => String(member?.user_id || '').trim()),
+          status: 'ready',
+          error: '',
+        });
+      }
+    };
+    loadMembers().catch((error) => {
+      if (active && request === budgetMembersRequestRef.current) {
+        setBudgetMembersState({
+          tripId: cloudTripId,
+          members: [],
+          status: 'error',
+          error: `Não foi possível carregar os viajantes da viagem: ${describeSchemaError(error)}`,
+        });
+      }
+    });
+    return () => { active = false; };
+  }, [authSession?.user?.id, budgetMembersRetry, cloudReady, cloudTripId, cloudVersion, guestMode]);
 
   useEffect(() => {
     if (!supabase || !authSession?.user?.id || !cloudReady) {
@@ -498,6 +541,20 @@ function AppContent() {
     ? addDays(state.trip.startDate, draftDays - 1) : tripEnd;
   const destinationStops = stopDates.filter((stop) => stop.type !== 'flight');
   const budgetTotals = getBudgetTotals(state.budgets);
+  const sharedBudgetTrip = Boolean(cloudReady && cloudTripId && authSession && !guestMode);
+  const hasCurrentBudgetMembers = sharedBudgetTrip && budgetMembersState.tripId === cloudTripId;
+  const budgetMembers = hasCurrentBudgetMembers ? budgetMembersState.members : [];
+  const budgetMemberStatus = sharedBudgetTrip
+    ? hasCurrentBudgetMembers ? budgetMembersState.status : 'loading'
+    : 'ready';
+  const budgetMemberError = hasCurrentBudgetMembers ? budgetMembersState.error : '';
+  const budgetTravelerOptions = buildBudgetTravelerOptions({
+    sharedTrip: sharedBudgetTrip,
+    members: budgetMembers,
+    localTravelers: state.trip.travelers,
+    status: budgetMemberStatus,
+    item: modal?.kind === 'budget' ? modal.item : null,
+  });
   const totalSpend = budgetTotals.actual;
   const includedMovements = [
     ...(state.transports || []).filter((item) => item.includeInBudget && !item.linkedBudgetId),
@@ -790,7 +847,7 @@ function AppContent() {
     budget: {
       title: 'Lançar item no orçamento', fields: [
         { name: 'name', label: 'Descrição', required: true }, { name: 'category', label: 'Categoria', type: 'select', options: ['Hospedagem', 'Transporte', 'Alimentação', 'Passeios', 'Compras', 'Seguro', 'Outros'] },
-        { name: 'destination', label: 'Destino' }, { name: 'traveler', label: 'Viajante', type: 'select', options: ['Você', 'Viajante 2', 'Compartilhado'] },
+        { name: 'destination', label: 'Destino' }, { name: 'travelerSelection', label: 'Viajante', type: 'select', required: true },
         { name: 'estimated', label: 'Previsto em reais (R$)', type: 'number', min: '0', step: '0.01' }, { name: 'actual', label: 'Realizado em reais (R$)', type: 'number', min: '0', step: '0.01' },
         { name: 'status', label: 'Situação', type: 'select', options: ['Pendente', 'Pago'] }, { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
       ],
@@ -838,10 +895,13 @@ function AppContent() {
         startDate: stopDates.find((stop) => stop.id === item.id)?.startDate,
         endDate: stopDates.find((stop) => stop.id === item.id)?.endDate,
       }
+      : kind === 'budget' && item
+        ? { ...item, travelerSelection: getBudgetTravelerSelection(item) }
       : item;
     const suggestedOrigin = (values) => getStayLocation(getSuggestedStay(state.stays, values));
     const nextInitialValues = item ? initialValues : {
       ...(kind === 'transport' || kind === 'localMovement' ? { includeInBudget: true, status: 'Não confirmado' } : {}),
+      ...(kind === 'budget' ? { travelerSelection: 'shared' } : {}),
       ...(initialValues || {}),
     };
     if (kind === 'localMovement' && !item && nextInitialValues.from && nextInitialValues.to && !nextInitialValues.routeKey) {
@@ -947,11 +1007,26 @@ function AppContent() {
       return;
     }
     const collection = collections[modal.kind];
+    let formValues = values;
+    if (modal.kind === 'budget') {
+      const { travelerSelection, ...budgetValues } = values;
+      formValues = {
+        ...budgetValues,
+        ...resolveBudgetTravelerSelection({
+          selection: travelerSelection,
+          item: modal.item,
+          sharedTrip: sharedBudgetTrip,
+          members: budgetMembers,
+          localTravelers: stateRef.current.trip.travelers,
+          status: budgetMemberStatus,
+        }),
+      };
+    }
     setState((current) => {
       const existing = current[collection] || [];
       const id = modal.item?.id || newId();
       const rateChanged = !modal.item || String(modal.item.exchangeRate ?? '') !== String(values.exchangeRate ?? '');
-      let storedValues = values;
+      let storedValues = formValues;
       if (modal.kind === 'budget' && (!modal.item || modal.item.currency === 'BRL')) {
         storedValues = { ...storedValues, currency: 'BRL' };
       }
@@ -979,7 +1054,10 @@ function AppContent() {
           priceTotal: values.priceTotal,
         };
       }
-      const next = saveCollectionItem(existing, modal.item, storedValues, id);
+      const existingItem = modal.kind === 'budget' && modal.item
+        ? Object.fromEntries(Object.entries(modal.item).filter(([key]) => key !== 'travelerSelection'))
+        : modal.item;
+      const next = saveCollectionItem(existing, existingItem, storedValues, id);
       return { ...current, [collection]: next };
     });
     addNotice(modal.item ? 'Alterações salvas' : 'Item adicionado');
@@ -1341,7 +1419,16 @@ function AppContent() {
     planTransfer={planTransfer}
     travelers={state.trip.travelers?.length || 1}
   />;
-  const renderBudgetPage = () => renderBudget({ state, updateTrip, openForm, removeItem, travelers: state.trip.travelers?.length || 1 });
+  const renderBudgetPage = () => renderBudget({
+    state,
+    updateTrip,
+    openForm,
+    removeItem,
+    travelers: state.trip.travelers?.length || 1,
+    budgetMembers,
+    sharedBudgetTrip,
+    budgetMemberStatus,
+  });
   const renderReservationsPage = () => renderReservations({ state, openForm, removeItem });
   const renderChecklistsPage = () => renderChecklists({ state, addTask: setTaskGroup, updateChecklist, deleteTask });
   const renderDocumentsPage = () => renderDocuments({ state, openForm, removeItem });
@@ -1430,7 +1517,7 @@ function AppContent() {
       </div>
     </main>
     {taskGroup && <ChecklistTaskModal onClose={() => setTaskGroup(null)} onSave={addTask} />}
-    {modal && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'newStop' ? saveNewStop : modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} locations={europeanLocations} locationStatus={locationStatus} onRetryLocations={() => setLocationRetry((value) => value + 1)} />}
+    {modal && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'newStop' ? saveNewStop : modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} locations={europeanLocations} locationStatus={locationStatus} onRetryLocations={() => setLocationRetry((value) => value + 1)} budgetTravelerOptions={budgetTravelerOptions} budgetSharedTrip={sharedBudgetTrip} budgetMemberStatus={budgetMemberStatus} budgetMemberError={budgetMemberError} budgetMemberCount={budgetMembers.length} onRetryBudgetMembers={() => setBudgetMembersRetry((value) => value + 1)} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}
     {profileDialogOpen && <ProfileIconDialog value={profileIconsByUser[authSession.user.id]} loadError={profileError} onRetry={() => setProfileRetry((value) => value + 1)} onSave={saveProfileIcon} onClose={() => setProfileDialogOpen(false)} />}

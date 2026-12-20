@@ -1134,6 +1134,50 @@ describe('funcionalidades locais do planejador', () => {
     expect(/R\$\s*200,00/.test(screen.getByText('Saldo em reais (previsto − realizado)').parentElement.textContent)).toBe(true);
   });
 
+  it('AC-ORCAMENTO-07: usa viajantes da viagem, preserva registros antigos e mantém Compartilhado', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { travelers: ['Ana Costa', 'Bia Lima'] },
+      budgets: [{ id: 'legacy-budget', name: 'Custo antigo', traveler: 'Bia Lima', estimated: '10', actual: '', currency: 'BRL' }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Orçamento');
+
+    await user.click(screen.getByRole('button', { name: 'Adicionar custo' }));
+    let dialog = screen.getByRole('dialog');
+    let traveler = within(dialog).getByLabelText(/Viajante/);
+    expect(traveler.value).toBe('shared');
+    expect(within(traveler).getByRole('option', { name: 'Ana Costa' })).toBeTruthy();
+    expect(within(traveler).getByRole('option', { name: 'Bia Lima' })).toBeTruthy();
+    expect(within(traveler).getByRole('option', { name: 'Compartilhado' })).toBeTruthy();
+    expect(within(traveler).queryByRole('option', { name: 'Você' })).toBeNull();
+    expect(within(traveler).queryByRole('option', { name: 'Viajante 2' })).toBeNull();
+    await user.selectOptions(traveler, 'local:Ana%20Costa');
+    await user.type(within(dialog).getByLabelText(/Descrição/), 'Custo da Ana');
+    await user.type(within(dialog).getByLabelText('Previsto em reais (R$)'), '20');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+
+    let saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.budgets[1]).toMatchObject({ name: 'Custo da Ana', traveler: 'Ana Costa', travelerId: null });
+    expect(saved.budgets[1]).not.toHaveProperty('travelerSelection');
+
+    await user.click(screen.getByRole('button', { name: 'Adicionar custo' }));
+    dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Descrição/), 'Custo conjunto');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.budgets[2]).toMatchObject({ name: 'Custo conjunto', traveler: 'Compartilhado', travelerId: null });
+
+    await user.click(screen.getByRole('button', { name: 'Editar Custo antigo' }));
+    dialog = screen.getByRole('dialog');
+    traveler = within(dialog).getByLabelText(/Viajante/);
+    expect(traveler.value).toBe('legacy:Bia Lima');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.budgets[0]).toMatchObject({ traveler: 'Bia Lima', travelerId: null });
+    expect(saved.budgets[0]).not.toHaveProperty('travelerSelection');
+  });
+
   it('AC-ORCAMENTO-06, AC-VISAO-04, AC-NAV-06: preserva registros legados e exibe totais em reais na visão geral', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       trip: { budgetCurrency: 'EUR' },
