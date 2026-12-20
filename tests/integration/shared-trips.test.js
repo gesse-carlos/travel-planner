@@ -54,7 +54,7 @@ test('AC-VIAJANTES-01: lista apenas membros autorizados, incluindo proprietário
   assert.ifError(nameError);
   const { error: pendingError } = await owner.client.rpc('create_trip_invite', { p_trip_id: trip.id, p_email: `pending-${randomUUID()}@example.test` });
   assert.ifError(pendingError);
-  const { error: profileError } = await owner.client.from('user_profiles').upsert({ user_id: ownerUser.id, icon: 'heart' });
+  const { error: profileError } = await owner.client.from('user_profiles').upsert({ user_id: ownerUser.id, icon: 'heart', display_name: 'Proprietária' });
   assert.ifError(profileError);
   for (const client of [owner.client, member.client]) {
     const { data, error } = await client.rpc('get_trip_participants', { p_trip_id: trip.id });
@@ -63,7 +63,7 @@ test('AC-VIAJANTES-01: lista apenas membros autorizados, incluindo proprietário
     assert.deepEqual(data.map((row) => row.user_id), [ownerUser.id, memberUser.id]);
     assert.equal(data[0].icon, 'heart');
     assert.equal(data[1].icon, null);
-    assert.equal(data[0].display_name, 'Usuário sem nome');
+    assert.equal(data[0].display_name, 'Proprietária');
     assert.equal(data[1].display_name, 'Pessoa convidada');
     assert.deepEqual(Object.keys(data[0]).sort(), ['display_name', 'icon', 'photo_path', 'user_id']);
   }
@@ -73,6 +73,50 @@ test('AC-VIAJANTES-01: lista apenas membros autorizados, incluindo proprietário
   const anonymous = createClient(apiUrl, publishableKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const { error: anonymousError } = await anonymous.rpc('get_trip_participants', { p_trip_id: trip.id });
   assert.ok(anonymousError);
+});
+
+test('AC-NOME-01: nome próprio persiste, preenche histórico identificado e respeita RLS', async () => {
+  const owner = await createTestUser('name-owner');
+  const outsider = await createTestUser('name-outsider');
+  const { data: { user } } = await owner.client.auth.getUser();
+  const trip = await createTrip(owner.client);
+  const save = (version) => owner.client.rpc('save_shared_trip', {
+    p_trip_id: trip.id, p_expected_version: version, p_state: makeState(`Edição ${version}`),
+  });
+  const history = () => owner.client.from('trip_change_history')
+    .select('version,author_id,author_name').eq('trip_id', trip.id).order('version');
+
+  assert.ifError((await save(1)).error);
+  let result = await history();
+  assert.ifError(result.error);
+  assert.deepEqual(result.data.map((entry) => entry.author_name), ['Usuário sem nome']);
+  assert.ok((await outsider.client.from('user_profiles').upsert({ user_id: user.id, display_name: 'Falso' })).error);
+  assert.ifError((await owner.client.from('user_profiles').upsert({ user_id: user.id, icon: 'heart', display_name: 'Marina' })).error);
+  result = await history();
+  assert.ifError(result.error);
+  assert.equal(result.data[0].author_id, user.id);
+  assert.equal(result.data[0].author_name, 'Marina');
+  assert.ifError((await save(2)).error);
+  assert.ifError((await owner.client.from('user_profiles').update({ display_name: 'Outra' }).eq('user_id', user.id)).error);
+  assert.ifError((await save(3)).error);
+  result = await history();
+  assert.ifError(result.error);
+  assert.deepEqual(result.data.map((entry) => entry.author_name), ['Marina', 'Marina', 'Outra']);
+  const profile = await owner.client.from('user_profiles').select('display_name,icon').eq('user_id', user.id).single();
+  assert.ifError(profile.error);
+  assert.deepEqual(profile.data, { display_name: 'Outra', icon: 'heart' });
+  const hidden = await outsider.client.from('user_profiles').select('display_name').eq('user_id', user.id);
+  assert.ifError(hidden.error);
+  assert.deepEqual(hidden.data, []);
+  const attempted = await outsider.client.from('user_profiles').update({ display_name: 'Falso' }).eq('user_id', user.id).select();
+  assert.ifError(attempted.error);
+  assert.deepEqual(attempted.data, []);
+  assert.ok((await owner.client.from('user_profiles').update({ display_name: '   ' }).eq('user_id', user.id)).error);
+  assert.ifError((await owner.client.from('user_profiles').update({ display_name: null }).eq('user_id', user.id)).error);
+  assert.ifError((await save(4)).error);
+  result = await history();
+  assert.ifError(result.error);
+  assert.equal(result.data[3].author_name, 'Usuário sem nome');
 });
 
 test('AC-ICONES-01, AC-ICONES-02: perfis pertencem à conta, são visíveis a membros e ícones de viagem são compartilhados', async () => {

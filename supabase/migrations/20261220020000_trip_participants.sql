@@ -1,4 +1,4 @@
-create function public.get_trip_participants(p_trip_id uuid)
+create or replace function public.get_trip_participants(p_trip_id uuid)
 returns table (user_id uuid, display_name text, icon text, photo_path text)
 language plpgsql
 stable
@@ -13,6 +13,7 @@ begin
   return query
   select member.user_id,
     coalesce(nullif(btrim(left(regexp_replace(coalesce(
+      nullif(btrim(profile.display_name), ''),
       nullif(btrim(account.raw_user_meta_data ->> 'display_name'), ''),
       nullif(btrim(account.raw_user_meta_data ->> 'full_name'), ''),
       nullif(btrim(account.raw_user_meta_data ->> 'name'), ''),

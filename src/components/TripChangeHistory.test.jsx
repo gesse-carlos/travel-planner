@@ -30,6 +30,18 @@ describe('histórico de alterações', () => {
     expect(screen.queryByRole('region', { name: 'Histórico de alterações' })).toBeNull();
   });
 
+  it('AC-NOME-01: atualiza o histórico após edição do perfil e preserva fallback para autor ausente', async () => {
+    const user = userEvent.setup();
+    const supabase = clientWithPages({ 0: { data: [{ version: 1, author_name: null, changed_at: '2027-01-01T12:00:00Z', changes: ['Transportes'] }], error: null } });
+    const { rerender } = render(<TripChangeHistory supabase={supabase} tripId="trip-a" version={1} profileRevision={0} />);
+    await user.click(await screen.findByRole('button', { name: 'Usuário sem nome · última alteração' }));
+    expect(screen.getByText('Usuário sem nome')).toBeTruthy();
+    supabase.query.range.mockResolvedValueOnce({ data: [{ version: 1, author_name: 'Marina', changed_at: '2027-01-01T12:00:00Z', changes: ['Transportes'] }], error: null });
+    rerender(<TripChangeHistory supabase={supabase} tripId="trip-a" version={1} profileRevision={1} />);
+    expect(await screen.findByRole('button', { name: 'Marina · última alteração' })).toBeTruthy();
+    expect(screen.getByText('Marina')).toBeTruthy();
+  });
+
   it('AC-HIST-01: pagina histórico e atualiza o autor quando chega outra versão', async () => {
     const user = userEvent.setup();
     const entries = Array.from({ length: 21 }, (_, index) => ({

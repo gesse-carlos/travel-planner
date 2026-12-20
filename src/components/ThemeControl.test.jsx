@@ -1,4 +1,6 @@
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import ThemeControl from './ThemeControl.jsx';
@@ -59,5 +61,28 @@ describe('tema da interface', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Modo escuro' }));
     expect(screen.getByRole('status').textContent).toMatch(/não foi possível salvar/i);
     expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it('AC-TEMA-02: aplica a paleta escura ao fundo, superfícies e realces sem alterar as cores claras', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/assets/styles.css'), 'utf8');
+    expect(css).toMatch(/--dark-background:\s*#0B110D;/i);
+    expect(css).toMatch(/--dark-surface:\s*#162A2E;/i);
+    expect(css).toMatch(/--dark-raised:\s*#53627A;/i);
+    expect(css).toMatch(/body\s*\{[^}]*background:\s*light-dark\(#f5f4ed,\s*var\(--dark-background\)\)/);
+    expect(css).toMatch(/--paper:\s*light-dark\(#fffefa,\s*var\(--dark-surface\)\)/);
+    expect(css).toMatch(/--wash:\s*light-dark\(#f1f2e9,\s*var\(--dark-raised\)\)/);
+    expect(css).toMatch(/\.topbar\s*\{[^}]*background:\s*light-dark\(rgba\(251,250,246,\.74\),\s*var\(--dark-surface\)\)/);
+    expect(css).toMatch(/\.nav-link\.active\s*\{[^}]*background:\s*light-dark\(#e9eee5,\s*var\(--dark-raised\)\)/);
+    expect(css).toMatch(/@media screen\s*\{\s*:root\[data-theme="dark"\]\s*\{\s*color-scheme:\s*dark;/);
+
+    const value = (name) => css.match(new RegExp(`--${name}:\\s*#([\\da-f]{6});`, 'i'))[1];
+    const luminance = (hex) => [0, 2, 4].map((offset) => {
+      const channel = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    }).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+    const raised = luminance(value('dark-raised'));
+    for (const name of ['dark-text', 'dark-muted', 'dark-danger']) {
+      expect((luminance(value(name)) + 0.05) / (raised + 0.05)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

@@ -4,7 +4,37 @@
 
 O contador compartilhado consulta membros efetivos, incluindo proprietário, em vez da lista de viajantes do estado de planejamento. Um popover lista nomes e ícones ou fotos, com fallback para perfis ausentes e erro recuperável; o modo local mantém sua lista própria. A nova RPC limita o acesso a membros e exige a migration correspondente.
 
+Após integrar a main, a migration de participantes passou para a versão `20261220020000` para não colidir com a migration de nome de perfil; a função atualizada prioriza esse nome e pode substituir a versão anterior.
+
 Testes unitários e build executados; a integração local não foi executada por ausência de Docker e Supabase CLI. Nenhum ambiente remoto foi usado.
+
+## Nome de exibição e histórico — 20/12/2026
+
+O perfil permite salvar ou remover um nome, preservando foto e ícone. Novas alterações usam o nome salvo e registros antigos sem nome são preenchidos apenas quando o autor está identificado (**AC-NOME-01**). Os testes de integração e pgTAP exigem Supabase local descartável com Docker, indisponível neste ambiente; a migration precisa dessa validação antes do merge. Nenhuma alteração remota foi aplicada.
+
+## Upload de foto — 20/12/2026
+
+O erro `Bucket not found` agora orienta solicitar a um administrador a verificação
+do projeto e das migrations no contexto do upload. A migration existente cria o
+bucket e suas políticas; o erro não demonstra se ela foi aplicada ou por que o
+bucket está ausente. Nenhum projeto remoto foi consultado ou alterado. Se houver
+migration pendente, um administrador deve aplicá-la no ambiente correto; veja
+as verificações e cuidados no README.
+
+## Erro de carregamento do perfil — 20/12/2026
+
+Falhas de carregamento dos ícones aparecem no diálogo de perfil, com detalhe,
+orientação e nova tentativa, em vez de um aviso global. A edição aguarda a
+recuperação dos dados para preservar a escolha existente (**AC-SCHEMA-01**).
+Validação local: `npm test` (94 testes) e `npm run build` aprovados. Nenhum
+serviço ou dado de produção foi acessado ou alterado. Próximo passo: revisão do
+PR independente, sem merge automático.
+
+## Paleta do modo escuro — 20/12/2026
+
+O tema escuro usa `#0B110D` no fundo, `#162A2E` nas superfícies e
+`#53627A` nos realces; o tema claro e a persistência permanecem os mesmos.
+O critério **AC-TEMA-02** cobre os vínculos e o contraste dos textos nos realces.
 
 ## Histórico e fotos de perfil — 20/12/2026
 

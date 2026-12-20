@@ -17,11 +17,11 @@ describe('ícones de perfil e viagem', () => {
     await user.click(screen.getByRole('radio', { name: 'Coração' }));
     expect(screen.getByRole('radio', { name: 'Coração' }).checked).toBe(true);
     expect(screen.getByText('Prévia:').querySelector('svg')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Salvar ícone' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar perfil' }));
     expect((await screen.findByRole('alert')).textContent).toContain('erro de rede');
     expect(onClose).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Salvar ícone' }));
-    expect(onSave).toHaveBeenLastCalledWith({ icon: 'heart', photo: null, useExistingPhoto: false });
+    await user.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+    expect(onSave).toHaveBeenLastCalledWith({ icon: 'heart', photo: null, useExistingPhoto: false, displayName: '' });
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -33,11 +33,11 @@ describe('ícones de perfil e viagem', () => {
     const file = new File(['image'], 'foto.png', { type: 'image/png' });
     await user.upload(screen.getByLabelText(/Ou escolha uma foto/), file);
     expect(screen.getByText('Foto selecionada: foto.png')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Salvar ícone' }));
-    expect(onSave).toHaveBeenLastCalledWith({ icon: '', photo: file, useExistingPhoto: false });
+    await user.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+    expect(onSave).toHaveBeenLastCalledWith({ icon: '', photo: file, useExistingPhoto: false, displayName: '' });
     await user.click(screen.getByRole('radio', { name: 'Aa Padrão' }));
-    await user.click(screen.getByRole('button', { name: 'Salvar ícone' }));
-    expect(onSave).toHaveBeenLastCalledWith({ icon: '', photo: null, useExistingPhoto: false });
+    await user.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+    expect(onSave).toHaveBeenLastCalledWith({ icon: '', photo: null, useExistingPhoto: false, displayName: '' });
   });
 
   it('AC-ICONES-02: seleciona o ícone da viagem junto com o nome', async () => {
