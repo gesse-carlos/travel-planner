@@ -3,7 +3,7 @@ import Icon from '../components/Icon.jsx';
 import FlagIcon from '../components/FlagIcon.jsx';
 import RecordCard from '../components/RecordCard.jsx';
 import Empty from '../components/Empty.jsx';
-import { findDestinationStop } from '../data/countries.js';
+import { findDestinationStop, getCountryCode, getStayCountry } from '../data/countries.js';
 import { addDays, currency, fmtDate } from '../lib/format.js';
 
 export const renderStays = ({ state, stopDates, dateConflicts, openForm, removeItem, updateStayDates, destinationStops }) => <section className="panel content-panel">
@@ -12,8 +12,12 @@ export const renderStays = ({ state, stopDates, dateConflicts, openForm, removeI
     {dateConflicts.length > 0 && <div className="alert warning conflict-list"><Icon name="info" /><div><strong>Conflitos detectados; nenhum dado foi alterado.</strong><ul>{dateConflicts.map((conflict) => <li key={conflict}>{conflict}</li>)}</ul></div></div>}
     {state.stays.length ? <div className="record-grid">{state.stays.map((item) => {
       const stop = findDestinationStop(stopDates, item.city, item.country);
+      const country = getStayCountry(item, destinationStops);
       const mismatch = stop && item.checkIn && item.checkOut && (item.checkIn < stop.start || item.checkOut > addDays(stop.end, 1));
-      return <RecordCard key={item.id} item={item} icon="bed" onEdit={() => openForm('stay', item)} onDelete={() => removeItem('stays', item.id)}><span>{item.city}{item.country ? ` · ${item.country}` : ''}</span><span>{fmtDate(item.checkIn)} – {fmtDate(item.checkOut)}{item.nights ? ` · ${item.nights} diárias` : ''}</span><span>{item.price ? currency(item.price, item.currency) : 'Valor não informado'}</span><span className={`badge ${item.status === 'Reservado' ? 'good' : 'pending'}`}>{item.status || 'A decidir'}</span>{mismatch && <button className="inline-action" onClick={() => updateStayDates(item, stop)}>Usar período do destino · {fmtDate(stop.start)}–{fmtDate(addDays(stop.end, 1))}</button>}{item.address && <span>{item.address}</span>}{item.link && <a href={item.link} target="_blank" rel="noreferrer">Abrir opção / reserva</a>}{item.notes && <p>{item.notes}</p>}</RecordCard>;
+      return <RecordCard key={item.id} item={item} icon="pin" iconContent={country && <FlagIcon country={country} size={18} />} onEdit={() => openForm('stay', item)} onDelete={() => removeItem('stays', item.id)}><span>{item.city}{item.country ? ` · ${item.country}` : ''}</span><span>{fmtDate(item.checkIn)} – {fmtDate(item.checkOut)}{item.nights ? ` · ${item.nights} diárias` : ''}</span><span>{item.price ? currency(item.price, item.currency) : 'Valor não informado'}</span><span className={`badge ${item.status === 'Reservado' ? 'good' : 'pending'}`}>{item.status || 'A decidir'}</span>{mismatch && <button className="inline-action" onClick={() => updateStayDates(item, stop)}>Usar período do destino · {fmtDate(stop.start)}–{fmtDate(addDays(stop.end, 1))}</button>}{item.address && <span>{item.address}</span>}{item.link && <a href={item.link} target="_blank" rel="noreferrer">Abrir opção / reserva</a>}{item.notes && <p>{item.notes}</p>}</RecordCard>;
     })}</div> : <Empty icon="bed" title="Nenhuma hospedagem cadastrada" text="Cadastre opções de hotel ou aluguel e relacione-as às datas do destino." />}
-    <h3 className="subheading">Destinos da viagem</h3><div className="destination-chips">{destinationStops.map((stop) => <span className="destination-chip" key={stop.id}><FlagIcon country={stop.country} size={15} />{stop.city || stop.name}<small>{fmtDate(stop.start)} – {fmtDate(stop.end)}</small></span>)}</div>
+    <h3 className="subheading">Destinos da viagem</h3><div className="destination-chips">{destinationStops.map((stop) => {
+      const country = getCountryCode(stop.country);
+      return <span className="destination-chip" key={stop.id}>{country ? <FlagIcon country={country} size={15} /> : <Icon name="pin" size={15} />}{stop.city || stop.name}<small>{fmtDate(stop.start)} – {fmtDate(stop.end)}</small></span>;
+    })}</div>
   </section>;

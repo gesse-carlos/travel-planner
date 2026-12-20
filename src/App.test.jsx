@@ -128,6 +128,25 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByRole('heading', { name: 'Hotel Central' })).toBeTruthy();
   });
 
+  it('AC-HOSPEDAGEM-02: mostra bandeiras no resumo e nos cartões sem inventar país para local desconhecido', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const london = screen.getByText('Londres', { selector: '.stay-summary strong' }).closest('.stay-summary');
+    expect(within(london).getByRole('img', { name: 'Bandeira de Reino Unido' })).toBeTruthy();
+    await openPage(user, 'Hospedagens');
+    await user.click(screen.getByRole('button', { name: 'Adicionar hospedagem' }));
+    await submitForm(user, { 'Nome da hospedagem': 'Hotel Central', Cidade: 'Londres' });
+    const card = screen.getByRole('heading', { name: 'Hotel Central' }).closest('article');
+    expect(within(card).getByRole('img', { name: 'Bandeira de Reino Unido' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Adicionar hospedagem' }));
+    await submitForm(user, { 'Nome da hospedagem': 'Casa distante', Cidade: 'Desconhecida' });
+    await openPage(user, 'Visão geral');
+    const known = screen.getByText('Hotel Central', { selector: '.stay-summary strong' }).closest('.stay-summary');
+    const unknown = screen.getByText('Casa distante', { selector: '.stay-summary strong' }).closest('.stay-summary');
+    expect(within(known).getByRole('img', { name: 'Bandeira de Reino Unido' })).toBeTruthy();
+    expect(within(unknown).queryByRole('img')).toBeNull();
+  });
+
   it('AC-TRANSPORTE-01: permite registrar trechos manualmente sem afirmar que há mapa conectado', async () => {
     const user = userEvent.setup();
     render(<App />);

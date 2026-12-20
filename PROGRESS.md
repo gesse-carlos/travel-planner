@@ -50,7 +50,7 @@ próprios; atualizar este arquivo na mesma camada. O estado inicial abaixo é
 | Ordem | Item solicitado | Estado inicial |
 | --- | --- | --- |
 | 1 | Corrigir participantes: a interface indica 0 apesar do relato de 2 usuários. Investigar dados e permissões antes de corrigir. | Pendente; relato não reproduzido aqui |
-| 2 | Ícones de país nas hospedagens no lugar da cama. | Pendente |
+| 2 | Ícones de país nas hospedagens no lugar da cama. | Implementado nesta camada; integração pendente |
 | 3 | Favicon com o R do dashboard e título da aba refletindo a rota. | Pendente |
 | 4 | Ícones de perfil e de viagem. | Pendente |
 | 5 | PDF com layout de documento, sem inputs de edição. | Pendente |
@@ -86,6 +86,18 @@ Validação local: `npm test` (48 testes aprovados), `npm run build` e
 `npm run check:criteria -- origin/gesse-carlos-registro-progresso-rota` aprovados.
 Os testes de integração Supabase/Postgres não foram executados: Docker não está
 disponível neste ambiente; nenhum serviço de produção foi utilizado.
+
+## Camada de bandeiras nas hospedagens — 19/12/2026
+
+Branch `gesse-carlos-bandeiras-hospedagens`, baseada na branch do PR
+[#10](https://github.com/gesse-carlos/travel-planner/pull/10); PR desta camada
+em preparação, integração pendente. Cartões e resumo de hospedagens exibem a
+bandeira do país informado ou do destino inequívoco; localização desconhecida,
+ambígua ou sem bandeira suportada usa ícone neutro.
+
+Validação local: `npm test` (50 testes aprovados) e `npm run build` aprovados.
+Não foram alterados nem acessados serviços ou dados de produção. Próximo passo:
+revisar e integrar as camadas na ordem do stack, sem merge automático.
 
 ## Atualização contínua
 

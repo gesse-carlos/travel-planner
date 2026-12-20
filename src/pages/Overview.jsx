@@ -2,7 +2,7 @@ import React from 'react';
 import Icon from '../components/Icon.jsx';
 import FlagIcon from '../components/FlagIcon.jsx';
 import Stat from '../components/Stat.jsx';
-import { countryStyles } from '../data/countries.js';
+import { countryStyles, getCountryCode, getStayCountry } from '../data/countries.js';
 import { currency, fmtDate, newId } from '../lib/format.js';
 import { getDashboardStaySummaries } from '../lib/dashboard.js';
 
@@ -30,7 +30,8 @@ export const renderOverview = ({ state, setState, tripEnd, destinationStops, set
         {getDashboardStaySummaries(destinationStops, state.stays).map((summary) => {
           const stay = summary.stay;
           const destination = summary.destination;
-          return <div className="stay-summary" key={summary.id}><span className="soft-icon"><Icon name="bed" size={17} /></span><div><strong>{stay?.name || destination?.city || destination?.name}</strong><small>{stay ? `${fmtDate(stay.checkIn)} – ${fmtDate(stay.checkOut)}` : 'Adicione datas e detalhes'}</small></div><span className={`badge ${stay?.status === 'Reservado' ? 'good' : 'pending'}`}>{stay?.status || 'A reservar'}</span></div>;
+          const country = stay ? getStayCountry(stay, destinationStops) : getCountryCode(destination?.country);
+          return <div className="stay-summary" key={summary.id}><span className="soft-icon">{country ? <FlagIcon country={country} size={18} /> : <Icon name="pin" size={17} />}</span><div><strong>{stay?.name || destination?.city || destination?.name}</strong><small>{stay ? `${fmtDate(stay.checkIn)} – ${fmtDate(stay.checkOut)}` : 'Adicione datas e detalhes'}</small></div><span className={`badge ${stay?.status === 'Reservado' ? 'good' : 'pending'}`}>{stay?.status || 'A reservar'}</span></div>;
         })}
         <div className="info-note"><Icon name="info" size={16} /><span>Hospedagens são comparadas ao período de cada destino. Conflitos não removem seus registros.</span></div>
       </aside>
