@@ -67,9 +67,11 @@ Há listas separadas de pré-viagem e bagagem. Tarefas podem ser adicionadas por
 
 ### Exportação
 
-“Exportar PDF” chama a impressão do navegador; o usuário escolhe imprimir ou salvar como PDF. Não há geração de PDF no servidor.
+“Exportar PDF” abre a impressão do navegador com um documento próprio da viagem, independentemente da seção aberta; o usuário escolhe imprimir ou salvar como PDF. O documento reúne o cronograma e os registros preenchidos, sem controles de edição. Não há geração de PDF no servidor.
 
 - **AC-PDF-01 — Impressão:** acionar exportação abre o fluxo de impressão do navegador. **Automatizado:** `src/App.test.jsx` verifica a chamada a `window.print`.
+- **AC-PDF-02 — Cronograma de leitura:** apresentar nome, período, duração e etapas com datas, dias e tipo (destino, voo/transporte ou bate-volta), sem controles editáveis, em qualquer seção. **Automatizado:** `src/components/TripPrintDocument.test.jsx` e `src/App.test.jsx`.
+- **AC-PDF-03 — Conteúdo da viagem:** incluir registros e notas preenchidos, tarefas e seus estados, sem controles editáveis, com quebras e texto adaptados à impressão. **Automatizado:** `src/components/TripPrintDocument.test.jsx`; paginação visual depende do navegador de impressão.
 
 ### Conta e viagem compartilhada
 

@@ -53,7 +53,7 @@ próprios; atualizar este arquivo na mesma camada. O estado inicial abaixo é
 | 2 | Ícones de país nas hospedagens no lugar da cama. | Implementado nesta camada; integração pendente |
 | 3 | Favicon com o R do dashboard e título da aba refletindo a rota. | Implementado nesta camada; integração pendente |
 | 4 | Ícones de perfil e de viagem. | Pendente |
-| 5 | PDF com layout de documento, sem inputs de edição. | Pendente |
+| 5 | PDF com layout de documento, sem inputs de edição. | Implementado nesta camada; integração pendente |
 | 6 | Arquitetura e pastas acessíveis a desenvolvedores: components, pages, assets etc. | Em revisão nesta camada |
 | 7 | Dark mode. | Pendente |
 | 8 | Último usuário que alterou, clicável para resumo em popup e histórico consultável. | Pendente; modelo e escopo a definir |
@@ -151,3 +151,18 @@ Critério **AC-CRONO-06**: `src/App.test.jsx` e `src/lib/stops.test.js`.
 Validação local: `npm test` (63 testes) e `npm run build` aprovados. Não houve
 acesso ou alteração de serviços ou dados de produção. Próximo passo: revisar
 o PR desta camada e integrar a cadeia na ordem, sem merge automático.
+
+## Camada de exportação PDF — 19/12/2026
+
+Branch `gesse-carlos-redesenhar-exportacao-pdf`, sobre
+`gesse-carlos-adicionar-etapa-bate-volta`; integração pendente. A impressão
+gera um documento próprio da viagem, com etapas e registros em leitura, sem
+controles de edição, em qualquer seção. A exportação continua usando o navegador.
+
+Critérios **AC-PDF-01**, **AC-PDF-02** e **AC-PDF-03**: testes em
+`src/App.test.jsx` e `src/components/TripPrintDocument.test.jsx`. Validação:
+`npm test` (66 testes), `npm run build` e `npm run check:criteria -- origin/main`
+aprovados; PDF demonstrativo local gerado pelo Edge e texto extraído conferido.
+A paginação final depende do navegador e de suas configurações. Nenhum dado ou
+serviço de produção foi usado. Próximo passo: revisar esta camada e integrar a
+cadeia na ordem, sem merge automático.

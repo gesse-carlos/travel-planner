@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import AuthPanel from './components/AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
 import { getMaxAllocatedDays, getStopDateRanges, insertStopBeforeReturn, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate } from './lib/stops.js';
@@ -18,6 +19,7 @@ import TripManagerDialog from './components/TripManagerDialog.jsx';
 import InviteDialog from './components/InviteDialog.jsx';
 import NavContent from './components/NavContent.jsx';
 import AllocationModal from './components/AllocationModal.jsx';
+import TripPrintDocument from './components/TripPrintDocument.jsx';
 import Itinerary from './pages/Itinerary.jsx';
 import { renderSchedule } from './pages/Schedule.jsx';
 import { renderOverview } from './pages/Overview.jsx';
@@ -70,6 +72,18 @@ function App() {
   const [allocation, setAllocation] = useState(null);
   const [desiredEnd, setDesiredEnd] = useState('');
   const [mobileNav, setMobileNav] = useState(false);
+  const [printing, setPrinting] = useState(false);
+
+  useEffect(() => {
+    const preparePrint = () => flushSync(() => setPrinting(true));
+    const finishPrint = () => setPrinting(false);
+    window.addEventListener('beforeprint', preparePrint);
+    window.addEventListener('afterprint', finishPrint);
+    return () => {
+      window.removeEventListener('beforeprint', preparePrint);
+      window.removeEventListener('afterprint', finishPrint);
+    };
+  }, []);
 
   const setState = (updater) => {
     if (cloudReady && authSession && !guestMode) dirtyRef.current = true;
@@ -881,6 +895,7 @@ function App() {
   />;
 
   return <div className="app-shell">
+    {printing && <TripPrintDocument state={state} stopDates={stopDates} tripEnd={tripEnd} />}
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <div className="brand"><img className="brand-mark" src="/rota-mark.svg" alt="" /><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
       {cloudReady && authSession
