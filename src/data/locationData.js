@@ -23,7 +23,6 @@ export const fallbackEuropeanLocations = {
     gr: ['Atenas', 'Salônica', 'Heraclião', 'Rodes'],
   },
 };
-
 let locationsPromise;
 
 const normalizeName = (value) => String(value || '')
@@ -76,4 +75,3 @@ export const ensureEuropeanLocations = () => {
   }).catch(() => fallbackEuropeanLocations);
   return locationsPromise;
 };
-
