@@ -1,5 +1,9 @@
 # Progresso do Rota
 
+## Breadcrumb da viagem — 20/12/2026
+
+O nome da viagem no breadcrumb leva à visão geral da seleção atual, inclusive pelo teclado; na própria visão geral não é um link. O nome permanece disponível em telas móveis e “Minhas viagens” mantém sua ação (**AC-NAV-05**). `npm test` (114 testes) e `npm run build` aprovados; verificação visual em telas e temas não realizada.
+
 ## Comparação de cidades no cronograma — 20/12/2026
 
 A associação entre a cidade da hospedagem e a etapa agora ignora espaços em branco Unicode nas extremidades, preserva a comparação sem distinção de caixa e se aplica a dados legados sem regravá-los. A lógica compartilhada mantém consistentes os conflitos, os vínculos de hospedagem, o resumo e os registros relacionados; cidades distintas e conflitos reais de datas continuam sendo apontados (**AC-HOSPEDAGEM-03**). Validação local: `npm test` (112 testes em 17 arquivos) e `npm run build` aprovados. Nenhum dado de produção foi consultado ou alterado; a mudança segue para revisão em PR independente para `main`, sem merge.
