@@ -1,4 +1,5 @@
 import React from 'react';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -48,6 +49,52 @@ describe('funcionalidades locais do planejador', () => {
     cleanup();
     delete window.print;
     vi.restoreAllMocks();
+  });
+
+  it('AC-NAV-01: abre uma rota direta e mantém a navegação entre seções', async () => {
+    window.history.replaceState({}, '', '/hospedagens');
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: 'Hospedagens', level: 1 })).toBeTruthy();
+    await openPage(user, 'Cronograma');
+    expect(window.location.pathname).toBe('/cronograma');
+    expect(screen.getByRole('heading', { name: 'Cronograma', level: 1 })).toBeTruthy();
+  });
+
+  it('AC-NAV-03: usa o mesmo símbolo da marca como favicon', () => {
+    const html = readFileSync('index.html', 'utf8');
+    const head = new DOMParser().parseFromString(html, 'text/html');
+    const favicon = head.querySelector('link[rel="icon"]');
+    const { container } = render(<App />);
+
+    expect(favicon.getAttribute('type')).toBe('image/svg+xml');
+    expect(favicon.getAttribute('href')).toBe(container.querySelector('.brand-mark').getAttribute('src'));
+    expect(readFileSync(`public${favicon.getAttribute('href')}`, 'utf8')).toContain('>r</text>');
+  });
+
+  it('AC-NAV-03: atualiza o título no acesso direto, navegação e histórico', async () => {
+    window.history.replaceState({}, '', '/lugares');
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(document.title).toBe('Lugares | Rota');
+    await openPage(user, 'Hospedagens');
+    expect(document.title).toBe('Hospedagens | Rota');
+    window.history.pushState({}, '', '/lugares');
+    fireEvent.popState(window);
+    expect(document.title).toBe('Lugares | Rota');
+    window.history.pushState({}, '', '/desconhecida');
+    fireEvent.popState(window);
+    expect(document.title).toBe('Visão geral | Rota');
+  });
+
+  it('AC-NAV-03: usa a visão geral para acesso direto a uma rota desconhecida', () => {
+    window.history.replaceState({}, '', '/desconhecida');
+    render(<App />);
+
+    expect(document.title).toBe('Visão geral | Rota');
+    expect(window.location.pathname).toBe('/');
   });
 
   it('AC-LOCAL-01: carrega os dados demonstrativos e persiste alterações no dispositivo', async () => {
@@ -115,6 +162,25 @@ describe('funcionalidades locais do planejador', () => {
     await submitForm(user, { 'Nome da hospedagem': 'Hotel Central', Cidade: 'Londres' });
 
     expect(screen.getByRole('heading', { name: 'Hotel Central' })).toBeTruthy();
+  });
+
+  it('AC-HOSPEDAGEM-02: mostra bandeiras no resumo e nos cartões sem inventar país para local desconhecido', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const london = screen.getByText('Londres', { selector: '.stay-summary strong' }).closest('.stay-summary');
+    expect(within(london).getByRole('img', { name: 'Bandeira de Reino Unido' })).toBeTruthy();
+    await openPage(user, 'Hospedagens');
+    await user.click(screen.getByRole('button', { name: 'Adicionar hospedagem' }));
+    await submitForm(user, { 'Nome da hospedagem': 'Hotel Central', Cidade: 'Londres' });
+    const card = screen.getByRole('heading', { name: 'Hotel Central' }).closest('article');
+    expect(within(card).getByRole('img', { name: 'Bandeira de Reino Unido' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Adicionar hospedagem' }));
+    await submitForm(user, { 'Nome da hospedagem': 'Casa distante', Cidade: 'Desconhecida' });
+    await openPage(user, 'Visão geral');
+    const known = screen.getByText('Hotel Central', { selector: '.stay-summary strong' }).closest('.stay-summary');
+    const unknown = screen.getByText('Casa distante', { selector: '.stay-summary strong' }).closest('.stay-summary');
+    expect(within(known).getByRole('img', { name: 'Bandeira de Reino Unido' })).toBeTruthy();
+    expect(within(unknown).queryByRole('img')).toBeNull();
   });
 
   it('AC-TRANSPORTE-01: permite registrar trechos manualmente sem afirmar que há mapa conectado', async () => {
