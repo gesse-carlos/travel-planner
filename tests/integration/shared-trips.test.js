@@ -151,6 +151,65 @@ test('AC-ICONES-01, AC-ICONES-02: perfis pertencem à conta, são visíveis a me
   assert.equal(shared.state.trip.icon, 'train');
 });
 
+test('AC-ICONES-02, AC-ICONES-03, AC-VISAO-02: ícone privado sincroniza a membros e somente proprietário pode trocar ou remover', async () => {
+  const owner = await createTestUser('trip-icon-owner');
+  const member = await createTestUser('trip-icon-member');
+  const outsider = await createTestUser('trip-icon-outsider');
+  const trip = await createTrip(owner.client);
+  const { data: invite, error: inviteError } = await owner.client.rpc('create_trip_invite', { p_trip_id: trip.id, p_email: member.email });
+  assert.ifError(inviteError);
+  const { error: acceptError } = await member.client.rpc('accept_trip_invite', { p_token: invite.token });
+  assert.ifError(acceptError);
+
+  const ownerBucket = owner.client.storage.from('trip-icons');
+  const memberBucket = member.client.storage.from('trip-icons');
+  const outsiderBucket = outsider.client.storage.from('trip-icons');
+  const firstPath = `${trip.id}/${randomUUID()}.png`;
+  const secondPath = `${trip.id}/${randomUUID()}.webp`;
+  const image = Buffer.from('local test image');
+  const options = { contentType: 'image/png', upsert: false };
+
+  const { error: firstUploadError } = await ownerBucket.upload(firstPath, image, options);
+  assert.ifError(firstUploadError);
+  assert.ok((await memberBucket.upload(`${trip.id}/${randomUUID()}.png`, image, options)).error);
+  assert.ok((await outsiderBucket.createSignedUrl(firstPath, 60)).error);
+  assert.ifError((await memberBucket.createSignedUrl(firstPath, 60)).error);
+  assert.ok((await ownerBucket.upload(`${trip.id}/${randomUUID()}.gif`, image, { contentType: 'image/gif' })).error);
+  assert.ok((await ownerBucket.upload(`${trip.id}/${randomUUID()}.png`, Buffer.alloc(2097153), options)).error);
+
+  assert.ok((await member.client.rpc('set_shared_trip_icon', {
+    p_trip_id: trip.id, p_expected_version: 1, p_icon_path: firstPath,
+  })).error);
+  const { data: firstSave, error: firstSaveError } = await owner.client.rpc('set_shared_trip_icon', {
+    p_trip_id: trip.id, p_expected_version: 1, p_icon_path: firstPath,
+  });
+  assert.ifError(firstSaveError);
+  assert.equal(firstSave.version, 2);
+  const { error: activeRemovalError } = await ownerBucket.remove([firstPath]);
+  assert.ifError(activeRemovalError);
+  const { data: stillActive, error: activeDownloadError } = await ownerBucket.download(firstPath);
+  assert.ifError(activeDownloadError);
+  assert.ok(stillActive, 'arquivo vinculado continua disponível após tentativa de remoção');
+
+  const { error: secondUploadError } = await ownerBucket.upload(secondPath, image, { contentType: 'image/webp', upsert: false });
+  assert.ifError(secondUploadError);
+  const { data: secondSave, error: secondSaveError } = await owner.client.rpc('set_shared_trip_icon', {
+    p_trip_id: trip.id, p_expected_version: 2, p_icon_path: secondPath,
+  });
+  assert.ifError(secondSaveError);
+  assert.equal(secondSave.icon_path, secondPath);
+  assert.ifError((await ownerBucket.remove([firstPath])).error);
+
+  const { data: visibleTrip, error: visibleTripError } = await member.client.from('trips').select('icon_path').eq('id', trip.id).single();
+  assert.ifError(visibleTripError);
+  assert.equal(visibleTrip.icon_path, secondPath);
+  const { error: clearError } = await owner.client.rpc('set_shared_trip_icon', {
+    p_trip_id: trip.id, p_expected_version: 3, p_icon_path: null,
+  });
+  assert.ifError(clearError);
+  assert.ifError((await ownerBucket.remove([secondPath])).error);
+});
+
 test('AC-BD-01, AC-GESTAO-03: cria viagem, associa proprietário e aplica RLS a leituras', async () => {
   const owner = await createTestUser('owner');
   const outsider = await createTestUser('outsider');
