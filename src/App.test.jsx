@@ -1,0 +1,193 @@
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import App from './App.jsx';
+
+vi.mock('./lib/supabase.js', () => ({ cloudConfigured: false, supabase: null }));
+
+const STORAGE_KEY = 'rota-trip-planner-v1';
+
+const createStorage = () => {
+  const values = new Map();
+  return {
+    get length() { return values.size; },
+    clear: () => values.clear(),
+    getItem: (key) => values.get(String(key)) ?? null,
+    key: (index) => Array.from(values.keys())[index] ?? null,
+    removeItem: (key) => values.delete(String(key)),
+    setItem: (key, value) => values.set(String(key), String(value)),
+  };
+};
+
+const openPage = async (user, label) => {
+  await user.click(screen.getByRole('button', { name: label }));
+};
+
+const submitForm = async (user, fields) => {
+  const dialog = screen.getByRole('dialog');
+  for (const [label, value] of Object.entries(fields)) {
+    const field = within(dialog).getByLabelText(label, { exact: false });
+    if (field.tagName === 'SELECT') await user.selectOptions(field, value);
+    else await user.type(field, value);
+  }
+  await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+};
+
+describe('funcionalidades locais do planejador', () => {
+  beforeEach(() => {
+    const storage = createStorage();
+    Object.defineProperty(window, 'localStorage', { configurable: true, value: storage });
+    vi.stubGlobal('localStorage', storage);
+    window.history.replaceState({}, '', '/');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    window.print = vi.fn();
+  });
+
+  afterEach(() => {
+    cleanup();
+    delete window.print;
+    vi.restoreAllMocks();
+  });
+
+  it('AC-LOCAL-01: carrega os dados demonstrativos e persiste alterações no dispositivo', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: 'Eurotrip 2027' })).toBeTruthy();
+    await openPage(user, 'Checklists');
+    await user.click(screen.getByRole('checkbox', { name: /Verificar validade do passaporte/ }));
+
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.prepTasks[0].done).toBe(true);
+  });
+
+  it('AC-VISAO-01: registra e remove anotações de planejamento na visão geral', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Adicionar nota' }));
+    expect(screen.queryByRole('button', { name: 'Remover comentário' })).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: 'Escrever comentário' }), 'Decidir datas da viagem');
+    await user.click(screen.getByRole('button', { name: 'Adicionar nota' }));
+    expect(screen.getByText('Decidir datas da viagem')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Remover comentário' }));
+    expect(screen.queryByText('Decidir datas da viagem')).toBeNull();
+  });
+
+  it('AC-ROTEIRO-01: navega pelo calendário e adiciona uma atividade ao dia selecionado', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Roteiro diário');
+
+    expect(screen.getByText(/novembro de 2027/i)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    expect(screen.getByText(/dezembro de 2027/i)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar atividade' }));
+    await submitForm(user, { Nome: 'Museu local', Cidade: 'Londres' });
+
+    expect(screen.getByText('Museu local')).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).activities.some((item) => item.name === 'Museu local')).toBe(true);
+  });
+
+  it('AC-LUGARES-01: cadastra lugar e alterna o estado de favorito', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Lugares e atividades');
+
+    await user.click(screen.getAllByRole('button', { name: 'Adicionar aos favoritos' })[0]);
+    expect(screen.getByRole('button', { name: 'Remover dos favoritos' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Adicionar lugar' }));
+    await submitForm(user, { Nome: 'Museu da cidade', Cidade: 'Londres' });
+
+    expect(screen.getByRole('heading', { name: 'Museu da cidade' })).toBeTruthy();
+  });
+
+  it('AC-HOSPEDAGEM-01: cadastra hospedagem e informa que datas do cronograma não são aplicadas automaticamente', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Hospedagens');
+
+    expect(screen.getByText(/não alteram hospedagens automaticamente/i)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Adicionar hospedagem' }));
+    await submitForm(user, { 'Nome da hospedagem': 'Hotel Central', Cidade: 'Londres' });
+
+    expect(screen.getByRole('heading', { name: 'Hotel Central' })).toBeTruthy();
+  });
+
+  it('AC-TRANSPORTE-01: permite registrar trechos manualmente sem afirmar que há mapa conectado', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+
+    expect(screen.getByText('Mapa não configurado')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Adicionar trecho' }));
+    await submitForm(user, { Origem: 'Londres', Destino: 'Paris' });
+
+    expect(screen.getByText('Londres')).toBeTruthy();
+    expect(screen.getByText('Paris')).toBeTruthy();
+  });
+
+  it('AC-ORCAMENTO-01: converte custos somente com a taxa cambial manual informada', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Orçamento');
+
+    await user.click(screen.getByRole('button', { name: 'Adicionar custo' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Descrição/), 'Bilhetes');
+    await user.type(within(dialog).getByLabelText('Previsto'), '10');
+    await user.type(within(dialog).getByLabelText('Realizado'), '9');
+    await user.selectOptions(within(dialog).getByLabelText(/Moeda original/), 'EUR');
+    await user.type(within(dialog).getByLabelText('Taxa manual para BRL'), '2');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+
+    expect(screen.getByText(/não há cotação em tempo real configurada/i)).toBeTruthy();
+    expect(screen.getByText(/Taxa informada: 1 EUR = 2 BRL/)).toBeTruthy();
+    expect(screen.getByText('R$ 20,00')).toBeTruthy();
+    expect(screen.getByText('R$ 18,00')).toBeTruthy();
+  });
+
+  it('AC-RESERVA-01: registra reservas manualmente e permite consultar seu status', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Reservas');
+
+    await user.click(screen.getByRole('button', { name: 'Adicionar reserva' }));
+    await submitForm(user, { 'Nome da reserva': 'Ingresso do museu' });
+
+    expect(screen.getByRole('heading', { name: 'Ingresso do museu' })).toBeTruthy();
+    expect(screen.getByText('A decidir')).toBeTruthy();
+  });
+
+  it('AC-CHECKLIST-01: permite concluir tarefas e exibe o progresso atualizado', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Checklists');
+    await user.click(screen.getByRole('checkbox', { name: /Verificar validade do passaporte/ }));
+
+    expect(screen.getByText('1 de 6 concluídas')).toBeTruthy();
+  });
+
+  it('AC-DOCUMENTOS-01: registra uma nota e deixa explícito que o app não envia arquivos', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Documentos e notas');
+
+    expect(screen.getByText(/O app não faz upload de arquivos/i)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Adicionar nota' }));
+    await submitForm(user, { Título: 'Apólice do seguro' });
+
+    expect(screen.getByRole('heading', { name: 'Apólice do seguro' })).toBeTruthy();
+  });
+
+  it('AC-PDF-01: delega a exportação à impressão do navegador', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: /Exportar PDF/ }));
+
+    expect(window.print).toHaveBeenCalledOnce();
+  });
+});

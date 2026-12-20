@@ -1,3 +1,4 @@
+-- AC-GESTAO-04: owner confirmation is enforced by the UI and ownership by the RPC.
 begin;
 
 select plan(6);
@@ -35,14 +36,14 @@ select throws_ok(
   $$select public.delete_shared_trip('00000000-0000-4000-8000-000000000010'::uuid)$$,
   '42501',
   'Trip not found or access denied',
-  'a member cannot delete a trip'
+  'AC-GESTAO-04: a member cannot delete a trip'
 );
 select is((select count(*)::integer from public.trips where id = '00000000-0000-4000-8000-000000000010'), 1, 'a rejected delete leaves the trip intact');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', true);
 select lives_ok(
   $$select public.delete_shared_trip('00000000-0000-4000-8000-000000000010'::uuid)$$,
-  'the owner can delete their trip'
+  'AC-GESTAO-04: the owner can delete their trip'
 );
 
 reset role;

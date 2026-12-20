@@ -36,6 +36,27 @@ npm run preview
 
 As variáveis do `.env.local` são necessárias para que o navegador use esse projeto. A configuração de Auth (provedor de email, confirmação e URLs de retorno permitidas) e a criação/confirmação de contas reais ainda precisam ser feitas no painel antes do fluxo de login e convites funcionar. A aplicação compila, mas a sincronização entre duas contas ainda não foi exercitada com contas de teste. Sem as variáveis, o app permanece no modo local e as alterações ficam apenas no `localStorage` do navegador.
 
+## Testes
+
+`npm test` executa os testes unitários do frontend e do verificador de rastreabilidade em Vitest/JSDOM; `npm run build` valida a compilação de produção. O catálogo [`FUNCIONALIDADES.md`](./FUNCIONALIDADES.md) lista as funcionalidades atuais, critérios de aceite com IDs e sua relação com os testes.
+
+O workflow de pull request aplica a regra: alterações em `src/`, migrations ou Supabase Functions exigem atualização do catálogo e um teste automatizado correspondente a cada ID de critério alterado. O teste precisa incluir o ID no nome do caso. Execute localmente com `npm run check:criteria -- origin/main` (após buscar a branch base). O ruleset ativo da `main` já exige o status `CI / quality-gate`, que só passa quando o verificador de rastreabilidade, testes unitários, build e integração local concluem sem falhas.
+
+Esse check obrigatório bloqueia o **merge** enquanto estiver falhando ou pendente. O GitHub ainda permite que alguém envie uma aprovação de review antes dos testes terminarem; as regras nativas de branch não bloqueiam o botão de aprovação em si.
+
+Os testes de integração exercitam RPC, Postgres e RLS exclusivamente numa instância local descartável. Requerem Docker e a Supabase CLI. Na raiz do projeto:
+
+```powershell
+npx supabase start
+$env:SUPABASE_TEST_URL = "http://127.0.0.1:54321"
+$env:SUPABASE_TEST_ANON_KEY = "<publishable/anon key exibida pelo Supabase local>"
+npm run test:integration
+npx supabase test db
+npx supabase stop --no-backup
+```
+
+O arquivo `supabase/config.toml` desativa a confirmação de email apenas na instância local para permitir contas efêmeras de teste. Os testes recusam qualquer endpoint que não seja loopback e usam somente variáveis `SUPABASE_TEST_*`; não leem `.env.local` nem `.env.example`. `supabase start` aplica as migrations somente ao banco local descartável; `supabase test db` executa os testes SQL/pgTAP. Não execute a suíte apontando para um projeto remoto. Sem a CLI/Docker, a integração não pode ser executada; os pré-requisitos são listados aqui e o teste falha com orientação se as variáveis locais não estiverem definidas.
+
 ## Contas, viagens e convites
 
 - Crie uma conta com email e senha ou entre com uma conta existente. O Supabase Auth gerencia senha, sessão e tokens; a aplicação não os copia para o estado da viagem.
@@ -44,6 +65,7 @@ As variáveis do `.env.local` são necessárias para que o navegador use esse pr
 - O proprietário e os membros leem e editam a mesma viagem. Alterações são salvas com atraso curto, e a tabela `trips` transmite atualizações pelo Supabase Realtime.
 - Cada gravação usa uma versão esperada. Se outra pessoa salvou primeiro, o app preserva a edição local, oferece baixar uma cópia JSON e pede uma escolha explícita antes de recarregar a versão compartilhada. Falhas de rede também mantêm uma cópia pendente neste navegador.
 - A viagem selecionada no navegador é lembrada localmente. A cópia local anterior permanece separada e não é substituída ao usar a nuvem.
+- “Minhas viagens” permite listar e alternar viagens acessíveis, criar outra, aceitar um convite por token e excluir uma viagem própria após confirmação.
 
 ## Modelo de dados e segurança
 

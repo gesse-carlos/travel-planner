@@ -1,0 +1,179 @@
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import App from './App.jsx';
+
+const supabaseMock = vi.hoisted(() => ({
+  auth: { onAuthStateChange: vi.fn(), getSession: vi.fn() },
+  from: vi.fn(),
+  channel: vi.fn(),
+  removeChannel: vi.fn(),
+  rpc: vi.fn(),
+}));
+
+vi.mock('./lib/supabase.js', () => ({
+  cloudConfigured: true,
+  supabase: supabaseMock,
+}));
+
+const ACTIVE_TRIP_KEY = 'rota-trip-planner-active-trip-v1';
+const session = { user: { id: 'user-1', email: 'owner@example.test' } };
+const trips = [
+  {
+    id: 'trip-alpha',
+    name: 'Alpha',
+    owner_id: 'user-1',
+    version: 1,
+    updated_at: '2027-01-02T00:00:00Z',
+    state: { trip: { name: 'Alpha' }, activities: [{ id: 'alpha-item', name: 'Lugar Alpha' }] },
+  },
+  {
+    id: 'trip-beta',
+    name: 'Beta',
+    owner_id: 'user-1',
+    version: 1,
+    updated_at: '2027-01-01T00:00:00Z',
+    state: { trip: { name: 'Beta' }, activities: [{ id: 'beta-item', name: 'Lugar Beta' }] },
+  },
+];
+
+const createStorage = () => {
+  const values = new Map();
+  return {
+    get length() { return values.size; },
+    clear: () => values.clear(),
+    getItem: (key) => values.get(String(key)) ?? null,
+    key: (index) => Array.from(values.keys())[index] ?? null,
+    removeItem: (key) => values.delete(String(key)),
+    setItem: (key, value) => values.set(String(key), String(value)),
+  };
+};
+
+const openTripManager = async (user) => {
+  await user.click(await screen.findByRole('button', { name: /Gerenciar viagens/ }));
+  return screen.getByRole('dialog', { name: 'Minhas viagens' });
+};
+
+describe('gestão de várias viagens', () => {
+  beforeEach(() => {
+    const storage = createStorage();
+    storage.setItem(ACTIVE_TRIP_KEY, 'trip-alpha');
+    Object.defineProperty(window, 'localStorage', { configurable: true, value: storage });
+    vi.stubGlobal('localStorage', storage);
+    window.history.replaceState({}, '', '/');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.clearAllMocks();
+
+    supabaseMock.auth.onAuthStateChange.mockReturnValue({
+      data: { subscription: { unsubscribe: vi.fn() } },
+    });
+    supabaseMock.auth.getSession.mockResolvedValue({ data: { session }, error: null });
+    supabaseMock.from.mockImplementation(() => {
+      const query = {
+        select: vi.fn(() => query),
+        order: vi.fn(async () => ({ data: trips, error: null })),
+      };
+      return query;
+    });
+    supabaseMock.channel.mockImplementation(() => {
+      const channel = {
+        on: vi.fn(() => channel),
+        subscribe: vi.fn(() => channel),
+      };
+      return channel;
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('AC-GESTAO-01: opens the accessible trip selection and closing keeps the active trip', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const dialog = await openTripManager(user);
+    expect(within(dialog).getByText('Alpha')).toBeTruthy();
+    expect(within(dialog).getByText('Beta')).toBeTruthy();
+
+    await user.click(within(dialog).getAllByRole('button', { name: 'Fechar', exact: true }).pop());
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gerenciar viagens. Atual: Alpha' })).toBeTruthy());
+    expect(window.localStorage.getItem(ACTIVE_TRIP_KEY)).toBe('trip-alpha');
+  });
+
+  it('AC-GESTAO-02: switches trips and restores each trip’s own records when switching back', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('button', { name: 'Gerenciar viagens. Atual: Alpha' });
+
+    await user.click(screen.getAllByRole('button', { name: 'Lugares e atividades', exact: true })[0]);
+    expect(await screen.findByRole('heading', { name: 'Lugar Alpha' })).toBeTruthy();
+
+    const dialog = await openTripManager(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gerenciar viagens. Atual: Beta' })).toBeTruthy());
+    expect(await screen.findByRole('heading', { name: 'Lugar Beta' })).toBeTruthy();
+    expect(window.localStorage.getItem(ACTIVE_TRIP_KEY)).toBe('trip-beta');
+
+    const reopenedDialog = await openTripManager(user);
+    await user.click(within(reopenedDialog).getByRole('button', { name: 'Abrir' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gerenciar viagens. Atual: Alpha' })).toBeTruthy());
+    expect(await screen.findByRole('heading', { name: 'Lugar Alpha' })).toBeTruthy();
+    expect(window.localStorage.getItem(ACTIVE_TRIP_KEY)).toBe('trip-alpha');
+  });
+
+  it('AC-GESTAO-03: creates a new empty trip unless local import is explicitly selected', async () => {
+    const user = userEvent.setup();
+    const createdTrip = {
+      id: 'trip-new',
+      name: 'Nova viagem',
+      owner_id: 'user-1',
+      version: 1,
+      state: { trip: { name: 'Nova viagem' }, activities: [] },
+    };
+    supabaseMock.rpc.mockResolvedValue({ data: createdTrip, error: null });
+    render(<App />);
+
+    const dialog = await openTripManager(user);
+    const nameField = within(dialog).getByLabelText('Nome da viagem');
+    await user.clear(nameField);
+    await user.type(nameField, 'Nova viagem');
+    await user.click(within(dialog).getByRole('button', { name: 'Criar viagem compartilhada' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gerenciar viagens. Atual: Nova viagem' })).toBeTruthy());
+    const [, args] = supabaseMock.rpc.mock.calls[0];
+    expect(args.p_name).toBe('Nova viagem');
+    expect(args.p_state.activities).toEqual([]);
+    expect(args.p_state.stops).toEqual([]);
+  });
+
+  it('AC-GESTAO-03: a rejected invite token leaves the current trip selected', async () => {
+    const user = userEvent.setup();
+    supabaseMock.rpc.mockResolvedValue({ data: null, error: new Error('Convite inválido') });
+    render(<App />);
+
+    const dialog = await openTripManager(user);
+    await user.type(within(dialog).getByLabelText('Token do convite'), 'token-inválido');
+    await user.click(within(dialog).getByRole('button', { name: 'Aceitar convite' }));
+
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('Convite inválido');
+    expect(window.localStorage.getItem(ACTIVE_TRIP_KEY)).toBe('trip-alpha');
+    expect(screen.getByRole('button', { name: 'Gerenciar viagens. Atual: Alpha' })).toBeTruthy();
+  });
+
+  it('AC-GESTAO-04: requires confirmation before deleting a trip', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const dialog = await openTripManager(user);
+    const betaTrip = within(dialog).getByText('Beta').closest('article');
+    const deleteButton = within(betaTrip).getByRole('button', { name: 'Excluir' });
+
+    window.confirm.mockReturnValue(false);
+    await user.click(deleteButton);
+    expect(supabaseMock.rpc).not.toHaveBeenCalled();
+    expect(within(dialog).getByText('Beta')).toBeTruthy();
+  });
+});

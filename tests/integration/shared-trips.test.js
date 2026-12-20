@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { createClient } from '@supabase/supabase-js';
+
+const apiUrl = process.env.SUPABASE_TEST_URL;
+const publishableKey = process.env.SUPABASE_TEST_ANON_KEY;
+
+if (!apiUrl || !publishableKey) {
+  throw new Error('Defina SUPABASE_TEST_URL e SUPABASE_TEST_ANON_KEY a partir do Supabase local antes de executar a integração.');
+}
+
+const endpoint = new URL(apiUrl);
+if (endpoint.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname)) {
+  throw new Error('Integração bloqueada: SUPABASE_TEST_URL deve usar http://localhost, http://127.0.0.1 ou http://[::1]. Nenhum endpoint remoto é aceito.');
+}
+
+const createTestUser = async (label) => {
+  const client = createClient(apiUrl, publishableKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+  const { data, error } = await client.auth.signUp({
+    email: `${label}-${randomUUID()}@example.test`,
+    password: `Local-${randomUUID()}-only`,
+  });
+  assert.ifError(error);
+  assert.ok(data.session, 'Supabase local deve criar sessão de teste; confirme que auth.email.enable_confirmations está desativado.');
+  return { client, email: data.user.email };
+};
+
+const makeState = (name) => ({ trip: { name }, activities: [] });
+
+const createTrip = async (client, name = 'Viagem de teste') => {
+  const { data, error } = await client.rpc('create_shared_trip', {
+    p_name: name,
+    p_state: makeState(name),
+  });
+  assert.ifError(error);
+  return data;
+};
+
+test('AC-BD-01, AC-GESTAO-03: cria viagem, associa proprietário e aplica RLS a leituras', async () => {
+  const owner = await createTestUser('owner');
+  const outsider = await createTestUser('outsider');
+  const trip = await createTrip(owner.client, '  Teste local  ');
+
+  assert.equal(trip.name, 'Teste local');
+  assert.equal(trip.version, 1);
+
+  const { data: ownerTrips, error: ownerError } = await owner.client
+    .from('trips').select('id, name, version').eq('id', trip.id);
+  assert.ifError(ownerError);
+  assert.equal(ownerTrips.length, 1);
+
+  const { data: members, error: memberError } = await owner.client
+    .from('trip_members').select('role').eq('trip_id', trip.id);
+  assert.ifError(memberError);
+  assert.deepEqual(members, [{ role: 'owner' }]);
+
+  const { data: hiddenTrips, error: outsiderError } = await outsider.client
+    .from('trips').select('id').eq('id', trip.id);
+  assert.ifError(outsiderError);
+  assert.deepEqual(hiddenTrips, []);
+});
+
+test('AC-BD-02: grava com controle otimista de versão e retorna conflito sem sobrescrever', async () => {
+  const owner = await createTestUser('version-owner');
+  const trip = await createTrip(owner.client);
+
+  const { data: saved, error: saveError } = await owner.client.rpc('save_shared_trip', {
+    p_trip_id: trip.id,
+    p_expected_version: 1,
+    p_state: makeState('Primeira edição'),
+  });
+  assert.ifError(saveError);
+  assert.equal(saved.conflict, false);
+  assert.equal(saved.version, 2);
+
+  const { data: conflict, error: conflictError } = await owner.client.rpc('save_shared_trip', {
+    p_trip_id: trip.id,
+    p_expected_version: 1,
+    p_state: makeState('Edição obsoleta'),
+  });
+  assert.ifError(conflictError);
+  assert.equal(conflict.conflict, true);
+  assert.equal(conflict.version, 2);
+  assert.equal(conflict.state.trip.name, 'Primeira edição');
+
+  const { error: directWriteError } = await owner.client
+    .from('trips').update({ state: makeState('Escrita direta') }).eq('id', trip.id);
+  assert.ok(directWriteError, 'gravações diretas em trips devem ser revogadas');
+});
+
+test('AC-BD-03, AC-GESTAO-03: limita convites ao proprietário e exige email correspondente e token de uso único', async () => {
+  const owner = await createTestUser('invite-owner');
+  const trip = await createTrip(owner.client);
+  const invitedEmail = `member-${randomUUID()}@example.test`;
+  const { data: invitation, error: inviteError } = await owner.client.rpc('create_trip_invite', {
+    p_trip_id: trip.id,
+    p_email: invitedEmail,
+  });
+  assert.ifError(inviteError);
+  assert.equal(invitation.email, invitedEmail);
+
+  const member = await createClient(apiUrl, publishableKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+  const { data: memberAuth, error: memberSignUpError } = await member.auth.signUp({
+    email: invitedEmail,
+    password: `Local-${randomUUID()}-only`,
+  });
+  assert.ifError(memberSignUpError);
+  assert.ok(memberAuth.session);
+
+  const wrongAccount = await createTestUser('wrong-email');
+  const { error: wrongEmailError } = await wrongAccount.client.rpc('accept_trip_invite', {
+    p_token: invitation.token,
+  });
+  assert.ok(wrongEmailError, 'o convite não pode ser aceito por uma conta com outro email');
+
+  const { error: nonOwnerInviteError } = await member.rpc('create_trip_invite', {
+    p_trip_id: trip.id,
+    p_email: `another-${randomUUID()}@example.test`,
+  });
+  assert.ok(nonOwnerInviteError, 'membros não proprietários não podem convidar');
+
+  const { data: accepted, error: acceptError } = await member.rpc('accept_trip_invite', {
+    p_token: invitation.token,
+  });
+  assert.ifError(acceptError);
+  assert.equal(accepted.id, trip.id);
+
+  const { data: visibleTrips, error: visibleError } = await member
+    .from('trips').select('id').eq('id', trip.id);
+  assert.ifError(visibleError);
+  assert.equal(visibleTrips.length, 1);
+
+  const { error: reusedTokenError } = await member.rpc('accept_trip_invite', {
+    p_token: invitation.token,
+  });
+  assert.ok(reusedTokenError, 'um convite aceito não pode ser usado novamente');
+});
+
+test('AC-BD-04: rejeita nomes, estados e emails de convite inválidos', async () => {
+  const owner = await createTestUser('validation-owner');
+
+  const { error: blankNameError } = await owner.client.rpc('create_shared_trip', {
+    p_name: '   ',
+    p_state: makeState('Sem nome'),
+  });
+  assert.ok(blankNameError);
+
+  const { error: nonObjectStateError } = await owner.client.rpc('create_shared_trip', {
+    p_name: 'Estado inválido',
+    p_state: ['not', 'an', 'object'],
+  });
+  assert.ok(nonObjectStateError);
+
+  const trip = await createTrip(owner.client);
+  const { error: invalidEmailError } = await owner.client.rpc('create_trip_invite', {
+    p_trip_id: trip.id,
+    p_email: 'not-an-email',
+  });
+  assert.ok(invalidEmailError);
+});
+
+test('AC-GESTAO-02: keeps each trip state isolated when switching between saved trips', async () => {
+  const owner = await createTestUser('switch-owner');
+  const firstTrip = await createTrip(owner.client, 'Primeira viagem');
+  const secondTrip = await createTrip(owner.client, 'Segunda viagem');
+
+  const { data: firstSaved, error: firstError } = await owner.client.rpc('save_shared_trip', {
+    p_trip_id: firstTrip.id,
+    p_expected_version: 1,
+    p_state: makeState('Estado da primeira viagem'),
+  });
+  assert.ifError(firstError);
+  assert.equal(firstSaved.conflict, false);
+
+  const { data: secondSaved, error: secondError } = await owner.client.rpc('save_shared_trip', {
+    p_trip_id: secondTrip.id,
+    p_expected_version: 1,
+    p_state: makeState('Estado da segunda viagem'),
+  });
+  assert.ifError(secondError);
+  assert.equal(secondSaved.conflict, false);
+
+  const { data: trips, error: readError } = await owner.client
+    .from('trips').select('id, state').in('id', [firstTrip.id, secondTrip.id]);
+  assert.ifError(readError);
+  assert.deepEqual(
+    Object.fromEntries(trips.map((trip) => [trip.id, trip.state.trip.name])),
+    {
+      [firstTrip.id]: 'Estado da primeira viagem',
+      [secondTrip.id]: 'Estado da segunda viagem',
+    },
+  );
+});
