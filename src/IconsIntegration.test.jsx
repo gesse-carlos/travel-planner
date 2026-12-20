@@ -89,10 +89,10 @@ it('AC-FOTO-01: orienta quando o bucket está ausente e mantém a foto seleciona
   storage.upload.mockResolvedValueOnce({ error: { status: 400, message: 'Bucket not found' } });
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole('button', { name: 'Alterar ícone do perfil' }));
-  const dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  await user.click(await screen.findByRole('button', { name: 'Editar perfil' }));
+  const dialog = screen.getByRole('dialog', { name: 'Editar perfil' });
   await user.upload(within(dialog).getByLabelText(/Ou escolha uma foto/), new File(['x'], 'foto.webp', { type: 'image/webp' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar perfil' }));
   const message = (await within(dialog).findByRole('alert')).textContent;
   expect(message).toContain('administrador');
   expect(message).toContain('migrations pendentes');
