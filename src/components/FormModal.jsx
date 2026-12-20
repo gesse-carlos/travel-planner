@@ -8,7 +8,7 @@ import { TRIP_ICON_MAX_SIZE } from '../lib/tripIcon.js';
 import { getRoutePoints } from '../lib/movements.js';
 import { getGoogleMapsUrl, importGoogleMapsRoute } from '../lib/googleMapsRoute.js';
 
-function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon = false, tripIconPath = null, tripIconUrl = null, locations, locationStatus, onRetryLocations }) {
+function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon = false, tripIconPath = null, tripIconUrl = null, locations, locationStatus, onRetryLocations, budgetTravelerOptions = [], budgetSharedTrip = false, budgetMemberStatus = 'ready', budgetMemberError = '', budgetMemberCount = 0, onRetryBudgetMembers }) {
   const [values, setValues] = useState(modal.item || modal.initialValues || {});
   const hasLocations = locations && ['activity', 'stay', 'stop', 'newStop', 'localMovement'].includes(modal.kind);
   const useCanonicalLocations = hasLocations && modal.kind !== 'localMovement';
@@ -108,6 +108,12 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
     <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <header className="modal-head"><div><p className="eyebrow">{modal.eyebrow || 'PLANEJAMENTO DA VIAGEM'}</p><h2 id="modal-title">{modal.title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar" disabled={saving}><Icon name="close" /></button></header>
       {(modal.kind === 'stop' || modal.kind === 'newStop') && <p className="stop-date-help">Destinos incluem as datas inicial e final. O check-out é opcional, não conta como dia alocado e, se vazio, considera o dia seguinte ao fim. Em voos, informe partida e chegada: 26→27 pode durar 1 dia. Bate-volta ocupa 1 dia, com ida e retorno na mesma data, sem pernoite. Ao mudar dias, a data final e as etapas consecutivas seguintes são ajustadas.</p>}
+      {modal.kind === 'budget' && budgetSharedTrip && budgetMemberStatus === 'loading' && <p className="stop-date-help" role="status">Carregando os participantes da viagem. A opção Compartilhado continua disponível.</p>}
+      {modal.kind === 'budget' && budgetSharedTrip && budgetMemberStatus === 'error' && <div className="stop-date-help" role="alert">
+        <p>{budgetMemberError || 'Não foi possível verificar os participantes da viagem.'} A opção Compartilhado continua disponível.</p>
+        <button type="button" className="inline-action" onClick={onRetryBudgetMembers}>Tentar carregar participantes novamente</button>
+      </div>}
+      {modal.kind === 'budget' && budgetSharedTrip && budgetMemberStatus === 'ready' && budgetMemberCount === 0 && <p className="stop-date-help" role="status">Nenhum participante foi retornado para esta viagem. Você ainda pode usar Compartilhado.</p>}
       {modal.kind === 'budget' && modal.item?.currency && modal.item.currency !== 'BRL' && <div className="legacy-budget-note" role="note">
         <strong>Registro histórico em {modal.item.currency}</strong>
         <p>Previsto original: {currency(modal.item.estimated, modal.item.currency)} · Realizado original: {currency(modal.item.actual, modal.item.currency)}.</p>
@@ -151,6 +157,9 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
             } else if (useCanonicalLocations && field.name === 'city') {
               const code = getCountryCode(values.country);
               resolvedField = { ...resolvedField, options: (locations.cities[code] || []).map((city) => ({ value: city, label: city })) };
+            }
+            if (modal.kind === 'budget' && field.name === 'travelerSelection') {
+              resolvedField = { ...resolvedField, options: budgetTravelerOptions };
             }
             const legacyOption = value => resolvedField.type === 'select' && value && !resolvedField.options?.some(option => (option.value || option) === value)
               ? [{ value, label: value }, ...resolvedField.options]

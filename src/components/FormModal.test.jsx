@@ -93,3 +93,38 @@ describe('AC-TRANSPORTE-07: edição de pontos', () => {
     }));
   });
 });
+
+describe('AC-ORCAMENTO-07: seleção de viajantes', () => {
+  it('exibe participantes reais e preserva Compartilhado quando a consulta falha', () => {
+    const retry = vi.fn();
+    const modal = {
+      kind: 'budget',
+      title: 'Editar custo',
+      item: { travelerSelection: 'member:removed-user', currency: 'BRL' },
+      fields: [{ name: 'travelerSelection', label: 'Viajante', type: 'select', required: true }],
+    };
+    render(<FormModal
+      modal={modal}
+      onSave={() => {}}
+      onClose={() => {}}
+      budgetSharedTrip
+      budgetMemberStatus="error"
+      budgetMemberError="Não foi possível carregar os viajantes da viagem."
+      budgetTravelerOptions={[
+        { value: 'member:removed-user', label: 'Ana (membro não verificado)', disabled: true },
+        { value: 'member:current-user', label: 'Bia' },
+        { value: 'shared', label: 'Compartilhado' },
+      ]}
+      onRetryBudgetMembers={retry}
+    />);
+
+    const traveler = screen.getByLabelText(/Viajante/);
+    expect(traveler.value).toBe('member:removed-user');
+    expect(screen.getByRole('option', { name: 'Bia' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Compartilhado' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Ana (membro não verificado)' }).disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toContain('Não foi possível carregar os viajantes');
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar carregar participantes novamente' }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+});
