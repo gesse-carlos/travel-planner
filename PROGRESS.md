@@ -165,7 +165,8 @@ integração Supabase local e revisar esta camada antes da integração do stack
 ## Correção de saldo e digitação — 20/12/2026
 
 Branch `gesse-carlos-corrigir-saldo-atualizacao-imediata`, sobre
-`gesse-carlos-historico-autoria-viagem` (PR #18); integração pendente. A data
+`gesse-carlos-historico-autoria-viagem` (PR #18 integrado); esta correção está
+pendente de revisão. A data
 final acompanha a duração em edição, inclusive valores intermediários menores
 que os dias já alocados, identificados como provisórios até a redistribuição.
 Cliques rápidos verificam o saldo do estado atual; confirmações validam novamente
