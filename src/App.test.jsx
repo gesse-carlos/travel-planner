@@ -133,6 +133,48 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.queryByText('Sintra')).toBeNull();
   });
 
+  it('AC-CRONO-10: cria, exibe, edita e restaura o trecho de voo sem alterar etapas legadas', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 3 },
+      stops: [{ id: 'legacy-flight', name: 'Voo de ida', city: 'Brasil a Lisboa', country: 'flight', type: 'flight', days: 1, startDate: '2027-11-26', endDate: '2027-11-27' }],
+    }));
+    const user = userEvent.setup();
+    const app = render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(screen.getByText('Voo de ida')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Adicionar etapa' }));
+    let dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Nome da etapa', { exact: false }), 'Voo de volta');
+    expect(within(dialog).queryByLabelText('Trecho')).toBeNull();
+    await user.selectOptions(within(dialog).getByLabelText('Tipo'), 'flight');
+    const segmentField = within(dialog).getByLabelText('Trecho');
+    expect(segmentField.placeholder).toBe('Ex.: FCO → GIG');
+    await user.type(segmentField, 'FCO -> GIG');
+    fireEvent.change(within(dialog).getByLabelText('Data inicial / partida', { exact: false }), { target: { value: '2027-11-27' } });
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-11-28' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    expect(screen.getByText('FCO -> GIG')).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops).toContainEqual(expect.objectContaining({
+      name: 'Voo de volta', type: 'flight', segment: 'FCO -> GIG',
+    }));
+
+    await user.click(screen.getByRole('button', { name: 'Editar Voo de volta' }));
+    dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByLabelText('Trecho').value).toBe('FCO -> GIG');
+    fireEvent.change(within(dialog).getByLabelText('Trecho'), { target: { value: 'GIG -> FCO' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(screen.getByText('GIG -> FCO')).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops).toContainEqual(expect.objectContaining({
+      name: 'Voo de volta', segment: 'GIG -> FCO',
+    }));
+
+    app.unmount();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(screen.getByText('GIG -> FCO')).toBeTruthy();
+    expect(screen.getByText('Voo de ida')).toBeTruthy();
+  });
+
   it('AC-CRONO-08: cria, valida, edita e restaura o check-out sem aumentar a alocação', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       trip: { startDate: '2027-11-27', totalDays: 7 }, stops: [],

@@ -7,6 +7,23 @@ import { createEmptyTripState } from '../data/trip.js';
 import { getStopDateRanges, sortStopsByDate } from '../lib/stops.js';
 
 describe('documento de impressão', () => {
+  it('AC-CRONO-10 / AC-PDF-04: inclui o trecho informado no cronograma impresso', () => {
+    const state = createEmptyTripState('Viagem de teste');
+    state.stops = [{
+      id: 'flight',
+      name: 'Voo de volta',
+      country: 'flight',
+      type: 'flight',
+      segment: 'FCO → GIG',
+      days: 1,
+      startDate: '2027-05-01',
+      endDate: '2027-05-02',
+    }];
+    const stopDates = sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
+    const { container } = render(<TripPrintDocument state={state} stopDates={stopDates} tripEnd="2027-05-02" />);
+    expect(within(container).getByText('FCO → GIG')).toBeTruthy();
+  });
+
   it('AC-PDF-02: apresenta etapas, datas e duração sem controles editáveis', () => {
     const state = createEmptyTripState('Viagem de teste');
     state.trip = { ...state.trip, startDate: '2027-05-01', totalDays: 4, travelers: ['Ana'] };
