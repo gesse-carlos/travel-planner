@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality-gate:
+    name: quality-gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check acceptance criteria and tests
+        run: npm run check:criteria -- origin/${{ github.base_ref || 'main' }}
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start isolated local Supabase
+        run: supabase start
+
+      - name: Export local test credentials
+        shell: bash
+        run: |
+          supabase status --output env | awk -F= '
+            $1 == "API_URL" {
+              gsub(/"/, "", $2)
+              print "SUPABASE_TEST_URL=" $2
+            }
+            $1 == "ANON_KEY" {
+              gsub(/"/, "", $2)
+              print "SUPABASE_TEST_ANON_KEY=" $2
+            }
+          ' >> "$GITHUB_ENV"
+
+      - name: Run local database integration tests
+        run: npm run test:integration
+
+      - name: Stop local Supabase and discard test data
+        if: always()
+        run: supabase stop --no-backup
