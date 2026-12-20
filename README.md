@@ -18,6 +18,16 @@ npm run build
 npm run preview
 ```
 
+## Organização do frontend
+
+- `src/main.jsx` inicia o React e carrega os estilos em `src/assets/`.
+- `src/App.jsx` reúne o estado da viagem, a sincronização e a navegação; as telas em `src/pages/` recebem os dados e ações necessários.
+- `src/components/` contém componentes reutilizáveis, formulários e diálogos de conta e viagem.
+- `src/data/` guarda os dados iniciais e as definições compartilhadas de países e navegação; `src/lib/` reúne rotas, regras e integração com Supabase.
+- Testes ficam próximos ao código correspondente; os testes de integração estão em `tests/integration/`.
+
+Para acrescentar uma seção, consulte `src/lib/routes.js`, `src/data/navigation.js`, as telas em `src/pages/` e sua composição em `src/App.jsx`. Os estilos permanecem globais em `src/assets/styles.css`.
+
 ## Configurar Supabase
 
 1. Crie ou selecione um projeto Supabase. O uso de Auth, banco de dados, tráfego e armazenamento está sujeito aos limites e preços vigentes do projeto; não presuma disponibilidade gratuita permanente.

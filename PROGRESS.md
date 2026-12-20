@@ -1,0 +1,125 @@
+# Progresso do Rota
+
+Checkpoint para retomar o trabalho após uma pausa. Retrato verificado em
+19/12/2026 (horário de Brasília); estados de PRs e sessões podem mudar.
+Base definitiva: `main`. Confira o GitHub e o repositório novamente antes de continuar.
+
+## Produto e arquitetura
+
+Rota é um planejador colaborativo de viagens responsivo em português. Inclui
+cronograma, roteiro diário, hospedagens, transportes, reservas, orçamento,
+checklists, documentos e notas. Dados iniciais de exemplo não são reservas
+verificadas. Há modo local no navegador e modo compartilhado opcional.
+
+O frontend usa React, Vite, CSS e History API; `src/App.jsx` concentra estado,
+sincronização e composição, com telas em `src/pages`, componentes em
+`src/components`, estilos em `src/assets`, dados em `src/data` e utilitários em
+`src/lib`. O compartilhamento usa Supabase
+Auth, Postgres/RLS e Realtime; o planejamento é um JSONB versionado por viagem,
+com membros e convites separados. Migrations e testes locais ficam em `supabase/`
+e `tests/`. O PDF atual é a impressão do navegador, não um documento dedicado.
+Consulte `README.md` para configuração e `FUNCIONALIDADES.md` para critérios.
+
+## Trabalho integrado e pendente
+
+Na consulta, a base local coincidia com `origin/main` em `3b5e4ef`. PRs para
+`main` verificados no GitHub:
+
+| PR | Estado | Resultado |
+| --- | --- | --- |
+| [#1](https://github.com/gesse-carlos/travel-planner/pull/1) | Integrado | App responsivo inicial. |
+| [#2](https://github.com/gesse-carlos/travel-planner/pull/2) | Integrado | Tipografia e leitura em dispositivos móveis. |
+| [#3](https://github.com/gesse-carlos/travel-planner/pull/3) | Integrado | Colaboração Supabase e rotas do frontend. |
+| [#4](https://github.com/gesse-carlos/travel-planner/pull/4) | Integrado | Correções no cronograma e salvamento assíncrono. |
+| [#5](https://github.com/gesse-carlos/travel-planner/pull/5) | Integrado | Atualização do resumo de hospedagens. |
+| [#6](https://github.com/gesse-carlos/travel-planner/pull/6) | Integrado | Gestão de viagens compartilhadas e exclusão pelo proprietário. |
+| [#7](https://github.com/gesse-carlos/travel-planner/pull/7) | Integrado | Critérios de aceite e verificação de qualidade. |
+| [#8](https://github.com/gesse-carlos/travel-planner/pull/8) | Integrado | Datas próprias e ordenação do cronograma, com datas de voos separadas. |
+
+Na listagem consultada, as demais sessões de implementação estavam vinculadas
+a PRs; esta camada de checkpoint ainda estava sendo preparada, sem PR naquele
+momento. Alterações não commitadas em outras sessões não foram verificadas.
+Não presumir que toda alteração local esteja integrada.
+
+## Próximas camadas
+
+Ordem sugerida, não dependência obrigatória. Cada item deve ter branch e PR
+próprios; atualizar este arquivo na mesma camada. O estado inicial abaixo é
+**pendente**, não uma afirmação de que não exista implementação parcial.
+
+| Ordem | Item solicitado | Estado inicial |
+| --- | --- | --- |
+| 1 | Corrigir participantes: a interface indica 0 apesar do relato de 2 usuários. Investigar dados e permissões antes de corrigir. | Pendente; relato não reproduzido aqui |
+| 2 | Ícones de país nas hospedagens no lugar da cama. | Implementado nesta camada; integração pendente |
+| 3 | Favicon com o R do dashboard e título da aba refletindo a rota. | Implementado nesta camada; integração pendente |
+| 4 | Ícones de perfil e de viagem. | Pendente |
+| 5 | PDF com layout de documento, sem inputs de edição. | Pendente |
+| 6 | Arquitetura e pastas acessíveis a desenvolvedores: components, pages, assets etc. | Em revisão nesta camada |
+| 7 | Dark mode. | Pendente |
+| 8 | Último usuário que alterou, clicável para resumo em popup e histórico consultável. | Pendente; modelo e escopo a definir |
+
+## Validação e retomada
+
+O catálogo de critérios e testes acompanha alterações funcionais. Com dependências
+instaladas, execute `npm test`, `npm run build` e, para mudanças funcionais,
+`npm run check:criteria -- origin/main`. Integração de Supabase/Postgres/RPC/RLS
+exige Docker, Supabase CLI e instância local descartável; siga o README e nunca
+aponte a suíte de integração para produção. Nesta camada documental não foram
+exercitados fluxos reais com duas contas nem serviços externos; a configuração e
+o estado atuais desses serviços não foram verificados.
+
+Próximo passo desta sequência: revisar as camadas de checkpoint e arquitetura;
+depois preparar dark mode em camada própria, sem antecipá-lo nesta refatoração.
+
+## Camada de arquitetura — 19/12/2026
+
+Branch `gesse-carlos-refatorar-arquitetura-frontend`, baseada no PR
+[#9](https://github.com/gesse-carlos/travel-planner/pull/9)
+(`gesse-carlos-registro-progresso-rota`); PR
+[#10](https://github.com/gesse-carlos/travel-planner/pull/10) aberto, integração
+pendente. A interface foi
+separada em telas e componentes, preservando o estado central e os fluxos de
+sincronização. Dados iniciais, utilitários e estilos têm locais identificáveis;
+o README explica onde continuar o desenvolvimento.
+
+Validação local: `npm test` (48 testes aprovados), `npm run build` e
+`npm run check:criteria -- origin/gesse-carlos-registro-progresso-rota` aprovados.
+Os testes de integração Supabase/Postgres não foram executados: Docker não está
+disponível neste ambiente; nenhum serviço de produção foi utilizado.
+
+## Camada de bandeiras nas hospedagens — 19/12/2026
+
+Branch `gesse-carlos-bandeiras-hospedagens`, baseada na branch do PR
+[#10](https://github.com/gesse-carlos/travel-planner/pull/10); PR
+[#11](https://github.com/gesse-carlos/travel-planner/pull/11) aberto, integração
+pendente. Cartões e resumo de hospedagens exibem a
+bandeira do país informado ou do destino inequívoco; localização desconhecida,
+ambígua ou sem bandeira suportada usa ícone neutro.
+
+Validação local: `npm test` (50 testes aprovados), `npm run build` e
+`npm run check:criteria -- origin/gesse-carlos-refatorar-arquitetura-frontend`
+aprovados.
+Não foram alterados nem acessados serviços ou dados de produção. Próximo passo:
+revisar e integrar as camadas na ordem do stack, sem merge automático.
+
+## Camada de favicon e títulos — 19/12/2026
+
+Branch `gesse-carlos-favicon-titulos-por-rota`, baseada na branch do PR
+[#11](https://github.com/gesse-carlos/travel-planner/pull/11); PR
+[#12](https://github.com/gesse-carlos/travel-planner/pull/12) aberto, integração
+pendente. A marca e o favicon compartilham o mesmo
+símbolo, e o título da aba acompanha a seção inclusive no acesso direto e no
+histórico, com fallback para a visão geral.
+
+Validação local: `npm test` (54 testes aprovados), `npm run build` e
+`npm run check:criteria -- origin/gesse-carlos-bandeiras-hospedagens` aprovados.
+Não houve alterações em serviços ou dados de produção. Próximo passo: revisar
+esta camada e integrar os PRs na ordem do stack, sem merge automático.
+
+## Atualização contínua
+
+Em cada camada, atualize **este mesmo arquivo**, sem rastreadores paralelos:
+registre data, resultado e estado de integração, branch/PR, validação realizada
+e limitações, além do próximo passo. Reconfirme estados antes de registrá-los;
+identifique dúvidas como não verificadas. Não inclua segredos, credenciais,
+chaves ou valores sensíveis de configuração.

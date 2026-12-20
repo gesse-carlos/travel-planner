@@ -27,7 +27,7 @@ a { color: #285d46; text-decoration-thickness: 1px; text-underline-offset: 3px; 
 
 .sidebar { width: 252px; flex: 0 0 252px; position: fixed; inset: 0 auto 0 0; z-index: 20; display: flex; flex-direction: column; padding: 27px 15px 18px; background: #fbfaf6; border-right: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 9px 25px; color: var(--ink); }
-.brand-mark { width: 33px; height: 33px; display: grid; place-items: center; border-radius: 11px 11px 11px 4px; background: var(--green); color: #faf8ef; font: 600 30px var(--font-stack); }
+.brand-mark { width: 33px; height: 33px; display: block; }
 .brand strong { display: block; font: 600 27px var(--font-stack); line-height: 1; letter-spacing: -.5px; }
 .brand small { display: block; margin-top: 5px; color: #7b877d; font-size: 12px; font-weight: 700; letter-spacing: 1.35px; }
 .trip-switcher { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 10px; background: #f1f2e9; border: 1px solid #e8e9de; border-radius: 12px; color: inherit; text-align: left; }

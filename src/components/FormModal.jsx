@@ -1,0 +1,20 @@
+import React, { useState } from 'react';
+import Icon from './Icon.jsx';
+import Field from './Field.jsx';
+
+function FormModal({ modal, onClose, onSave }) {
+  const [values, setValues] = useState(modal.item || modal.initialValues || {});
+  const setValue = (name, value) => setValues((current) => ({ ...current, [name]: value }));
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <header className="modal-head"><div><p className="eyebrow">{modal.eyebrow || 'PLANEJAMENTO DA VIAGEM'}</p><h2 id="modal-title">{modal.title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
+      {(modal.kind === 'stop' || modal.kind === 'newStop') && <p className="stop-date-help">Destinos incluem as datas inicial e final. Em voos, informe partida e chegada: 26→27 pode durar 1 dia. Dias alocados são independentes dessas datas.</p>}
+      <form onSubmit={(event) => { event.preventDefault(); onSave(values); }}>
+        <div className="form-grid">{modal.fields.map((field) => <Field key={field.name} field={field} value={values[field.name]} onChange={setValue} />)}</div>
+        <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose}>Cancelar</button><button type="submit" className="button primary">{modal.item ? 'Salvar alterações' : 'Adicionar'}</button></div>
+      </form>
+    </section>
+  </div>;
+}
+
+export default FormModal;
