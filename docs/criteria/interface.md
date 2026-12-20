@@ -1,0 +1,36 @@
+# Navegação e apresentação — critérios de aceite
+
+<!-- criteria-area: interface -->
+<!-- criteria-scope: src/lib/routes.js, src/data/navigation.js, src/components/NavContent.jsx, src/components/ThemeControl.jsx, src/components/ConfirmDialog.jsx, src/components/IconPicker.jsx -->
+
+## Critérios
+
+### Navegação e apresentação
+
+O aplicativo oferece visão geral, cronograma, roteiro diário, lugares e atividades, hospedagens, transportes, orçamento, reservas, checklists e documentos/notas. Cada seção possui uma rota amigável; o menu móvel pode ser aberto e fechado. A interface tem estilos responsivos para telas menores.
+
+- **AC-NAV-01 — Rotas das seções:** cada seção abre na sua rota, inclusive por acesso direto; barra final, query e fragmento não impedem identificar a página; caminho desconhecido retorna à visão geral. **Automatizado:** `src/lib/routes.test.js` e `src/App.test.jsx`.
+- **AC-NAV-02 — Histórico e menu móvel:** voltar/avançar atualiza a seção; selecionar uma opção fecha o menu móvel. **Verificação manual:** requer navegador em larguras desktop e móvel.
+- **AC-NAV-03 — Identidade da aba:** o favicon usa o mesmo símbolo da marca do painel; o título identifica a seção em acesso direto, navegação interna e histórico, com visão geral como fallback para rota desconhecida. **Automatizado:** `src/App.test.jsx` e `src/lib/routes.test.js`.
+- **AC-NAV-04 — Barra lateral em telas baixas:** em telas desktop de baixa altura, a barra lateral ocupa a altura visível, mantém marca e perfil no alto à esquerda e a seleção de viagem fixa, permitindo rolar a navegação sem perder acesso ao perfil; o menu móvel conserva os controles e permite navegar entre seções. **Automatizado:** `src/App.test.jsx` verifica o contrato de rolagem e a navegação móvel; **verificação visual:** notebook de 1280 × 720, painel com 560 px de altura e temas claro/escuro.
+- **AC-NAV-05 — Breadcrumb da viagem:** nas seções da viagem, seu nome é um link acessível por clique ou teclado para a visão geral da mesma viagem; na visão geral não oferece navegação redundante. A seleção de viagem e a ação “Minhas viagens” permanecem inalteradas; o nome continua disponível em telas móveis. **Automatizado:** `src/App.test.jsx` e `src/TripManager.test.jsx`; **verificação visual manual:** larguras e temas suportados.
+- **AC-TEMA-01 — Tema da interface:** alternância acessível entre claro e escuro, disponível também nas telas de acesso; escolha salva neste navegador separadamente da viagem. Sem escolha válida, usa e acompanha a preferência do sistema; falha ao salvar é informada. O PDF conserva a apresentação clara. **Automatizado:** `src/components/ThemeControl.test.jsx`; **verificação visual manual:** contraste e impressão nas telas e larguras suportadas.
+- **AC-TEMA-02 — Paleta escura:** fundo `#0B110D`, superfícies `#162A2E` e realces `#53627A`; cores claras permanecem inalteradas e textos principais, secundários e de alerta contrastam com os realces. **Automatizado:** `src/components/ThemeControl.test.jsx` verifica vínculos das variáveis e contraste; **verificação visual manual:** telas e larguras suportadas.
+- **AC-ICONES-01 — Ícone da conta:** usuário autenticado escolhe com prévia um ícone integrado ou padrão; escolha pertence à conta e é exibida no perfil e nas novas notas compartilhadas do autor. Perfis antigos, notas sem autor e ícones desconhecidos usam fallback; alterações de outros perfis são carregadas ao reabrir a viagem ou atualizar sua versão. Somente a própria conta escreve e integrantes de viagem comum podem ler. **Automatizado:** `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
+- **AC-ICONES-02 — Ícone da viagem:** edição acessível com prévia e escolha padrão; ícone integra o estado local ou compartilhado e aparece na identificação e seleção da viagem, preservando fallback para dados antigos. **Automatizado:** `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
+- **AC-FOTO-01 — Foto da conta:** uma conta pode enviar JPEG, PNG ou WebP não vazio de até 2 MiB, escolher novamente um ícone integrado ou padrão e ver a foto no perfil e nas notas atribuídas ao autor. O arquivo fica em bucket público, acessível pelo link; somente o dono pode gravar na sua pasta. Falhas de upload ou salvamento são informadas; bucket ausente orienta a procurar um administrador para verificar o projeto e as migrations, preservando a seleção. **Automatizado:** `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `src/lib/profilePhoto.test.js`; **integração local:** `tests/integration/profile-photos.test.js`.
+- **AC-PERFIL-01 — Perfil na navegação:** exibe o nome de exibição salvo, atualizado após salvar e ao carregar, ou email (e, na ausência deste, Viajante) como fallback. Dados e ações ocupam linhas separadas; nome e papel usam reticências quando necessário. A edição oferece campos e seletor de foto em português, acessíveis por teclado, nos temas claro e escuro. **Automatizado:** `src/IconsIntegration.test.jsx`, `src/components/IconPicker.test.jsx`; **verificação visual:** larguras desktop e móvel.
+- **AC-NOME-01 — Nome de exibição:** a própria conta pode salvar ou remover um nome de até 120 caracteres na edição do perfil, preservando ícone e foto e recebendo erros de salvamento. O histórico usa o nome salvo nas novas alterações e preenche registros anteriores sem nome somente quando possuem o mesmo autor identificado; nomes já registrados e entradas sem autor permanecem inalterados. Sem nome, mantém-se o fallback. Apenas a própria conta edita seu perfil; a visibilidade segue as políticas existentes. **Automatizado:** `src/IconsIntegration.test.jsx`, `src/components/TripChangeHistory.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
+- **AC-DIALOGO-01 — Diálogos da aplicação:** confirmações e edição de tarefas usam modais próprios, preservam avisos e só aplicam alterações após confirmação. Remover etapa informa que os demais dados são mantidos e quantos registros relacionados podem perder a correspondência. Cancelamento e Escape preservam dados; foco inicial, ciclo de teclado e retorno de foco são suportados. Dados alterados durante a confirmação exigem nova revisão. Impressão e controles impostos pelo navegador não são substituídos. **Automatizado:** `src/App.test.jsx`, `src/TripManager.test.jsx` e `src/components/ConfirmDialog.test.jsx`; **verificação visual manual:** larguras e temas suportados.
+
+## Matriz de rastreabilidade
+
+| Crit?rio | Teste automatizado |
+|---|---|
+| AC-NAV-01 | `src/lib/routes.test.js` |
+| AC-NAV-03 | `src/App.test.jsx`; `src/lib/routes.test.js` |
+| AC-TEMA-01 | `src/components/ThemeControl.test.jsx` |
+| AC-NOME-01 | `src/IconsIntegration.test.jsx`; `src/components/TripChangeHistory.test.jsx`; `tests/integration/shared-trips.test.js` |
+| AC-ICONES-01 | `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `tests/integration/shared-trips.test.js` |
+| AC-ICONES-02 | `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `tests/integration/shared-trips.test.js` |
+| AC-NAV-02 | Verificação manual ou ponta a ponta; não cobertos pelos testes automatizados atuais |
