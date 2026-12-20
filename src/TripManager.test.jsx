@@ -114,6 +114,7 @@ describe('gestão de várias viagens', () => {
     });
     render(<App />);
     await screen.findByRole('button', { name: 'Gerenciar viagens. Atual: Alpha' });
+    await waitFor(() => expect(typeof update).toBe('function'));
     history = [{ version: 2, author_name: 'Marina', changed_at: '2027-01-02T12:00:00Z', changes: ['Hospedagens'] }];
     act(() => update({ new: { ...trips[0], version: 2, state: { ...trips[0].state, stays: [{ id: 's1' }] } } }));
     expect(await screen.findByText('Viagem atualizada')).toBeTruthy();

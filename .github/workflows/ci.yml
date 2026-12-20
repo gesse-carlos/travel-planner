@@ -38,6 +38,7 @@ jobs:
         run: npm run build
 
       - name: Set up Supabase CLI
+        id: setup-supabase-cli
         uses: supabase/setup-cli@v1
         with:
           version: latest
@@ -66,5 +67,5 @@ jobs:
         run: supabase test db
 
       - name: Stop local Supabase and discard test data
-        if: always()
+        if: always() && steps.setup-supabase-cli.outcome == 'success'
         run: supabase stop --no-backup
