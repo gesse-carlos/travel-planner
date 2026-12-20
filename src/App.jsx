@@ -5,6 +5,7 @@ import { insertStopBeforeReturn, normalizeStops } from './lib/stops.js';
 import { getDashboardStaySummaries, removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { setTimeoutAsync } from './lib/asyncTimer.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
+import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement.js';
 
 const STORAGE_KEY = 'rota-trip-planner-v1';
 const PENDING_SYNC_KEY = 'rota-trip-planner-pending-sync-v1';
@@ -246,6 +247,7 @@ function App() {
   const [syncRetry, setSyncRetry] = useState(0);
   const [workspaceRetry, setWorkspaceRetry] = useState(0);
   const [cloudTrips, setCloudTrips] = useState([]);
+  const [tripManagerOpen, setTripManagerOpen] = useState(false);
   const [inviteModal, setInviteModal] = useState(false);
   const [totalDaysDraft, setTotalDaysDraft] = useState(String(state.trip.totalDays));
   const [page, setPageState] = useState(() => getPageFromPath(window.location.pathname));
@@ -338,25 +340,42 @@ function App() {
     setNeedsTripSetup(false);
 
     const loadWorkspace = async () => {
+      const loadTrips = async () => {
+        const { data, error } = await supabase
+          .from('trips')
+          .select('id, name, state, version, updated_at, owner_id')
+          .order('updated_at', { ascending: false });
+        if (error) throw error;
+        return data || [];
+      };
+      let trips = await loadTrips();
       const inviteToken = new URLSearchParams(window.location.search).get('invite');
       if (inviteToken) {
-        let acceptPromise = invitePromisesRef.current.get(inviteToken);
-        if (!acceptPromise) {
-          acceptPromise = supabase.rpc('accept_trip_invite', { p_token: inviteToken });
-          invitePromisesRef.current.set(inviteToken, acceptPromise);
+        const currentTrip = selectActiveTrip(trips, localStorage.getItem(ACTIVE_TRIP_KEY));
+        let pendingBackup = null;
+        try { pendingBackup = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || 'null'); } catch { pendingBackup = null; }
+        if (currentTrip && pendingBackup?.tripId === currentTrip.id) {
+          setCloudError('Há alterações pendentes nesta viagem. Sincronize ou resolva o conflito antes de aceitar o convite e trocar de viagem.');
+        } else {
+          try {
+            let acceptPromise = invitePromisesRef.current.get(inviteToken);
+            if (!acceptPromise) {
+              acceptPromise = supabase.rpc('accept_trip_invite', { p_token: inviteToken });
+              invitePromisesRef.current.set(inviteToken, acceptPromise);
+            }
+            const { data: acceptedTrip, error: inviteError } = await acceptPromise;
+            if (inviteError) throw inviteError;
+            if (!acceptedTrip?.id) throw new Error('O convite foi aceito, mas não foi possível identificar a viagem.');
+            localStorage.setItem(ACTIVE_TRIP_KEY, acceptedTrip.id);
+            window.history.replaceState({}, '', window.location.pathname);
+            trips = await loadTrips();
+          } catch (inviteError) {
+            setCloudError(inviteError.message || 'Não foi possível aceitar o convite.');
+          }
         }
-        const { error: inviteError } = await acceptPromise;
-        if (inviteError) throw inviteError;
-        window.history.replaceState({}, '', window.location.pathname);
       }
 
-      const { data, error } = await supabase
-        .from('trips')
-        .select('id, name, state, version, updated_at, owner_id')
-        .order('updated_at', { ascending: false });
-      if (error) throw error;
       if (!active) return;
-      const trips = data || [];
       setCloudTrips(trips);
       if (!trips.length) {
         setNeedsTripSetup(true);
@@ -364,7 +383,7 @@ function App() {
         return;
       }
 
-      let selectedTrip = trips.find((trip) => trip.id === localStorage.getItem(ACTIVE_TRIP_KEY)) || trips[0];
+      const selectedTrip = selectActiveTrip(trips, localStorage.getItem(ACTIVE_TRIP_KEY));
       localStorage.setItem(ACTIVE_TRIP_KEY, selectedTrip.id);
       const cloudState = normalizeTripState(selectedTrip.state);
       let stateToShow = cloudState;
@@ -569,7 +588,27 @@ function App() {
   }, [state.stays, state.activities, state.transports, state.reservations, state.trip.startDate, state.trip.totalDays, stopDates, tripEnd]);
   const addNotice = (text) => { setNotice(text); window.setTimeout(() => setNotice(''), 2500); };
   const updateTrip = (changes) => setState((current) => ({ ...current, trip: { ...current.trip, ...changes } }));
+  const tripChangeBlockReason = () => {
+    const reason = getTripSwitchBlockReason({
+      dirty: dirtyRef.current,
+      writePending: Boolean(pendingWriteRef.current),
+      conflict: Boolean(syncConflict),
+    });
+    if (reason) return reason;
+    const activeTripId = cloudTripId || localStorage.getItem(ACTIVE_TRIP_KEY);
+    if (!activeTripId) return '';
+    try {
+      const pendingBackup = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || 'null');
+      return pendingBackup?.tripId === activeTripId
+        ? 'Há uma cópia local de alterações ainda pendente. Sincronize ou resolva o conflito antes de trocar de viagem.'
+        : '';
+    } catch {
+      return 'Não foi possível verificar a cópia pendente desta viagem. Recarregue e resolva a sincronização antes de trocar.';
+    }
+  };
   const createSharedTrip = async (name, importLocal) => {
+    const blockedReason = tripChangeBlockReason();
+    if (blockedReason) throw new Error(blockedReason);
     setCloudError('');
     let sharedState;
     if (importLocal) {
@@ -596,14 +635,75 @@ function App() {
     setSyncConflict(null);
     setNeedsTripSetup(false);
     setCloudReady(true);
+    setTripManagerOpen(false);
     setNotice('Viagem compartilhada criada');
   };
   const acceptInvite = async (token) => {
-    const { error } = await supabase.rpc('accept_trip_invite', { p_token: token.trim() });
+    const blockedReason = tripChangeBlockReason();
+    if (blockedReason) throw new Error(blockedReason);
+    const { data, error } = await supabase.rpc('accept_trip_invite', { p_token: token.trim() });
     if (error) throw error;
+    if (!data?.id) throw new Error('O convite foi aceito, mas não foi possível identificar a viagem.');
+    localStorage.setItem(ACTIVE_TRIP_KEY, data.id);
     window.history.replaceState({}, '', window.location.pathname);
     setCloudError('');
+    setTripManagerOpen(false);
     setWorkspaceRetry((value) => value + 1);
+  };
+  const switchSharedTrip = (tripId) => {
+    const blockedReason = tripChangeBlockReason();
+    if (blockedReason) return blockedReason;
+    const targetTrip = cloudTrips.find((trip) => trip.id === tripId);
+    if (!targetTrip) return 'Esta viagem não está mais disponível para sua conta. Atualize a lista e tente novamente.';
+    if (tripId === cloudTripId) {
+      setTripManagerOpen(false);
+      return '';
+    }
+    localStorage.setItem(ACTIVE_TRIP_KEY, targetTrip.id);
+    setCloudError('');
+    setTripManagerOpen(false);
+    setCloudLoading(true);
+    setCloudReady(false);
+    setCloudTripId(null);
+    tripIdRef.current = null;
+    versionRef.current = 0;
+    setSyncConflict(null);
+    setWorkspaceRetry((value) => value + 1);
+    return '';
+  };
+  const deleteSharedTrip = async (tripId) => {
+    const trip = cloudTrips.find((item) => item.id === tripId);
+    if (!trip) throw new Error('Esta viagem não está mais disponível para sua conta.');
+    if (trip.owner_id !== authSession?.user?.id) throw new Error('Somente o proprietário pode excluir esta viagem.');
+    if (tripId === cloudTripId) {
+      const blockedReason = tripChangeBlockReason();
+      if (blockedReason) throw new Error(blockedReason);
+    }
+    const { data, error } = await supabase.rpc('delete_shared_trip', { p_trip_id: tripId });
+    if (error) throw error;
+    if (data?.id !== tripId || data?.deleted !== true) throw new Error('Não foi possível confirmar a exclusão da viagem.');
+
+    const remainingTrips = cloudTrips.filter((item) => item.id !== tripId);
+    setCloudTrips(remainingTrips);
+    if (tripId !== cloudTripId) return false;
+
+    let pendingBackup = null;
+    try { pendingBackup = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || 'null'); } catch { pendingBackup = null; }
+    if (pendingBackup?.tripId === tripId) localStorage.removeItem(PENDING_SYNC_KEY);
+    const nextTrip = selectActiveTrip(remainingTrips, null);
+    if (nextTrip) localStorage.setItem(ACTIVE_TRIP_KEY, nextTrip.id);
+    else localStorage.removeItem(ACTIVE_TRIP_KEY);
+    setTripManagerOpen(false);
+    setCloudError('');
+    setCloudReady(false);
+    setCloudLoading(true);
+    setCloudTripId(null);
+    tripIdRef.current = null;
+    versionRef.current = 0;
+    dirtyRef.current = false;
+    setSyncConflict(null);
+    setWorkspaceRetry((value) => value + 1);
+    return true;
   };
   const signOut = async () => {
     if (dirtyRef.current || syncConflict) {
@@ -1044,7 +1144,11 @@ function App() {
   return <div className="app-shell">
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <div className="brand"><div className="brand-mark">r</div><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
-      <div className="trip-switcher"><span className="trip-avatar">E</span><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span></div>
+      {cloudReady && authSession
+        ? <button className="trip-switcher" type="button" onClick={() => setTripManagerOpen(true)} aria-label={`Gerenciar viagens. Atual: ${state.trip.name}`}>
+          <span className="trip-avatar">{state.trip.name.slice(0, 1).toUpperCase()}</span><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span>
+        </button>
+        : <div className="trip-switcher"><span className="trip-avatar">{state.trip.name.slice(0, 1).toUpperCase()}</span><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div></div>}
       <p className="nav-caption">PLANEJAMENTO</p><NavContent page={page} onSelect={(nextPage) => { setPage(nextPage); setMobileNav(false); }} />
       <div className="sidebar-bottom">
         <div className="local-save"><span className="save-dot" /><div><strong>{cloudReady ? 'Salvo na viagem compartilhada' : 'Salvo neste dispositivo'}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
@@ -1057,7 +1161,7 @@ function App() {
     </aside>
     {mobileNav && <button className="mobile-backdrop" aria-label="Fechar menu" onClick={() => setMobileNav(false)} />}
     <main className="main-area">
-      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><div className="breadcrumbs"><span>Minhas viagens</span><span>›</span><strong>{state.trip.name}</strong><span>›</span><b>{activeNav?.label}</b></div><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : notice || 'Salvo neste dispositivo'}</span><button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
+      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><div className="breadcrumbs">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span>›</span><strong>{state.trip.name}</strong><span>›</span><b>{activeNav?.label}</b></div><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : notice || 'Salvo neste dispositivo'}</span><button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
       <div className="page-content">
         {cloudError && <div className="alert warning cloud-alert" role="status"><Icon name="info" /><div><strong>Sincronização indisponível</strong><p>{cloudError}</p><button className="button secondary" onClick={retryCloudSave}>Tentar sincronizar novamente</button></div></div>}
         {syncConflict && <div className="alert warning cloud-alert conflict-banner" role="alert"><Icon name="info" /><div><strong>Outra pessoa salvou alterações nesta viagem.</strong><p>Para evitar sobrescrever os dados, suas mudanças ficaram preservadas neste navegador. Baixe uma cópia antes de recarregar a versão compartilhada.</p><div className="conflict-actions"><button className="button secondary" onClick={downloadConflictCopy}>Baixar minha cópia</button><button className="button primary" onClick={reloadSharedTrip}>Recarregar versão compartilhada</button></div></div></div>}
@@ -1070,6 +1174,18 @@ function App() {
     {modal?.kind === 'newStop' && <FormModal modal={modal} onClose={() => setModal(null)} onSave={saveNewStop} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}
+    {tripManagerOpen && <TripManagerDialog
+      trips={cloudTrips}
+      activeTripId={cloudTripId}
+      userId={authSession?.user?.id}
+      inviteToken={inviteTokenInUrl}
+      blockedReason={tripChangeBlockReason()}
+      onClose={() => setTripManagerOpen(false)}
+      onSelectTrip={switchSharedTrip}
+      onCreate={createSharedTrip}
+      onAcceptInvite={acceptInvite}
+      onDeleteTrip={deleteSharedTrip}
+    />}
   </div>;
 }
 
@@ -1130,6 +1246,95 @@ function TripWorkspaceSetup({ email, localState, inviteToken, error, onCreate, o
     {error && <button className="auth-switch" onClick={onRetry}>Tentar carregar de novo</button>}
     <button className="auth-switch" onClick={onSignOut}>Sair da conta</button>
   </section></main>;
+}
+
+function TripManagerDialog({ trips, activeTripId, userId, inviteToken, blockedReason, onClose, onSelectTrip, onCreate, onAcceptInvite, onDeleteTrip }) {
+  const [name, setName] = useState('Minha viagem');
+  const [importLocal, setImportLocal] = useState(false);
+  const [token, setToken] = useState(inviteToken || '');
+  const [busy, setBusy] = useState(false);
+  const [deletingTripId, setDeletingTripId] = useState(null);
+  const [actionError, setActionError] = useState('');
+  const [message, setMessage] = useState('');
+
+  const createTrip = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setActionError('');
+    let completed = false;
+    try {
+      await onCreate(name, importLocal);
+      completed = true;
+    } catch (error) { setActionError(error.message || 'Não foi possível criar a viagem.'); }
+    finally { if (!completed) setBusy(false); }
+  };
+  const acceptInvite = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setActionError('');
+    setMessage('');
+    let completed = false;
+    try {
+      await onAcceptInvite(token);
+      completed = true;
+    } catch (error) { setActionError(error.message || 'Não foi possível aceitar o convite.'); }
+    finally { if (!completed) setBusy(false); }
+  };
+  const selectTrip = (tripId) => {
+    setActionError('');
+    const error = onSelectTrip(tripId);
+    if (error) setActionError(error);
+  };
+  const deleteTrip = async (trip) => {
+    const confirmed = window.confirm(`Excluir permanentemente "${trip.name}"? Todos os dados, membros e convites serão removidos. Esta ação não pode ser desfeita.`);
+    if (!confirmed) return;
+    setDeletingTripId(trip.id);
+    setActionError('');
+    setMessage('');
+    let activeTripDeleted = false;
+    try {
+      activeTripDeleted = await onDeleteTrip(trip.id);
+      if (!activeTripDeleted) setMessage(`A viagem “${trip.name}” foi excluída.`);
+    } catch (error) {
+      setActionError(error.message || 'Não foi possível excluir a viagem.');
+    } finally { if (!activeTripDeleted) setDeletingTripId(null); }
+  };
+
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <section className="modal trip-manager-modal" role="dialog" aria-modal="true" aria-labelledby="trip-manager-title">
+      <header className="modal-head"><div><p className="eyebrow">CONTA COMPARTILHADA</p><h2 id="trip-manager-title">Minhas viagens</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
+      <p className="muted">Trocar de viagem não remove seu acesso nem altera os dados. Só o proprietário pode excluir uma viagem.</p>
+      {blockedReason && <div className="alert warning trip-manager-warning" role="status"><Icon name="info" /><span>{blockedReason} Troca, criação e aceite de convite aguardam a sincronização; apagar outra viagem não altera esta edição.</span></div>}
+      <div className="managed-trips" aria-label="Viagens às quais sua conta tem acesso">
+        {trips.length ? trips.map((trip) => {
+          const isActive = trip.id === activeTripId;
+          const isOwner = trip.owner_id === userId;
+          return <article className={`managed-trip ${isActive ? 'managed-trip-active' : ''}`} key={trip.id}>
+            <div className="managed-trip-info"><strong>{trip.name}</strong><small>{isOwner ? 'Proprietário' : 'Membro'}{isActive ? ' · aberta' : ''}</small></div>
+            <div className="managed-trip-actions">
+              <button className="button secondary" type="button" disabled={busy || Boolean(deletingTripId) || isActive} onClick={() => selectTrip(trip.id)}>{isActive ? 'Aberta' : 'Abrir'}</button>
+              {isOwner && <button className="button secondary danger-button" type="button" disabled={busy || Boolean(deletingTripId)} onClick={() => deleteTrip(trip)}>{deletingTripId === trip.id ? 'Excluindo...' : 'Excluir'}</button>}
+            </div>
+          </article>;
+        }) : <p className="empty-managed-trips">Sua conta ainda não tem viagens compartilhadas.</p>}
+      </div>
+      <div className="trip-manager-forms">
+        <form className="auth-form" onSubmit={acceptInvite}>
+          <p className="eyebrow">ENTRAR EM UMA VIAGEM</p>
+          <label className="field"><span>Token do convite</span><input value={token} onChange={(event) => setToken(event.target.value)} placeholder="Cole o token ou abra o link recebido" required /></label>
+          <button className="button secondary auth-submit" type="submit" disabled={busy || Boolean(deletingTripId)}>{busy ? 'Aceitando...' : 'Aceitar convite'}</button>
+        </form>
+        <form className="auth-form" onSubmit={createTrip}>
+          <p className="eyebrow">CRIAR OUTRA VIAGEM</p>
+          <label className="field"><span>Nome da viagem</span><input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required /></label>
+          <label className="import-choice"><input type="checkbox" checked={importLocal} onChange={(event) => setImportLocal(event.target.checked)} /><span><strong>Importar minha cópia local</strong><small>Importa apenas os dados locais deste navegador para a nova viagem.</small></span></label>
+          <button className="button primary auth-submit" type="submit" disabled={busy || Boolean(deletingTripId)}>{busy ? 'Criando...' : 'Criar viagem compartilhada'}</button>
+        </form>
+      </div>
+      {(actionError || message) && <p className={actionError ? 'auth-error' : 'auth-message'} role={actionError ? 'alert' : 'status'}>{actionError || message}</p>}
+      <div className="modal-actions"><button className="button secondary" onClick={onClose}>Fechar</button></div>
+    </section>
+  </div>;
 }
 
 function InviteDialog({ tripId, onClose }) {
