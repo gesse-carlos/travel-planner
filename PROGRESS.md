@@ -1,5 +1,9 @@
 # Progresso do Rota
 
+## Nome de exibição e histórico — 20/12/2026
+
+O perfil permite salvar ou remover um nome, preservando foto e ícone. Novas alterações usam o nome salvo e registros antigos sem nome são preenchidos apenas quando o autor está identificado (**AC-NOME-01**). Os testes de integração e pgTAP exigem Supabase local descartável com Docker, indisponível neste ambiente; a migration precisa dessa validação antes do merge. Nenhuma alteração remota foi aplicada.
+
 ## Erro de carregamento do perfil — 20/12/2026
 
 Falhas de carregamento dos ícones aparecem no diálogo de perfil, com detalhe,

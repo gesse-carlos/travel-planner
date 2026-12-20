@@ -3,7 +3,7 @@ import { describeSchemaError } from '../lib/schemaError.js';
 
 const PAGE_SIZE = 20;
 
-export default function TripChangeHistory({ supabase, tripId, version }) {
+export default function TripChangeHistory({ supabase, tripId, version, profileRevision }) {
   const [entries, setEntries] = useState([]);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
@@ -37,7 +37,7 @@ export default function TripChangeHistory({ supabase, tripId, version }) {
   useEffect(() => {
     load();
     return () => { requestRef.current += 1; };
-  }, [tripId, version]);
+  }, [tripId, version, profileRevision]);
 
   useEffect(() => {
     if (!open) return undefined;
