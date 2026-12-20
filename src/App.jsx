@@ -2,6 +2,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import AuthPanel from './AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
 import { insertStopBeforeReturn, normalizeStops } from './lib/stops.js';
+import { getDashboardStaySummaries, removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { setTimeoutAsync } from './lib/asyncTimer.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
 
@@ -728,9 +729,7 @@ function App() {
       const storedValues = modal.kind === 'budget' && values.exchangeRate && rateChanged
         ? { ...values, exchangeCurrency: state.trip.budgetCurrency }
         : values;
-      const next = modal.item
-        ? existing.map((item) => item.id === id ? { ...item, ...storedValues } : item)
-        : [...existing, { ...storedValues, id }];
+      const next = saveCollectionItem(existing, modal.item, storedValues, id);
       return { ...current, [collection]: next };
     });
     addNotice(modal.item ? 'Alterações salvas' : 'Item adicionado');
@@ -738,7 +737,7 @@ function App() {
   };
   const removeItem = (collection, id) => {
     if (!window.confirm('Remover este item? Esta ação não pode ser desfeita.')) return;
-    setState((current) => ({ ...current, [collection]: current[collection].filter((item) => item.id !== id) }));
+    setState((current) => ({ ...current, [collection]: removeCollectionItem(current[collection], id) }));
   };
   const addStop = () => setModal({
     kind: 'newStop', title: 'Adicionar etapa ao cronograma', fields: [
@@ -919,7 +918,11 @@ function App() {
         <div className="stat-grid"><Stat label="Orçamento previsto" value={currency(totalPlanned, state.trip.budgetCurrency)} icon="wallet" sub={state.budgets.length ? 'Conversão apenas com taxa manual' : 'Adicione seus custos'} /><Stat label="Gastos registrados" value={currency(totalSpend, state.trip.budgetCurrency)} icon="ticket" sub={state.budgets.length ? 'Valores originais preservados' : 'Sem gastos lançados'} /><Stat label="Saldo disponível" value={currency(totalPlanned - totalSpend, state.trip.budgetCurrency)} icon="wallet" sub="Previsto menos realizado" /></div>
       </div>
       <aside className="panel dashboard-aside"><div className="section-top"><div><h2>Hospedagens</h2><p className="muted">Acompanhe suas estadias.</p></div><button className="small-primary" onClick={() => openForm('stay')}><Icon name="plus" size={14} /> Adicionar</button></div>
-        {destinationStops.slice(0, 6).map((stop) => { const stay = state.stays.find((item) => item.city?.toLowerCase() === stop.city?.toLowerCase() || item.city?.toLowerCase() === stop.name.toLowerCase()); return <div className="stay-summary" key={stop.id}><span className="soft-icon"><Icon name="bed" size={17} /></span><div><strong>{stay?.name || stop.city || stop.name}</strong><small>{stay ? `${fmtDate(stay.checkIn)} – ${fmtDate(stay.checkOut)}` : 'Adicione datas e detalhes'}</small></div><span className={`badge ${stay?.status === 'Reservado' ? 'good' : 'pending'}`}>{stay?.status || 'A reservar'}</span></div>; })}
+        {getDashboardStaySummaries(destinationStops, state.stays).map((summary) => {
+          const stay = summary.stay;
+          const destination = summary.destination;
+          return <div className="stay-summary" key={summary.id}><span className="soft-icon"><Icon name="bed" size={17} /></span><div><strong>{stay?.name || destination?.city || destination?.name}</strong><small>{stay ? `${fmtDate(stay.checkIn)} – ${fmtDate(stay.checkOut)}` : 'Adicione datas e detalhes'}</small></div><span className={`badge ${stay?.status === 'Reservado' ? 'good' : 'pending'}`}>{stay?.status || 'A reservar'}</span></div>;
+        })}
         <div className="info-note"><Icon name="info" size={16} /><span>Hospedagens são comparadas ao período de cada destino. Conflitos não removem seus registros.</span></div>
       </aside>
     </div>
