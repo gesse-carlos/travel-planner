@@ -19,6 +19,7 @@ implantada não foi confirmada. Nenhuma migration, serviço ou dado de produçã
 foi alterado ou consultado nesta tarefa.
 
 Validação local: `npm test` (86 testes aprovados) e `npm run build` aprovados.
+`npm run check:criteria -- origin/main` também aprovado.
 Os testes de integração Supabase e pgTAP não foram executados porque Docker e
 Supabase CLI não estão disponíveis neste ambiente; nenhum endpoint remoto foi
 usado.
