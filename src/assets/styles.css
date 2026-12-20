@@ -592,6 +592,7 @@ h2, h3, p { overflow-wrap: anywhere; }
 .directions-route { font-size: 12px; overflow-wrap: anywhere; }
 .directions-option { display: grid; gap: 5px; padding: 10px; border: 1px solid light-dark(#e8e8df, var(--dark-border)); border-radius: 8px; background: light-dark(#faf9f4, var(--dark-surface)); font-size: 12px; }
 .directions-option > span, .directions-option p, .directions-option small { margin: 0; color: light-dark(#68766c, var(--dark-muted)); overflow-wrap: anywhere; }
+.directions-instructions { white-space: pre-wrap; }
 .directions-option-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .directions-option a, .directions-content > a { color: light-dark(#426e50, #a9d2b1); font-size: 12px; }
 .directions-alternatives { display: grid; gap: 4px; margin-top: 4px; padding-top: 8px; border-top: 1px solid light-dark(#e8e8df, var(--dark-border)); font-size: 12px; }
