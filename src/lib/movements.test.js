@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGoogleMapsUrl,
   getMatchingMovements,
+  getMatchingMovementLegs,
   getMovementBudgetValue,
   getMovementTotal,
   getPreferredMovements,
@@ -28,6 +29,14 @@ describe('deslocamentos centralizados', () => {
     ];
     expect(getMatchingMovements(movements, 'Hotel', 'Museu')).toHaveLength(2);
     expect(getPreferredMovements(movements).map((item) => item.id)).toEqual(['bus', 'other']);
+  });
+
+  it('AC-TRANSPORTE-03: reconhece trechos consecutivos sem alterar o registro ou seu custo', () => {
+    const movement = { id: 'route', from: 'Hotel', waypoints: ['Torre', 'Museu'], to: 'Hotel', priceTotal: '25' };
+    expect(getMatchingMovements([movement], 'Torre', 'Museu')).toEqual([]);
+    expect(getMatchingMovementLegs([movement], 'Torre', 'Museu')).toEqual([{ ...movement, isRouteSegment: true }]);
+    expect(getMatchingMovementLegs([movement], 'Museu', 'Torre')).toEqual([]);
+    expect(movement.isRouteSegment).toBeUndefined();
   });
 
   it('AC-TRANSPORTE-04: calcula custos informados e vincula ao orçamento sem estimar câmbio', () => {
