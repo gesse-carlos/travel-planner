@@ -82,13 +82,11 @@ export const getMovementTotal = (movement = {}, travelerCount = 1) => {
 
 export const getMovementBudgetValue = (movement, budgetCurrency, travelerCount = 1) => {
   if (!movement.includeInBudget || movement.linkedBudgetId) return 0;
-  const total = getMovementTotal(movement, travelerCount);
-  if (!total) return 0;
-  if (!movement.currency || movement.currency === budgetCurrency) return total;
-  if (movement.exchangeCurrency === budgetCurrency && Number(movement.exchangeRate) > 0) {
-    return total * Number(movement.exchangeRate);
-  }
-  return 0;
+  if (budgetCurrency !== 'BRL') return 0;
+  const currency = movement.currency || 'BRL';
+  if (currency === 'BRL') return getMovementTotal(movement, travelerCount);
+  const budgetAmount = Number(movement.budgetAmountBrl);
+  return Number.isFinite(budgetAmount) && budgetAmount >= 0 ? budgetAmount : 0;
 };
 
 export const buildGoogleMapsUrl = (from = '', to = '') => {

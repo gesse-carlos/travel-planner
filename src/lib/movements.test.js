@@ -39,12 +39,15 @@ describe('deslocamentos centralizados', () => {
     expect(movement.isRouteSegment).toBeUndefined();
   });
 
-  it('AC-TRANSPORTE-04: calcula custos informados e vincula ao orçamento sem estimar câmbio', () => {
+  it('AC-TRANSPORTE-04: inclui custos em reais ou equivalentes informados e exclui trajetos vinculados', () => {
     expect(getMovementTotal({ pricePerPerson: '12' }, 3)).toBe(36);
-    expect(getMovementBudgetValue({ includeInBudget: true, currency: 'EUR', priceTotal: '20' }, 'BRL', 2)).toBe(0);
     expect(getMovementBudgetValue({
-      includeInBudget: true, currency: 'EUR', exchangeCurrency: 'BRL', exchangeRate: '5.5', priceTotal: '20',
+      includeInBudget: true, currency: 'EUR', priceTotal: '20', exchangeCurrency: 'BRL', exchangeRate: '5.5',
+    }, 'BRL', 2)).toBe(0);
+    expect(getMovementBudgetValue({
+      includeInBudget: true, currency: 'EUR', exchangeCurrency: 'BRL', exchangeRate: '5.5', priceTotal: '20', budgetAmountBrl: '110',
     }, 'BRL')).toBe(110);
+    expect(getMovementBudgetValue({ includeInBudget: true, currency: 'BRL', priceTotal: '20' }, 'EUR')).toBe(0);
     expect(getMovementBudgetValue({ includeInBudget: true, linkedBudgetId: 'budget-1', priceTotal: '20' }, 'BRL')).toBe(0);
   });
 

@@ -8,6 +8,8 @@ import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { setTimeoutAsync } from './lib/asyncTimer.js';
 import {
   getLocationSuggestions,
+  getMovementBudgetValue,
+  getPreferredMovements,
   getMatchingMovements,
   getStayLocation,
   getSuggestedStay,
@@ -44,7 +46,7 @@ import { renderOverview } from './pages/Overview.jsx';
 import { renderPlaces } from './pages/Places.jsx';
 import { renderStays } from './pages/Stays.jsx';
 import Transport from './pages/Transport.jsx';
-import { renderBudget } from './pages/Budget.jsx';
+import { getBudgetTotals, renderBudget } from './pages/Budget.jsx';
 import { renderReservations } from './pages/Reservations.jsx';
 import { renderChecklists } from './pages/Checklists.jsx';
 import { renderDocuments } from './pages/Documents.jsx';
@@ -495,15 +497,16 @@ function AppContent() {
   const scheduleEnd = editingTotalDays.current && validDraftDays
     ? addDays(state.trip.startDate, draftDays - 1) : tripEnd;
   const destinationStops = stopDates.filter((stop) => stop.type !== 'flight');
-  const toBudgetCurrency = (item, value) => {
-    const amount = Number(value) || 0;
-    if (!amount) return 0;
-    if (item.currency === state.trip.budgetCurrency) return amount;
-    const rate = Number(item.exchangeRate);
-    return rate > 0 && item.exchangeCurrency === state.trip.budgetCurrency ? amount * rate : 0;
-  };
-  const totalSpend = state.budgets.reduce((sum, item) => sum + toBudgetCurrency(item, item.actual), 0);
-  const totalPlanned = state.budgets.reduce((sum, item) => sum + toBudgetCurrency(item, item.estimated), 0);
+  const budgetTotals = getBudgetTotals(state.budgets);
+  const totalSpend = budgetTotals.actual;
+  const includedMovements = [
+    ...(state.transports || []).filter((item) => item.includeInBudget && !item.linkedBudgetId),
+    ...getPreferredMovements(state.localMovements || []).filter((item) => item.includeInBudget && !item.linkedBudgetId),
+  ];
+  const totalPlanned = budgetTotals.planned + includedMovements.reduce(
+    (sum, item) => sum + getMovementBudgetValue(item, 'BRL', state.trip.travelers?.length || 1),
+    0,
+  );
   const pendingPrep = state.prepTasks.filter((task) => !task.done).length;
   const pendingBookings = state.stays.filter((stay) => stay.status !== 'Reservado').length + state.reservations.filter((item) => item.status !== 'Reservado').length;
   const dateConflicts = useMemo(() => {
@@ -740,6 +743,7 @@ function AppContent() {
         { name: 'status', label: 'Status', type: 'select', options: ['Não confirmado', 'A confirmar', 'Confirmado'] }, { name: 'distance', label: 'Distância (km, se conhecida)', type: 'number', min: '0', step: '0.1' },
         { name: 'duration', label: 'Duração (se conhecida)', placeholder: 'Ex.: 2h 30min' }, { name: 'pricePerPerson', label: 'Valor por pessoa', type: 'number', min: '0', step: '0.01' }, { name: 'price', label: 'Valor total (se conhecido)', type: 'number', min: '0', step: '0.01' }, { name: 'currency', label: 'Moeda', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
         { name: 'exchangeRate', label: 'Taxa manual para BRL', type: 'number', min: '0', step: '0.0001', placeholder: 'Opcional' },
+        { name: 'budgetAmountBrl', label: 'Equivalente total já convertido em reais para o orçamento', type: 'number', min: '0', step: '0.01', visible: (values) => values.currency && values.currency !== 'BRL' && values.includeInBudget },
         { name: 'includeInBudget', label: 'Incluir custo no orçamento geral', type: 'checkbox' }, { name: 'linkedBudgetId', label: 'Vincular a custo já cadastrado', type: 'select', options: [] },
         { name: 'link', label: 'Link ou reserva', type: 'url', wide: true }, { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
       ],
@@ -773,6 +777,7 @@ function AppContent() {
         { name: 'priceTotal', label: 'Custo total (ou calculado para viajantes)', type: 'number', min: '0', step: '0.01' },
         { name: 'currency', label: 'Moeda local', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
         { name: 'exchangeRate', label: 'Taxa manual para BRL', type: 'number', min: '0', step: '0.0001', placeholder: 'Opcional' },
+        { name: 'budgetAmountBrl', label: 'Equivalente total já convertido em reais para o orçamento', type: 'number', min: '0', step: '0.01', visible: (values) => values.currency && values.currency !== 'BRL' && values.includeInBudget },
         { name: 'payment', label: 'Formas de pagamento' },
         { name: 'includeInBudget', label: 'Incluir custo no orçamento geral', type: 'checkbox' },
         { name: 'linkedBudgetId', label: 'Vincular a custo já cadastrado', type: 'select', options: [] },
@@ -786,8 +791,7 @@ function AppContent() {
       title: 'Lançar item no orçamento', fields: [
         { name: 'name', label: 'Descrição', required: true }, { name: 'category', label: 'Categoria', type: 'select', options: ['Hospedagem', 'Transporte', 'Alimentação', 'Passeios', 'Compras', 'Seguro', 'Outros'] },
         { name: 'destination', label: 'Destino' }, { name: 'traveler', label: 'Viajante', type: 'select', options: ['Você', 'Viajante 2', 'Compartilhado'] },
-        { name: 'estimated', label: 'Previsto', type: 'number', min: '0', step: '0.01' }, { name: 'actual', label: 'Realizado', type: 'number', min: '0', step: '0.01' },
-        { name: 'currency', label: 'Moeda original', type: 'select', options: ['BRL', 'EUR', 'GBP', 'CHF', 'USD'], required: true }, { name: 'exchangeRate', label: 'Taxa manual para BRL', type: 'number', min: '0', step: '0.0001', placeholder: 'Opcional' },
+        { name: 'estimated', label: 'Previsto em reais (R$)', type: 'number', min: '0', step: '0.01' }, { name: 'actual', label: 'Realizado em reais (R$)', type: 'number', min: '0', step: '0.01' },
         { name: 'status', label: 'Situação', type: 'select', options: ['Pendente', 'Pago'] }, { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
       ],
     },
@@ -869,9 +873,18 @@ function AppContent() {
       }
       return field;
     });
+    const legacyForeignBudget = kind === 'budget' && item && item.currency !== 'BRL';
+    const resolvedFields = kind === 'budget' && legacyForeignBudget
+      ? fields.flatMap((field) => field.name === 'estimated'
+        ? [
+          { name: 'estimatedBrl', label: 'Equivalente previsto informado em reais (R$)', type: 'number', min: '0', step: '0.01' },
+          { name: 'actualBrl', label: 'Equivalente realizado informado em reais (R$)', type: 'number', min: '0', step: '0.01' },
+        ]
+        : field.name === 'actual' ? [] : [field])
+      : fields;
     setModal({
       ...config,
-      fields,
+      fields: resolvedFields,
       kind,
       item: formItem,
       initialValues: nextInitialValues,
@@ -939,6 +952,9 @@ function AppContent() {
       const id = modal.item?.id || newId();
       const rateChanged = !modal.item || String(modal.item.exchangeRate ?? '') !== String(values.exchangeRate ?? '');
       let storedValues = values;
+      if (modal.kind === 'budget' && (!modal.item || modal.item.currency === 'BRL')) {
+        storedValues = { ...storedValues, currency: 'BRL' };
+      }
       if (['budget', 'transport', 'localMovement'].includes(modal.kind) && values.exchangeRate && rateChanged) {
         storedValues = { ...storedValues, exchangeCurrency: state.trip.budgetCurrency };
       }

@@ -1106,24 +1106,90 @@ describe('funcionalidades locais do planejador', () => {
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops).toHaveLength(1);
   });
 
-  it('AC-ORCAMENTO-01: converte custos somente com a taxa cambial manual informada', async () => {
+  it('AC-ORCAMENTO-01: cria e edita custos em reais e atualiza os totais', async () => {
     const user = userEvent.setup();
     render(<App />);
     await openPage(user, 'Orçamento');
 
     await user.click(screen.getByRole('button', { name: 'Adicionar custo' }));
-    const dialog = screen.getByRole('dialog');
-    await user.type(within(dialog).getByLabelText(/Descrição/), 'Bilhetes');
-    await user.type(within(dialog).getByLabelText('Previsto'), '10');
-    await user.type(within(dialog).getByLabelText('Realizado'), '9');
-    await user.selectOptions(within(dialog).getByLabelText(/Moeda original/), 'EUR');
-    await user.type(within(dialog).getByLabelText('Taxa manual para BRL'), '2');
+    let dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Descrição/), 'Hospedagem');
+    await user.type(within(dialog).getByLabelText('Previsto em reais (R$)'), '12000');
+    expect(within(dialog).queryByLabelText(/moeda|taxa/i)).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
 
-    expect(screen.getByText(/não há cotação em tempo real configurada/i)).toBeTruthy();
-    expect(screen.getByText(/Taxa informada: 1 EUR = 2 BRL/)).toBeTruthy();
-    expect(screen.getByText('R$ 20,00')).toBeTruthy();
-    expect(screen.getByText('R$ 18,00')).toBeTruthy();
+    const savedAfterCreate = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(savedAfterCreate.budgets[0]).toMatchObject({ name: 'Hospedagem', estimated: '12000', currency: 'BRL' });
+    expect(screen.getAllByText(/R\$\s*12\.000,00/).length).toBeGreaterThan(1);
+    expect(/R\$\s*12\.000,00/.test(screen.getByText('Previsto em reais').parentElement.textContent)).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Editar Hospedagem' }));
+    dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Realizado em reais (R$)'), '11800');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+
+    const savedAfterEdit = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(savedAfterEdit.budgets[0]).toMatchObject({ estimated: '12000', actual: '11800', currency: 'BRL' });
+    expect(screen.getAllByText(/R\$\s*11\.800,00/).length).toBeGreaterThan(1);
+    expect(/R\$\s*200,00/.test(screen.getByText('Saldo em reais (previsto − realizado)').parentElement.textContent)).toBe(true);
+  });
+
+  it('AC-ORCAMENTO-06, AC-VISAO-04, AC-NAV-06: preserva registros legados e exibe totais em reais na visão geral', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { budgetCurrency: 'EUR' },
+      budgets: [
+        { id: 'legacy-eur', name: 'Bilhetes antigos', estimated: '100', actual: '80', currency: 'EUR', exchangeRate: '5.2', exchangeCurrency: 'BRL' },
+        { id: 'legacy-rate', name: 'Taxa não é despesa', estimated: '', actual: '', currency: 'BRL', exchangeRate: '12000' },
+        { id: 'legacy-unknown', name: 'Moeda desconhecida', estimated: '25', actual: '10', exchangeRate: '12000' },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Orçamento');
+
+    expect(/R\$\s*0,00/.test(screen.getByText('Previsto em reais').parentElement.textContent)).toBe(true);
+    expect(screen.getByText(/Registro original em EUR/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Editar Bilhetes antigos' }));
+    let dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Previsto original:.*100,00/)).toBeTruthy();
+    expect(within(dialog).getByText(/Taxa registrada: 5.2 BRL/)).toBeTruthy();
+    expect(within(dialog).queryByLabelText(/Taxa manual/i)).toBeNull();
+    await user.type(within(dialog).getByLabelText(/Equivalente previsto informado em reais/), '520');
+    await user.type(within(dialog).getByLabelText(/Equivalente realizado informado em reais/), '416');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+
+    let saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.budgets[0]).toMatchObject({
+      estimated: '100', actual: '80', currency: 'EUR', exchangeRate: '5.2', exchangeCurrency: 'BRL',
+      estimatedBrl: '520', actualBrl: '416',
+    });
+    expect(screen.getAllByText(/R\$\s*520,00/).length).toBeGreaterThan(1);
+    expect(screen.getAllByText(/R\$\s*416,00/).length).toBeGreaterThan(1);
+
+    await user.click(screen.getByRole('button', { name: 'Editar Taxa não é despesa' }));
+    dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Taxa histórica preservada/)).toBeTruthy();
+    expect(within(dialog).getByLabelText('Previsto em reais (R$)').value).toBe('');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.budgets[1]).toMatchObject({ estimated: '', actual: '', currency: 'BRL', exchangeRate: '12000' });
+    expect(/R\$\s*520,00/.test(screen.getByText('Previsto em reais').parentElement.textContent)).toBe(true);
+
+    expect(screen.getByText(/Moeda original não informada/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Editar Moeda desconhecida' }));
+    dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Moeda original não informada/)).toBeTruthy();
+    await user.type(within(dialog).getByLabelText(/Equivalente previsto informado em reais/), '50');
+    await user.type(within(dialog).getByLabelText(/Equivalente realizado informado em reais/), '20');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.budgets[2]).toMatchObject({ estimated: '25', actual: '10', exchangeRate: '12000', estimatedBrl: '50', actualBrl: '20' });
+    expect(saved.budgets[2].currency).toBeUndefined();
+    expect(/R\$\s*570,00/.test(screen.getByText('Previsto em reais').parentElement.textContent)).toBe(true);
+
+    await openPage(user, 'Visão geral');
+    expect(/R\$\s*570,00/.test(screen.getByText('Orçamento previsto').parentElement.textContent)).toBe(true);
+    expect(/R\$\s*436,00/.test(screen.getByText('Gastos registrados').parentElement.textContent)).toBe(true);
   });
 
   it('AC-ORCAMENTO-05: inclui somente o custo preferencial não duplicado no previsto geral', async () => {
@@ -1138,7 +1204,7 @@ describe('funcionalidades locais do planejador', () => {
     const user = userEvent.setup();
     render(<App />);
     await openPage(user, 'Orçamento');
-    const plannedTotal = screen.getByText('Previsto convertido para BRL').closest('div');
+    const plannedTotal = screen.getByText('Previsto em reais').closest('div');
     expect(plannedTotal.textContent).toContain('25,00');
     expect(plannedTotal.textContent).not.toContain('225,00');
   });
