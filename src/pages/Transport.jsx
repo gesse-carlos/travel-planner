@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import RecordCard from '../components/RecordCard.jsx';
 import Empty from '../components/Empty.jsx';
+import MovementMap from '../components/MovementMap.jsx';
 import { currency, fmtDate } from '../lib/format.js';
 import {
   buildGoogleMapsUrl,
@@ -79,9 +80,14 @@ function Transport({
   duplicateTransport,
   invertTransport,
   planTransfer,
+  onUpdatePoints,
+  onSaveRoute,
+  token,
   travelers = 1,
 }) {
   const [tab, setTab] = useState('between');
+  const [selectedId, setSelectedId] = useState(null);
+  const [mapEnabled, setMapEnabled] = useState(false);
   const [filters, setFilters] = useState({ country: '', city: '', date: '', type: '', mode: '', status: '' });
   const allItems = tab === 'between' ? state.transports : (state.localMovements || []);
   const transferSuggestions = useMemo(() => getTransferSuggestions(state), [state.transports, state.stays]);
@@ -143,8 +149,12 @@ function Transport({
       <button type="button" role="tab" aria-selected={tab === 'between'} className={tab === 'between' ? 'active-transport-tab' : ''} onClick={() => setTab('between')}>Transportes entre destinos</button>
       <button type="button" role="tab" aria-selected={tab === 'local'} className={tab === 'local' ? 'active-transport-tab' : ''} onClick={() => setTab('local')}>Deslocamentos locais</button>
     </div>
-    <div className="alert info-alert"><Icon name="info" /><span>Não há serviço de rotas configurado. Distâncias, horários, duração e custos devem ser informados; os links do Google Maps apenas abrem a busca externa e não são uma fonte de estimativa do aplicativo.</span></div>
-    <div className="map-placeholder"><span className="map-icon"><Icon name="pin" size={24} /></span><strong>Mapa não configurado</strong><p>Cadastre os pontos e dados confirmados manualmente. Endereços existentes podem ser sugeridos nos campos de origem e destino.</p></div>
+    {tab === 'between' ? <>
+      <div className="alert info-alert"><Icon name="info" /><span>Para transportes entre destinos, distâncias, horários, duração e custos devem ser informados manualmente.</span></div>
+      <div className="map-placeholder"><span className="map-icon"><Icon name="pin" size={24} /></span><strong>Mapa não configurado</strong><p>O mapa de percursos a pé está disponível em Deslocamentos locais.</p></div>
+    </> : (filteredItems.find((item) => item.id === selectedId)
+      ? <MovementMap key={selectedId} movement={filteredItems.find((item) => item.id === selectedId)} token={token} enabled={mapEnabled} onEnable={() => setMapEnabled(true)} onUpdatePoints={(points) => onUpdatePoints(selectedId, points)} onSaveRoute={(route) => onSaveRoute(selectedId, route)} />
+      : <div className="map-placeholder"><strong>Selecione um deslocamento local</strong><p>Localize os pontos e visualize o percurso de caminhada no mapa.</p></div>)}
     {filtersContent}
     {tab === 'between' ? <>
       <MovementSummary movements={filteredItems} travelers={travelers} />
@@ -200,6 +210,7 @@ function Transport({
           {item.payment && <span>Pagamento: {item.payment}</span>}{item.instructions && <p>{item.instructions}</p>}{item.notes && <p>{item.notes}</p>}
           {item.link && <a href={item.link} target="_blank" rel="noreferrer">Abrir link / reserva</a>}
           {mapUrl && <a href={mapUrl} target="_blank" rel="noreferrer">Ver rota no Google Maps</a>}
+          <button type="button" className="inline-action" aria-pressed={selectedId === item.id} onClick={() => setSelectedId(item.id)}>Ver {title} no mapa</button>
           <div className="directions-alternatives"><strong>Outras alternativas deste trajeto</strong>
             {(state.localMovements || []).filter((alternative) => (alternative.routeKey || alternative.id) === (item.routeKey || item.id) && alternative.id !== item.id).map((alternative) => (
               <span key={alternative.id}>{alternative.mode || 'Meio não informado'} · {alternative.duration || 'Duração não informada'} · {alternative.preferred ? 'Preferencial' : 'Alternativa'}</span>

@@ -53,8 +53,9 @@ describe('deslocamentos centralizados', () => {
     ]);
   });
 
-  it('AC-TRANSPORTE-06: fornece apenas links externos sem inventar distância ou duração', () => {
+  it('AC-TRANSPORTE-06: gera links externos com os locais fornecidos', () => {
     expect(buildGoogleMapsUrl('London Heathrow', 'Hotel London')).toContain('origin=London%20Heathrow');
+    expect(buildGoogleMapsUrl('London Heathrow', 'Hotel London')).toContain('destination=Hotel%20London');
     expect(buildGoogleMapsUrl('', 'Hotel London')).toContain('/search/?api=1&query=Hotel%20London');
   });
 });

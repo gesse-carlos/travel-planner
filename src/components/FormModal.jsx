@@ -66,6 +66,28 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
               : resolvedField.options;
             return <Field key={field.name} field={{ ...resolvedField, options: legacyOption(values[field.name]) }} value={values[field.name]} onChange={setValue} />;
           })}</div>
+        {modal.kind === 'localMovement' && <fieldset className="route-waypoints">
+          <legend>Paradas intermediárias (em ordem)</legend>
+          <p className="muted">Origem e destino são os pontos inicial e final. Você poderá localizar cada ponto no mapa depois de salvar.</p>
+          {(values.waypoints || []).map((point, index) => <div className="waypoint-row" key={index}>
+            <label className="field">Parada {index + 1}
+              <input value={point} list="waypoint-suggestions" required onChange={(event) => {
+                const next = [...values.waypoints];
+                next[index] = event.target.value;
+                setValue('waypoints', next);
+              }} />
+            </label>
+            <button type="button" className="tiny-btn" aria-label={`Subir parada ${index + 1}`} disabled={index === 0} onClick={() => {
+              const next = [...values.waypoints]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; setValue('waypoints', next);
+            }}>↑</button>
+            <button type="button" className="tiny-btn" aria-label={`Descer parada ${index + 1}`} disabled={index === values.waypoints.length - 1} onClick={() => {
+              const next = [...values.waypoints]; [next[index], next[index + 1]] = [next[index + 1], next[index]]; setValue('waypoints', next);
+            }}>↓</button>
+            <button type="button" className="tiny-btn" aria-label={`Remover parada ${index + 1}`} onClick={() => setValue('waypoints', values.waypoints.filter((_, position) => position !== index))}>×</button>
+          </div>)}
+          <datalist id="waypoint-suggestions">{(modal.locationSuggestions || []).map((suggestion) => <option key={suggestion} value={suggestion} />)}</datalist>
+          <button type="button" className="inline-action" disabled={(values.waypoints || []).length >= 48} onClick={() => setValue('waypoints', [...(values.waypoints || []), ''])}>Adicionar parada</button>
+        </fieldset>}
         {modal.kind === 'trip' && <>
           <IconPicker
             label="Ícone da viagem"

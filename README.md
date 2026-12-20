@@ -28,6 +28,16 @@ npm run preview
 
 Para acrescentar uma seção, consulte `src/lib/routes.js`, `src/data/navigation.js`, as telas em `src/pages/` e sua composição em `src/App.jsx`. Os estilos permanecem globais em `src/assets/styles.css`.
 
+## Mapas e percursos a pé
+
+Em **Transportes → Deslocamentos locais**, cadastre origem, destino e até 48 paradas intermediárias em ordem. Selecione o deslocamento, ative os serviços externos e localize cada ponto escolhendo o resultado correto. Para modalidade **A pé**, o cálculo usa a geometria retornada pelo openrouteservice; a distância e a duração são estimativas do serviço, não incluem paradas e não alteram os valores manuais nem o orçamento. Outros meios não têm cálculo automático. Os pontos, coordenadas e último percurso calculado são armazenados no mesmo estado da viagem; alterações nos pontos ou na modalidade invalidam o percurso anterior.
+
+O mapa usa tiles públicos do [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) com atribuição, sem pré-download. Eles são fornecidos em regime best-effort, sem garantia de disponibilidade; respeite cache, Referer e política do serviço. Ao ativar o mapa, o provedor recebe IP e área visualizada; buscas e rotas enviam endereços ou coordenadas ao [openrouteservice](https://openrouteservice.org/). Não envie locais confidenciais. O Nominatim público não é utilizado: sua [política](https://operations.osmfoundation.org/policies/nominatim/) limita o uso agregado e proíbe autocomplete.
+
+Para habilitar busca e roteamento, configure `ORS_API_KEY` **somente no servidor** Vercel, além de `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente da função. A função `/api/route-service` exige uma sessão Supabase válida e usa somente os endpoints de geocodificação e caminhada do openrouteservice. Nunca exponha a chave ORS com prefixo `VITE_`. O acesso de convidados não calcula rotas; o Vite isolado não executa funções Vercel, portanto use um ambiente que execute a função para testar o fluxo completo. Sem configuração, o app informa o erro e mantém os registros manuais utilizáveis.
+
+O serviço hospedado limita rotas a [50 pontos](https://giscience.github.io/openrouteservice/hosted-api-restrictions), além de cotas e termos conforme o plano. Antes de disponibilizar a função, configure limites de requisições e monitoramento no ambiente de hospedagem: autenticação não substitui rate limiting e a função não implementa limite distribuído. Revise as políticas, cotas e privacidade do provedor; para escala, considere instâncias próprias ou um provedor contratado.
+
 ## Configurar Supabase
 
 1. Para desenvolvimento, inicie o Supabase local conforme a seção de testes. O uso de projetos hospedados está sujeito aos limites e preços vigentes do provedor.
