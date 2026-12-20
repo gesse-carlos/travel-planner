@@ -12,11 +12,20 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const tripIconFileRef = useRef(null);
-  const setValue = (name, value) => setValues((current) => ({
-    ...current,
-    [name]: value,
-    ...(name === 'country' ? { city: '' } : {}),
-  }));
+  const setValue = (name, value) => setValues((current) => {
+    const next = {
+      ...current,
+      [name]: value,
+      ...(name === 'country' ? { city: '' } : {}),
+    };
+    if (modal.kind === 'activity' && ['city', 'date'].includes(name)) {
+      const currentSuggestedOrigin = modal.suggestOrigin?.(current) || '';
+      if (!current.departureFrom || current.departureFrom === currentSuggestedOrigin) {
+        next.departureFrom = modal.suggestOrigin?.(next) || '';
+      }
+    }
+    return next;
+  });
   useEffect(() => {
     if (!tripIconFile || typeof URL.createObjectURL !== 'function') {
       setTripIconPreviewUrl(null);
@@ -47,9 +56,11 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
           .filter((field) => !field.visible || field.visible(values))
           .filter((field) => !['stop', 'newStop'].includes(modal.kind) || field.name !== 'checkOut' || values.type === 'destination' || !values.type)
           .map((field) => {
-            const resolvedField = typeof field.options === 'function'
-              ? { ...field, options: field.options(values) }
-              : field;
+            const resolvedField = {
+              ...field,
+              ...(typeof field.options === 'function' ? { options: field.options(values) } : {}),
+              ...(typeof field.suggestions === 'function' ? { suggestions: field.suggestions(values) } : {}),
+            };
             const legacyOption = value => resolvedField.type === 'select' && value && !resolvedField.options?.some(option => (option.value || option) === value)
               ? [{ value, label: value }, ...resolvedField.options]
               : resolvedField.options;
