@@ -1,5 +1,11 @@
 # Progresso do Rota
 
+## Participantes da viagem — 20/12/2026
+
+O contador compartilhado consulta membros efetivos, incluindo proprietário, em vez da lista de viajantes do estado de planejamento. Um popover lista nomes e ícones ou fotos, com fallback para perfis ausentes e erro recuperável; o modo local mantém sua lista própria. A nova RPC limita o acesso a membros e exige a migration correspondente.
+
+Testes unitários e build executados; a integração local não foi executada por ausência de Docker e Supabase CLI. Nenhum ambiente remoto foi usado.
+
 ## Histórico e fotos de perfil — 20/12/2026
 
 O cliente informa quando o schema/cache de histórico ou perfil está ausente,

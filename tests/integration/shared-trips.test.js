@@ -39,6 +39,42 @@ const createTrip = async (client, name = 'Viagem de teste') => {
   return data;
 };
 
+test('AC-VIAJANTES-01: lista apenas membros autorizados, incluindo proprietário e perfil ausente', async () => {
+  const owner = await createTestUser('participants-owner');
+  const member = await createTestUser('participants-member');
+  const outsider = await createTestUser('participants-outsider');
+  const { data: { user: ownerUser } } = await owner.client.auth.getUser();
+  const { data: { user: memberUser } } = await member.client.auth.getUser();
+  const trip = await createTrip(owner.client);
+  const { data: invite, error: inviteError } = await owner.client.rpc('create_trip_invite', { p_trip_id: trip.id, p_email: member.email });
+  assert.ifError(inviteError);
+  const { error: acceptError } = await member.client.rpc('accept_trip_invite', { p_token: invite.token });
+  assert.ifError(acceptError);
+  const { error: nameError } = await member.client.auth.updateUser({ data: { display_name: 'Pessoa convidada' } });
+  assert.ifError(nameError);
+  const { error: pendingError } = await owner.client.rpc('create_trip_invite', { p_trip_id: trip.id, p_email: `pending-${randomUUID()}@example.test` });
+  assert.ifError(pendingError);
+  const { error: profileError } = await owner.client.from('user_profiles').upsert({ user_id: ownerUser.id, icon: 'heart' });
+  assert.ifError(profileError);
+  for (const client of [owner.client, member.client]) {
+    const { data, error } = await client.rpc('get_trip_participants', { p_trip_id: trip.id });
+    assert.ifError(error);
+    assert.equal(data.length, 2);
+    assert.deepEqual(data.map((row) => row.user_id), [ownerUser.id, memberUser.id]);
+    assert.equal(data[0].icon, 'heart');
+    assert.equal(data[1].icon, null);
+    assert.equal(data[0].display_name, 'Usuário sem nome');
+    assert.equal(data[1].display_name, 'Pessoa convidada');
+    assert.deepEqual(Object.keys(data[0]).sort(), ['display_name', 'icon', 'photo_path', 'user_id']);
+  }
+  const { data: denied, error: deniedError } = await outsider.client.rpc('get_trip_participants', { p_trip_id: trip.id });
+  assert.ok(deniedError);
+  assert.equal(denied, null);
+  const anonymous = createClient(apiUrl, publishableKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { error: anonymousError } = await anonymous.rpc('get_trip_participants', { p_trip_id: trip.id });
+  assert.ok(anonymousError);
+});
+
 test('AC-ICONES-01, AC-ICONES-02: perfis pertencem à conta, são visíveis a membros e ícones de viagem são compartilhados', async () => {
   const owner = await createTestUser('icon-owner');
   const member = await createTestUser('icon-member');
