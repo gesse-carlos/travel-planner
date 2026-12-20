@@ -3,32 +3,50 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import FormModal from './FormModal.jsx';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('AC-TRANSPORTE-07: edição de pontos', () => {
-  it('AC-TRANSPORTE-07: envia o contexto da viagem em origem, parada e destino', async () => {
-    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [] }) });
-    vi.stubGlobal('fetch', fetch);
+  it('AC-TRANSPORTE-07: importa pontos, permite revisão e preserva o link', async () => {
+    const save = vi.fn();
     const modal = {
-      kind: 'localMovement', title: 'Editar', item: { country: 'Itália', city: 'Milão', from: '', to: '', waypoints: [''] },
-      tripCountries: ['it', 'ch'], fields: [{ name: 'from', label: 'Origem' }, { name: 'to', label: 'Destino' }],
+      kind: 'localMovement', title: 'Adicionar',
+      fields: [{ name: 'mapsUrl', label: 'Link do Maps', type: 'url' }, { name: 'from', label: 'Origem' }, { name: 'to', label: 'Destino' }],
     };
-    try {
-      render(<FormModal modal={modal} routeToken="token" onSave={() => {}} onClose={() => {}} />);
-      fireEvent.click(screen.getByRole('checkbox', { name: /Buscar lugares/ }));
-      for (const [index, label] of ['Origem', 'Parada 1', 'Destino'].entries()) {
-        const input = screen.getByRole('combobox', { name: label });
-        fireEvent.focus(input);
-        fireEvent.change(input, { target: { value: `Local ${index}` } });
-        await waitFor(() => expect(fetch).toHaveBeenCalledTimes(index + 1));
-        expect(JSON.parse(fetch.mock.calls[index][1].body)).toEqual(expect.objectContaining({
-          city: 'Milão', country: 'Itália', countries: ['it', 'ch'],
-        }));
-        fireEvent.blur(input);
-      }
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    render(<FormModal modal={modal} onSave={save} onClose={() => {}} />);
+    const url = 'https://www.google.com/maps/dir/Torre/Arco/Louvre';
+    fireEvent.change(screen.getByLabelText('Link do Maps'), { target: { value: url } });
+    await waitFor(() => expect(screen.getByLabelText('Origem').value).toBe('Torre'));
+    expect(screen.getByLabelText('Parada 1').value).toBe('Arco');
+    expect(screen.getByLabelText('Destino').value).toBe('Louvre');
+    fireEvent.change(screen.getByLabelText('Parada 1'), { target: { value: 'Arco revisado' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ mapsUrl: url, from: 'Torre', to: 'Louvre', waypoints: ['Arco revisado'] }));
+  });
+
+  it('não substitui pontos já preenchidos sem ação explícita', async () => {
+    const modal = { kind: 'localMovement', title: 'Editar', item: { from: 'Casa', to: 'Hotel' },
+      fields: [{ name: 'mapsUrl', label: 'Link do Maps' }, { name: 'from', label: 'Origem' }, { name: 'to', label: 'Destino' }] };
+    render(<FormModal modal={modal} onSave={() => {}} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Link do Maps'), { target: { value: 'https://www.google.com/maps/dir/A/B' } });
+    await screen.findByRole('button', { name: 'Usar locais identificados' });
+    expect(screen.getByLabelText('Origem').value).toBe('Casa');
+    fireEvent.click(screen.getByRole('button', { name: 'Usar locais identificados' }));
+    expect(screen.getByLabelText('Origem').value).toBe('A');
+  });
+
+  it('mantém o link e aceita pontos manuais quando a consulta falha', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Serviço indisponível. Preencha os pontos manualmente.')));
+    const save = vi.fn();
+    const modal = { kind: 'localMovement', title: 'Adicionar',
+      fields: [{ name: 'mapsUrl', label: 'Link do Maps' }, { name: 'from', label: 'Origem' }, { name: 'to', label: 'Destino' }] };
+    render(<FormModal modal={modal} onSave={save} onClose={() => {}} />);
+    const url = 'https://maps.app.goo.gl/abc';
+    fireEvent.change(screen.getByLabelText('Link do Maps'), { target: { value: url } });
+    expect(await screen.findByText(/Preencha os pontos manualmente/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Origem'), { target: { value: 'Casa' } });
+    fireEvent.change(screen.getByLabelText('Destino'), { target: { value: 'Hotel' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ mapsUrl: url, from: 'Casa', to: 'Hotel' }));
   });
 
   it('mantém coordenadas ao reordenar e invalida apenas o ponto alterado', async () => {
@@ -46,7 +64,7 @@ describe('AC-TRANSPORTE-07: edição de pontos', () => {
     render(<FormModal modal={modal} onSave={save} onClose={() => {}} />);
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Subir parada 2' }));
-    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Destino' }), { target: { value: 'Outro destino' } });
+    fireEvent.change(within(dialog).getByLabelText('Destino'), { target: { value: 'Outro destino' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({
       waypoints: ['Louvre', 'Arco'],

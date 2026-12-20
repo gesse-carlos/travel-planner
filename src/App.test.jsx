@@ -458,7 +458,7 @@ describe('funcionalidades locais do planejador', () => {
     render(<App />);
     await openPage(user, 'Transportes');
 
-    expect(screen.getByText('Mapa não configurado')).toBeTruthy();
+    expect(screen.getByText(/horários, duração e custos devem ser informados manualmente/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Adicionar trecho' }));
     await submitForm(user, { Origem: 'Londres', Destino: 'Paris' });
 
@@ -487,7 +487,7 @@ describe('funcionalidades locais do planejador', () => {
     checkActions('Passeio Paris', [['Preferir', 'Definir como preferencial'], ['Duplicar', 'Duplicar'], ['Inverter', 'Inverter trajeto'], ['Editar', 'Editar'], ['Remover', 'Remover']]);
   });
 
-  it('AC-TRANSPORTE-07: salva paradas ordenadas e seleciona o deslocamento no mapa', async () => {
+  it('AC-TRANSPORTE-07: salva paradas ordenadas e exibe a timeline', async () => {
     const user = userEvent.setup();
     render(<App />);
     await openPage(user, 'Transportes');
@@ -501,8 +501,57 @@ describe('funcionalidades locais do planejador', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Subir parada 2' }));
     await submitForm(user, { 'Origem / endereço': 'Torre', 'Destino / endereço': 'Notre-Dame', Modalidade: 'A pé' });
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements.at(-1).waypoints).toEqual(['Louvre', 'Arco']));
-    await user.click(screen.getByRole('button', { name: 'Ver Torre → Notre-Dame no mapa' }));
-    expect(screen.getByRole('button', { name: 'Editar e selecionar lugares' })).toBeTruthy();
+    const timeline = screen.getByRole('list', { name: 'Pontos do trajeto' });
+    expect(within(timeline).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Torre', 'Louvre', 'Arco', 'Notre-Dame']);
+  });
+
+  it('AC-TRANSPORTE-07: importa link curto e abre o mesmo link salvo', async () => {
+    const url = 'https://maps.app.goo.gl/PTMApeDDLL8pPeud6';
+    const points = ['Torre Eiffel', 'Arco do Triunfo', 'Praça da Concórdia', 'Louvre', 'Notre-Dame'];
+    fetch.mockImplementation((resource) => resource === '/api/maps-link'
+      ? Promise.resolve({ ok: true, json: async () => ({ points }) })
+      : Promise.reject(new Error('API indisponível no teste')));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar deslocamento local' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Link da rota no Google Maps'), { target: { value: url } });
+    await waitFor(() => expect(within(dialog).getByLabelText('Origem / endereço', { exact: false }).value).toBe('Torre Eiffel'));
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    const timeline = await screen.findByRole('list', { name: 'Pontos do trajeto' });
+    expect(within(timeline).getAllByRole('listitem').map((item) => item.textContent)).toEqual(points);
+    expect(screen.getByRole('link', { name: 'Ver rota no Google Maps' }).getAttribute('href')).toBe(url);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements.at(-1)).toMatchObject({
+      mapsUrl: url, from: points[0], to: points.at(-1), waypoints: points.slice(1, -1),
+    });
+    await user.click(screen.getByRole('button', { name: 'Inverter Torre Eiffel → Notre-Dame' }));
+    expect(within(screen.getByRole('dialog')).getByLabelText('Link da rota no Google Maps').value).toBe('');
+  });
+
+  it('AC-ROTEIRO-02: reconhece trecho intermediário e não atribui custo total à etapa', async () => {
+    const url = 'https://maps.app.goo.gl/PTMApeDDLL8pPeud6';
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 1 },
+      stays: [{ id: 'hotel', name: 'Hotel', city: 'Paris', checkIn: '2027-11-26', checkOut: '2027-11-27' }],
+      activities: [
+        { id: 'a', name: 'Torre', city: 'Paris', date: '2027-11-26', order: 0 },
+        { id: 'b', name: 'Louvre', city: 'Paris', date: '2027-11-26', order: 1 },
+      ],
+      localMovements: [{ id: 'rota', from: 'Hotel', to: 'Louvre', waypoints: ['Torre'], mapsUrl: url, priceTotal: '25', duration: '90 min', preferred: true }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Roteiro diário');
+    const legs = document.querySelectorAll('.day-movement-leg');
+    expect(legs[0].textContent).toContain('Trecho de uma rota cadastrada');
+    expect(legs[1].textContent).toContain('Trecho de uma rota cadastrada');
+    expect(legs[0].textContent).not.toContain('90 min');
+    expect(legs[0].textContent).not.toContain('25');
+    await user.click(within(legs[0]).getByLabelText('Como chegar de Hotel a Torre'));
+    expect(within(legs[0]).getByRole('link', { name: 'Ver rota no Google Maps' }).getAttribute('href')).toBe(url);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements).toHaveLength(1);
   });
 
   it('AC-TRANSPORTE-07: adapta campos à modalidade e preserva dados ocultos ao editar', async () => {
