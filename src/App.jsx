@@ -22,6 +22,8 @@ import AllocationModal from './components/AllocationModal.jsx';
 import TripPrintDocument from './components/TripPrintDocument.jsx';
 import ThemeControl from './components/ThemeControl.jsx';
 import TripChangeHistory from './components/TripChangeHistory.jsx';
+import ProfileIconDialog from './components/ProfileIconDialog.jsx';
+import { ChosenIcon, profileIcons, tripIcons } from './components/IconPicker.jsx';
 import Itinerary from './pages/Itinerary.jsx';
 import { renderSchedule } from './pages/Schedule.jsx';
 import { renderOverview } from './pages/Overview.jsx';
@@ -75,6 +77,10 @@ function AppContent() {
   const [desiredEnd, setDesiredEnd] = useState('');
   const [mobileNav, setMobileNav] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
+  const [profileIconsByUser, setProfileIconsByUser] = useState({});
+  const [profileError, setProfileError] = useState('');
+  const [profileRetry, setProfileRetry] = useState(0);
 
   useEffect(() => {
     const preparePrint = () => flushSync(() => setPrinting(true));
@@ -118,6 +124,32 @@ function AppContent() {
   useEffect(() => { document.title = getPageTitle(page); }, [page]);
 
   useEffect(() => { stateRef.current = state; }, [state]);
+
+  useEffect(() => {
+    if (!supabase || !authSession?.user?.id || !cloudReady) {
+      setProfileIconsByUser({});
+      return undefined;
+    }
+    let active = true;
+    const loadProfiles = async () => {
+      const { data, error } = await supabase.from('user_profiles').select('user_id, icon');
+      if (error) throw error;
+      if (active) {
+        setProfileIconsByUser(Object.fromEntries((data || []).map((profile) => [profile.user_id, profile.icon])));
+        setProfileError('');
+      }
+    };
+    loadProfiles().catch((error) => { if (active) setProfileError(`Não foi possível carregar os ícones de perfil: ${error.message}`); });
+    return () => { active = false; };
+  }, [authSession?.user?.id, cloudReady, cloudTripId, cloudVersion, profileRetry]);
+
+  const saveProfileIcon = async (icon) => {
+    const userId = authSession.user.id;
+    const { error } = await supabase.from('user_profiles').upsert({ user_id: userId, icon: icon || null });
+    if (error) throw error;
+    setProfileIconsByUser((current) => ({ ...current, [userId]: icon }));
+    setProfileError('');
+  };
 
   useEffect(() => {
     if (authSession && !guestMode) return;
@@ -664,7 +696,7 @@ function AppContent() {
   };
   const saveForm = (values) => {
     if (modal.kind === 'trip') {
-      updateTrip({ name: values.name });
+      updateTrip({ name: values.name, icon: values.icon || '' });
       setModal(null);
       return;
     }
@@ -877,7 +909,7 @@ function AppContent() {
   const exportPdf = () => window.print();
 
   const renderSchedulePage = () => renderSchedule({ state, totalDaysDraft, changeTotalDays, commitTotalDays, tripEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, updateTrip, askAllocation, reorderStop, openForm, removeStop });
-  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady });
+  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId: authSession?.user?.id, profileIconsByUser });
   const renderPlacesPage = () => renderPlaces({ state, setState, openForm, removeItem });
   const renderStaysPage = () => renderStays({ state, stopDates, dateConflicts, openForm, removeItem, updateStayDates, destinationStops });
   const renderTransportPage = () => renderTransport({ state, openForm, removeItem });
@@ -929,13 +961,14 @@ function AppContent() {
       <div className="brand"><img className="brand-mark" src="/rota-mark.svg" alt="" /><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
       {cloudReady && authSession
         ? <button className="trip-switcher" type="button" onClick={() => setTripManagerOpen(true)} aria-label={`Gerenciar viagens. Atual: ${state.trip.name}`}>
-          <span className="trip-avatar">{state.trip.name.slice(0, 1).toUpperCase()}</span><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span>
+          <ChosenIcon value={state.trip.icon} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span>
         </button>
-        : <div className="trip-switcher"><span className="trip-avatar">{state.trip.name.slice(0, 1).toUpperCase()}</span><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div></div>}
+        : <div className="trip-switcher"><ChosenIcon value={state.trip.icon} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div></div>}
       <p className="nav-caption">PLANEJAMENTO</p><NavContent page={page} onSelect={(nextPage) => { setPage(nextPage); setMobileNav(false); }} />
       <div className="sidebar-bottom">
         <div className="local-save"><span className="save-dot" /><div><strong>{cloudReady ? 'Salvo na viagem compartilhada' : 'Salvo neste dispositivo'}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
-        <div className="profile"><span className="profile-avatar">{authSession?.user?.email?.slice(0, 1).toUpperCase() || 'V'}</span><div><strong>{authSession?.user?.email || 'Viajante'}</strong><small>{cloudReady ? (isTripOwner ? 'Proprietário da viagem' : 'Membro da viagem') : 'Planejamento local'}</small></div>
+        <div className="profile"><ChosenIcon value={profileIconsByUser[authSession?.user?.id]} options={profileIcons} fallback={authSession?.user?.email?.slice(0, 1).toUpperCase() || 'V'} className="profile-avatar" /><div><strong>{authSession?.user?.email || 'Viajante'}</strong><small>{cloudReady ? (isTripOwner ? 'Proprietário da viagem' : 'Membro da viagem') : 'Planejamento local'}</small></div>
+          {authSession && cloudReady && <button className="icon-btn" title="Alterar ícone do perfil" aria-label="Alterar ícone do perfil" onClick={() => setProfileDialogOpen(true)}><Icon name="edit" size={17} /></button>}
           {cloudReady && isTripOwner && <button className="icon-btn" title="Convidar colaborador" aria-label="Convidar colaborador" onClick={() => setInviteModal(true)}><Icon name="users" size={17} /></button>}
           {authSession && <button className="icon-btn" title="Sair da conta" aria-label="Sair da conta" onClick={signOut}><Icon name="logout" size={17} /></button>}
           {!authSession && cloudConfigured && guestMode && <button className="small-primary" onClick={() => setGuestMode(false)}>Entrar</button>}
@@ -946,6 +979,7 @@ function AppContent() {
     <main className="main-area">
       <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><div className="breadcrumbs">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span>›</span><strong>{state.trip.name}</strong><span>›</span><b>{activeNav?.label}</b></div><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : notice || 'Salvo neste dispositivo'}</span>{cloudReady && <TripChangeHistory key={cloudTripId} supabase={supabase} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
       <div className="page-content">
+        {profileError && <div className="alert warning" role="status">{profileError} <button type="button" onClick={() => setProfileRetry((value) => value + 1)}>Tentar novamente</button></div>}
         {cloudError && <div className="alert warning cloud-alert" role="status"><Icon name="info" /><div><strong>Sincronização indisponível</strong><p>{cloudError}</p><button className="button secondary" onClick={retryCloudSave}>Tentar sincronizar novamente</button></div></div>}
         {syncConflict && <div className="alert warning cloud-alert conflict-banner" role="alert"><Icon name="info" /><div><strong>Outra pessoa salvou alterações nesta viagem.</strong><p>Para evitar sobrescrever os dados, suas mudanças ficaram preservadas neste navegador. Baixe uma cópia antes de recarregar a versão compartilhada.</p><div className="conflict-actions"><button className="button secondary" onClick={downloadConflictCopy}>Baixar minha cópia</button><button className="button primary" onClick={reloadSharedTrip}>Recarregar versão compartilhada</button></div></div></div>}
         {page !== 'overview' && <div className="page-heading"><div><p className="eyebrow">{page === 'schedule' ? 'DATAS E DESTINOS' : 'SUA VIAGEM'}</p><h1>{activeNav?.label}</h1></div><div className="heading-date"><Icon name="calendar" size={16} /> {fmtDate(state.trip.startDate, { day: '2-digit', month: 'short', year: 'numeric' })} – {fmtDate(tripEnd, { day: '2-digit', month: 'short', year: 'numeric' })}</div></div>}
@@ -957,8 +991,9 @@ function AppContent() {
     {modal?.kind === 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={saveNewStop} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}
+    {profileDialogOpen && <ProfileIconDialog value={profileIconsByUser[authSession.user.id]} onSave={saveProfileIcon} onClose={() => setProfileDialogOpen(false)} />}
     {tripManagerOpen && <TripManagerDialog
-      trips={cloudTrips}
+      trips={cloudTrips.map((trip) => trip.id === cloudTripId ? { ...trip, name: state.trip.name, state } : trip)}
       activeTripId={cloudTripId}
       userId={authSession?.user?.id}
       inviteToken={inviteTokenInUrl}

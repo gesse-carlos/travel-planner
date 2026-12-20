@@ -18,6 +18,8 @@ O aplicativo oferece visão geral, cronograma, roteiro diário, lugares e ativid
 - **AC-NAV-02 — Histórico e menu móvel:** voltar/avançar atualiza a seção; selecionar uma opção fecha o menu móvel. **Verificação manual:** requer navegador em larguras desktop e móvel.
 - **AC-NAV-03 — Identidade da aba:** o favicon usa o mesmo símbolo da marca do painel; o título identifica a seção em acesso direto, navegação interna e histórico, com visão geral como fallback para rota desconhecida. **Automatizado:** `src/App.test.jsx` e `src/lib/routes.test.js`.
 - **AC-TEMA-01 — Tema da interface:** alternância acessível entre claro e escuro, disponível também nas telas de acesso; escolha salva neste navegador separadamente da viagem. Sem escolha válida, usa e acompanha a preferência do sistema; falha ao salvar é informada. O PDF conserva a apresentação clara. **Automatizado:** `src/components/ThemeControl.test.jsx`; **verificação visual manual:** contraste e impressão nas telas e larguras suportadas.
+- **AC-ICONES-01 — Ícone da conta:** usuário autenticado escolhe com prévia um ícone integrado ou padrão; escolha pertence à conta e é exibida no perfil e nas novas notas compartilhadas do autor. Perfis antigos, notas sem autor e ícones desconhecidos usam fallback; alterações de outros perfis são carregadas ao reabrir a viagem ou atualizar sua versão. Somente a própria conta escreve e integrantes de viagem comum podem ler. **Automatizado:** `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
+- **AC-ICONES-02 — Ícone da viagem:** edição acessível com prévia e escolha padrão; ícone integra o estado local ou compartilhado e aparece na identificação e seleção da viagem, preservando fallback para dados antigos. **Automatizado:** `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
 
 ### Dados locais e visão geral
 
@@ -131,6 +133,8 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 | AC-CLOUD-04 | `src/lib/asyncTimer.test.js` |
 | AC-HIST-01 | `src/components/TripChangeHistory.test.jsx` |
 | AC-HIST-02 | `tests/integration/shared-trips.test.js` |
+| AC-ICONES-01 | `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `tests/integration/shared-trips.test.js` |
+| AC-ICONES-02 | `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `tests/integration/shared-trips.test.js` |
 | AC-AUTH-01 | `src/AuthPanel.test.jsx` |
 | AC-BD-01, AC-BD-02, AC-BD-03, AC-BD-04 | `tests/integration/shared-trips.test.js` |
 | AC-GESTAO-01, AC-GESTAO-02, AC-GESTAO-04 | `src/TripManager.test.jsx`; `src/lib/tripManagement.test.js`; `supabase/tests/shared_trip_deletion.test.sql` |

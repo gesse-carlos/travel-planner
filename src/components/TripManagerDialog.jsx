@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Icon from './Icon.jsx';
+import { ChosenIcon, tripIcons } from './IconPicker.jsx';
 
 function TripManagerDialog({ trips, activeTripId, userId, inviteToken, blockedReason, onClose, onSelectTrip, onCreate, onAcceptInvite, onDeleteTrip }) {
   const [name, setName] = useState('Minha viagem');
@@ -63,6 +64,7 @@ function TripManagerDialog({ trips, activeTripId, userId, inviteToken, blockedRe
           const isActive = trip.id === activeTripId;
           const isOwner = trip.owner_id === userId;
           return <article className={`managed-trip ${isActive ? 'managed-trip-active' : ''}`} key={trip.id}>
+            <ChosenIcon value={trip.state?.trip?.icon} options={tripIcons} fallback={trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" />
             <div className="managed-trip-info"><strong>{trip.name}</strong><small>{isOwner ? 'Proprietário' : 'Membro'}{isActive ? ' · aberta' : ''}</small></div>
             <div className="managed-trip-actions">
               <button className="button secondary" type="button" disabled={busy || Boolean(deletingTripId) || isActive} onClick={() => selectTrip(trip.id)}>{isActive ? 'Aberta' : 'Abrir'}</button>
