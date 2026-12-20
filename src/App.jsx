@@ -730,12 +730,26 @@ function AppContent() {
     },
     localMovement: {
       title: 'Adicionar deslocamento local', fields: [
-        { name: 'from', label: 'Origem / endereço', required: true }, { name: 'to', label: 'Destino / endereço', required: true },
         { name: 'category', label: 'Tipo de deslocamento', type: 'select', options: ['Aeroporto → hospedagem', 'Estação → hospedagem', 'Hospedagem → atividade', 'Atividade → atividade', 'Atividade → hospedagem', 'Hospedagem → aeroporto', 'Hospedagem → estação', 'Personalizado'] },
-        { name: 'city', label: 'Cidade' }, { name: 'country', label: 'País' }, { name: 'date', label: 'Data', type: 'date' },
+        { name: 'country', label: 'País', type: 'select', options: (values, locations = europeanLocations) => {
+          const names = [...locations.countries.map((country) => country.name), ...[...state.stops, ...state.stays, ...state.activities, ...state.localMovements].map((item) => item.country).filter(Boolean)];
+          return [...new Set(names)].map((name) => ({ value: name, label: name }));
+        } },
+        { name: 'city', label: 'Cidade', type: 'select', options: (values, locations = europeanLocations) => {
+          const code = getCountryCode(values.country);
+          const registered = [...state.stops, ...state.stays, ...state.activities, ...state.localMovements]
+            .filter((item) => item.country && (getCountryCode(item.country) || item.country) === (code || values.country))
+            .map((item) => item.city).filter(Boolean);
+          return [...new Set([...(locations.cities[code] || []), ...registered])].map((city) => ({ value: city, label: city }));
+        } },
+        { name: 'from', label: 'Origem / endereço', required: true }, { name: 'to', label: 'Destino / endereço', required: true },
+        { name: 'date', label: 'Data', type: 'date' },
         { name: 'mode', label: 'Modalidade', type: 'select', options: ['A pé', 'Metrô', 'Ônibus', 'Trem', 'Avião', 'Carro', 'Táxi / aplicativo', 'Bicicleta', 'Outro'] },
-        { name: 'boardingPoint', label: 'Ponto de embarque' }, { name: 'arrivalPoint', label: 'Ponto de desembarque' },
-        { name: 'lines', label: 'Linhas de metrô / trem / ônibus' }, { name: 'transfers', label: 'Baldeações' }, { name: 'walking', label: 'Trechos a pé' },
+        { name: 'boardingPoint', label: 'Ponto de embarque', visible: (values) => ['Metrô', 'Ônibus', 'Trem', 'Avião', 'Outro'].includes(values.mode) },
+        { name: 'arrivalPoint', label: 'Ponto de desembarque', visible: (values) => ['Metrô', 'Ônibus', 'Trem', 'Avião', 'Outro'].includes(values.mode) },
+        { name: 'lines', label: 'Linhas de metrô / trem / ônibus', visible: (values) => ['Metrô', 'Ônibus', 'Trem', 'Outro'].includes(values.mode) },
+        { name: 'transfers', label: 'Baldeações', visible: (values) => ['Metrô', 'Ônibus', 'Trem', 'Avião', 'Outro'].includes(values.mode) },
+        { name: 'walking', label: 'Trechos a pé', visible: (values) => ['Metrô', 'Ônibus', 'Trem', 'Avião', 'Outro'].includes(values.mode) },
         { name: 'distance', label: 'Distância (km informados)', type: 'number', min: '0', step: '0.1' },
         { name: 'duration', label: 'Duração informada', placeholder: 'Ex.: 25 min' },
         { name: 'pricePerPerson', label: 'Custo por pessoa', type: 'number', min: '0', step: '0.01' },
@@ -807,7 +821,7 @@ function AppContent() {
       const code = getCountryCode(formItem.country);
       formItem = { ...formItem, country: code || formItem.country };
     }
-    if (['activity', 'stay', 'stop'].includes(kind)) {
+    if (['activity', 'stay', 'stop', 'localMovement'].includes(kind)) {
       ensureEuropeanLocations().then((locations) => setEuropeanLocations(locations));
     }
     const suggestedOrigin = (values) => getStayLocation(getSuggestedStay(state.stays, values));
@@ -1393,7 +1407,7 @@ function AppContent() {
       </div>
     </main>
     {taskGroup && <ChecklistTaskModal onClose={() => setTaskGroup(null)} onSave={addTask} />}
-    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} routeToken={authSession?.access_token} />}
+    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} routeToken={authSession?.access_token} locations={europeanLocations} />}
     {modal?.kind === 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={saveNewStop} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}

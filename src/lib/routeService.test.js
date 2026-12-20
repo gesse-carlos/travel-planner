@@ -56,6 +56,58 @@ describe('AC-TRANSPORTE-07: acesso ao serviço de rotas', () => {
     expect(res.status).toHaveBeenCalledWith(200);
   });
 
+  it('adapta termos em português, usa a cidade e conserva resultados originais sem duplicá-los', async () => {
+    vi.stubEnv('ORS_API_KEY', 'private');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://example.test');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'public');
+    getUser.mockResolvedValue({ data: { user: { id: 'user' } }, error: null });
+    const feature = { properties: { label: 'Tour Eiffel, Paris, France' }, geometry: { coordinates: [2.29, 48.85] } };
+    const other = { properties: { label: 'Torre Eiffel, Bolivia' }, geometry: { coordinates: [-65, -19] } };
+    const fetch = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ features: [feature] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ features: [feature, other] }) });
+    vi.stubGlobal('fetch', fetch);
+    const res = response();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer session' }, body: { operation: 'autocomplete', query: 'torre eiffel', city: 'Paris' } }, res);
+    const first = new URL(fetch.mock.calls[0][0]);
+    expect(first.pathname).toBe('/pelias/v1/search');
+    expect(first.searchParams.get('text')).toBe('eiffel Paris');
+    expect(new URL(fetch.mock.calls[1][0]).searchParams.get('text')).toBe('torre eiffel');
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ features: [feature, other] }));
+  });
+
+  it('busca nomes parciais no contexto selecionado e mantém a consulta original', async () => {
+    vi.stubEnv('ORS_API_KEY', 'private');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://example.test');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'public');
+    getUser.mockResolvedValue({ data: { user: { id: 'user' } }, error: null });
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [] }) });
+    vi.stubGlobal('fetch', fetch);
+    const res = response();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer session' }, body: { operation: 'autocomplete', query: 'notre-dame', city: 'Paris' } }, res);
+    expect(new URL(fetch.mock.calls[0][0]).searchParams.get('text')).toBe('notre-dame Paris');
+    expect(new URL(fetch.mock.calls[1][0]).searchParams.get('text')).toBe('notre-dame');
+  });
+
+  it('adapta torre eiffel com ou sem cidade informada na consulta', async () => {
+    vi.stubEnv('ORS_API_KEY', 'private');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://example.test');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'public');
+    getUser.mockResolvedValue({ data: { user: { id: 'user' } }, error: null });
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [] }) });
+    vi.stubGlobal('fetch', fetch);
+    for (const [query, expected, endpoint] of [
+      ['torre eiffel', 'eiffel', '/pelias/v1/autocomplete'],
+      ['torre eiffel paris', 'eiffel paris', '/pelias/v1/search'],
+    ]) {
+      fetch.mockClear();
+      await handler({ method: 'POST', headers: { authorization: 'Bearer session' }, body: { operation: 'autocomplete', query } }, response());
+      const url = new URL(fetch.mock.calls[0][0]);
+      expect(url.pathname).toBe(endpoint);
+      expect(url.searchParams.get('text')).toBe(expected);
+    }
+  });
+
   it('consulta perfil a pé com chave apenas no servidor e informa limite do provedor', async () => {
     vi.stubEnv('ORS_API_KEY', 'private');
     vi.stubEnv('VITE_SUPABASE_URL', 'https://example.test');
