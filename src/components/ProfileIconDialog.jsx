@@ -21,12 +21,18 @@ function ProfileIconForm({ value, onSave, onClose }) {
     finally { setBusy(false); }
   };
   return <form onSubmit={save}>
-    <label htmlFor="profile-display-name">Nome de exibição</label>
-    <input id="profile-display-name" value={displayName} maxLength={120} onChange={(event) => setDisplayName(event.target.value)} />
+    <div className="field profile-field">
+      <label htmlFor="profile-display-name">Nome de exibição</label>
+      <input id="profile-display-name" value={displayName} maxLength={120} onChange={(event) => setDisplayName(event.target.value)} />
+    </div>
     <IconPicker label="Escolha seu ícone de perfil" value={photo || useExistingPhoto ? null : icon} onChange={(next) => { setIcon(next); setPhoto(null); setUseExistingPhoto(false); if (fileRef.current) fileRef.current.value = ''; }} options={profileIcons} showPreview={!photo && !useExistingPhoto} />
-    <label htmlFor="profile-photo">Ou escolha uma foto (JPEG, PNG ou WebP, até {PROFILE_PHOTO_MAX_SIZE / 1024 / 1024} MiB)</label>
-    <input ref={fileRef} id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.target.files?.[0]; if (file) { setPhoto(file); setUseExistingPhoto(false); } }} />
-    {(photo || useExistingPhoto) && <p>{photo ? `Foto selecionada: ${photo.name}` : 'Foto atual selecionada'}</p>}
+    <div className="field profile-field">
+      <label htmlFor="profile-photo">Ou escolha uma foto (JPEG, PNG ou WebP, até {PROFILE_PHOTO_MAX_SIZE / 1024 / 1024} MiB)</label>
+      <div className="profile-photo-control">
+        <span className="profile-photo-button"><span aria-hidden="true">Escolher foto</span><input ref={fileRef} id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="profile-photo-status" onChange={(event) => { const file = event.target.files?.[0]; if (file) { setPhoto(file); setUseExistingPhoto(false); } }} /></span>
+        <span id="profile-photo-status" className="profile-photo-status" aria-live="polite">{photo ? `Foto selecionada: ${photo.name}` : useExistingPhoto ? 'Foto atual selecionada' : 'Nenhum arquivo selecionado'}</span>
+      </div>
+    </div>
     {error && <p className="auth-error" role="alert">{error}</p>}
     <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose} disabled={busy}>Cancelar</button><button type="submit" className="button primary" disabled={busy}>{busy ? 'Salvando...' : 'Salvar perfil'}</button></div>
   </form>;

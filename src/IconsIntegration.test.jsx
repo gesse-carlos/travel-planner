@@ -156,17 +156,36 @@ it('AC-NOME-01: edita e persiste o nome sem remover a foto, e o recupera ao reab
     ? { select: vi.fn().mockImplementation(async () => ({ data: [profile], error: null })), upsert }
     : original(table));
   const user = userEvent.setup();
-  render(<App />);
+  const { unmount } = render(<App />);
   await user.click(await screen.findByRole('button', { name: 'Editar perfil' }));
   const name = await screen.findByLabelText('Nome de exibição');
   await waitFor(() => expect(name.value).toBe('Anterior'));
+  const summary = screen.getByRole('button', { name: 'Editar perfil' }).closest('.profile').querySelector('.profile-details strong');
+  expect(summary.textContent).toBe('Anterior');
+  expect(summary.title).toBe('Anterior');
   await user.clear(name);
   await user.type(name, '  Marina  ');
   await user.click(screen.getByRole('button', { name: 'Salvar perfil' }));
   await waitFor(() => expect(upsert).toHaveBeenCalledWith({ user_id: 'me', icon: null, photo_path: 'me/photo.png', display_name: 'Marina' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(summary.textContent).toBe('Marina');
+  expect(summary.title).toBe('Marina');
   await user.click(screen.getByRole('button', { name: 'Editar perfil' }));
   expect(screen.getByLabelText('Nome de exibição').value).toBe('Marina');
+  unmount();
+  render(<App />);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Editar perfil' }).closest('.profile').querySelector('.profile-details strong').textContent).toBe('Marina'));
+});
+
+it('AC-PERFIL-01: usa email apenas quando o nome do perfil está ausente ou em branco', async () => {
+  const original = client.from.getMockImplementation();
+  client.from.mockImplementation((table) => table === 'user_profiles'
+    ? { select: vi.fn().mockResolvedValue({ data: [{ user_id: 'me', display_name: '   ' }], error: null }) }
+    : original(table));
+  render(<App />);
+  const profile = (await screen.findByRole('button', { name: 'Editar perfil' })).closest('.profile');
+  await waitFor(() => expect(profile.querySelector('.profile-details strong').textContent).toBe('me@example.test'));
+  expect(profile.querySelector('.profile-details strong').title).toBe('me@example.test');
 });
 
 it('AC-NOME-01: informa falha de salvamento sem fechar ou perder o nome digitado', async () => {
