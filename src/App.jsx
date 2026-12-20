@@ -375,7 +375,7 @@ function App() {
     const conflicts = [];
     for (const stay of state.stays) {
       if (!stay.checkIn || !stay.checkOut) continue;
-      const candidates = stopDates.filter((item) => item.type !== 'flight' && ([item.city, item.name].some((place) => place?.toLowerCase() === stay.city?.toLowerCase()) || countryMatches(item, stay.country)));
+      const candidates = stopDates.filter((item) => item.type !== 'flight' && item.type !== 'day-trip' && ([item.city, item.name].some((place) => place?.toLowerCase() === stay.city?.toLowerCase()) || countryMatches(item, stay.country)));
       const stop = candidates.find((item) => [item.city, item.name].some((place) => place?.toLowerCase() === stay.city?.toLowerCase())) || candidates[0];
       if (!stop && stay.city) conflicts.push(`${stay.name}: cidade ${stay.city} não corresponde a uma etapa atual do cronograma.`);
       else if (stop && (stay.checkIn < stop.start || stay.checkOut > addDays(stop.end, 1))) conflicts.push(`${stay.name}: estadia ${fmtDate(stay.checkIn)}–${fmtDate(stay.checkOut)} fora das datas de ${stop.city}.`);
@@ -616,7 +616,7 @@ function App() {
       title: 'Editar etapa', fields: [
         { name: 'name', label: 'Nome da etapa', required: true }, { name: 'city', label: 'Cidade ou trecho' },
         { name: 'country', label: 'País', type: 'select', options: [{ value: 'uk', label: 'Reino Unido' }, { value: 'fr', label: 'França' }, { value: 'nl', label: 'Países Baixos' }, { value: 'ch', label: 'Suíça' }, { value: 'it', label: 'Itália' }, { value: 'flight', label: 'Transporte / voo' }] },
-        { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }] },
+        { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }, { value: 'day-trip', label: 'Bate-volta' }] },
         { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
         { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true },
       ],
@@ -681,13 +681,14 @@ function App() {
       return { days: 1, type: 'destination', country: 'it', startDate, endDate: startDate };
     })(), fields: [
       { name: 'name', label: 'Nome da etapa', required: true }, { name: 'city', label: 'Cidade ou trecho' }, { name: 'country', label: 'País', type: 'select', options: [{ value: 'uk', label: 'Reino Unido' }, { value: 'fr', label: 'França' }, { value: 'nl', label: 'Países Baixos' }, { value: 'ch', label: 'Suíça' }, { value: 'it', label: 'Itália' }, { value: 'flight', label: 'Transporte / voo' }] },
-      { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }] },
+      { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }, { value: 'day-trip', label: 'Bate-volta' }] },
       { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
     ],
   });
   const saveNewStop = (values) => {
     const days = Math.max(1, Number(values.days) || 1);
     if (!isValidStopDateRange(values.startDate, values.endDate)) return addNotice('Informe datas válidas e uma data final igual ou posterior à inicial.');
+    if (values.type === 'day-trip' && (days !== 1 || values.startDate !== values.endDate)) return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
     if (days > getMaxAllocatedDays(values.startDate, values.endDate, values.type || 'destination')) {
       return addNotice('A alocação não pode exceder os dias visíveis entre as datas da etapa.');
     }
@@ -706,6 +707,7 @@ function App() {
     const days = Number(values.days);
     if (!Number.isInteger(days) || days < 1) return addNotice('Informe pelo menos um dia alocado.');
     if (!isValidStopDateRange(values.startDate, values.endDate)) return addNotice('Informe datas válidas e uma data final igual ou posterior à inicial.');
+    if (values.type === 'day-trip' && (days !== 1 || values.startDate !== values.endDate)) return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
     if (days > getMaxAllocatedDays(values.startDate, values.endDate, values.type || 'destination')) {
       return addNotice('A alocação não pode exceder os dias visíveis entre as datas da etapa.');
     }
@@ -728,6 +730,7 @@ function App() {
     setState((current) => ({ ...current, stays: current.stays.map((item) => item.id === stay.id ? { ...item, checkIn: stop.start, checkOut, nights: stop.days } : item) }));
   };
   const askAllocation = (stop, change) => {
+    if (stop.type === 'day-trip') return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
     if (change < 0 && stop.days <= 1) return addNotice('Cada etapa precisa manter ao menos 1 dia.');
     if (change > 0 && balance <= 0) return setAllocation({ stopId: stop.id, amount: 1, mode: 'transfer' });
     const requestedDays = Number(stop.days) + change;

@@ -137,3 +137,17 @@ registre data, resultado e estado de integração, branch/PR, validação realiz
 e limitações, além do próximo passo. Reconfirme estados antes de registrá-los;
 identifique dúvidas como não verificadas. Não inclua segredos, credenciais,
 chaves ou valores sensíveis de configuração.
+
+## Camada de bate-volta — 19/12/2026
+
+Branch `gesse-carlos-adicionar-etapa-bate-volta`, baseada na branch do PR #13,
+aberto contra `main` na verificação desta camada. O novo tipo é criado, exibido
+e editado no cronograma, persiste no estado e exige um dia, com ida e retorno
+na mesma data; não cria sugestão de hospedagem. Ele ocupa um dia na distribuição
+existente e pode compartilhar data com outra etapa. Deslocamentos consecutivos
+mantêm ida e retorno no mesmo dia.
+
+Critério **AC-CRONO-06**: `src/App.test.jsx` e `src/lib/stops.test.js`.
+Validação local: `npm test` (63 testes) e `npm run build` aprovados. Não houve
+acesso ou alteração de serviços ou dados de produção. Próximo passo: revisar
+o PR desta camada e integrar a cadeia na ordem, sem merge automático.
