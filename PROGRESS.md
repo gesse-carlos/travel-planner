@@ -1,5 +1,16 @@
 # Progresso do Rota
 
+## Perfil visível em telas baixas — 20/12/2026
+
+A barra lateral usa a altura dinâmica da janela; perfil e seletor de viagem
+permanecem no alto, e somente a lista de navegação rola, inclusive no menu móvel.
+O critério **AC-NAV-04** cobre a estrutura, ações do menu e o contrato de rolagem.
+Capturas no navegador em tema claro e escuro, a 1280 × 720 e com a barra lateral
+reduzida para 560 px, confirmam o perfil fixo e o acesso ao último item da
+navegação por rolagem independente. `npm test` (102 testes) e `npm run build`
+aprovados; navegação móvel também é coberta pelo teste de abrir, selecionar e
+fechar o menu.
+
 ## Participantes da viagem — 20/12/2026
 
 O contador compartilhado consulta membros efetivos, incluindo proprietário, em vez da lista de viajantes do estado de planejamento. Um popover lista nomes e ícones ou fotos, com fallback para perfis ausentes e erro recuperável; o modo local mantém sua lista própria. A nova RPC limita o acesso a membros e exige a migration correspondente.
