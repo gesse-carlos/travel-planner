@@ -21,6 +21,34 @@ const createStorage = () => {
   };
 };
 
+const seedLegacyStay = ({
+  stayCity = 'Londres',
+  stopCity = 'Londres',
+  checkIn = '2027-11-26',
+  checkOut = '2027-11-29',
+} = {}) => {
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    trip: { startDate: '2027-11-26', totalDays: 5 },
+    stops: [{
+      id: 'london',
+      name: 'Londres',
+      city: stopCity,
+      country: 'uk',
+      type: 'destination',
+      days: 3,
+      startDate: '2027-11-26',
+      endDate: '2027-11-28',
+    }],
+    stays: [{
+      id: 'hotel-london',
+      name: 'Hotel Londres',
+      city: stayCity,
+      checkIn,
+      checkOut,
+    }],
+  }));
+};
+
 const openPage = async (user, label) => {
   await user.click(screen.getByRole('button', { name: label }));
 };
@@ -266,6 +294,43 @@ describe('funcionalidades locais do planejador', () => {
     const unknown = screen.getByText('Casa distante', { selector: '.stay-summary strong' }).closest('.stay-summary');
     expect(within(known).getByRole('img', { name: 'Bandeira de Reino Unido' })).toBeTruthy();
     expect(within(unknown).queryByRole('img')).toBeNull();
+  });
+
+  it.each([
+    ['espaço Unicode inicial na hospedagem', '\u00a0londres', 'Londres'],
+    ['espaço Unicode final na hospedagem', 'Londres\u2009', 'Londres'],
+    ['espaço Unicode inicial na etapa legada', 'Londres', '\u2002Londres'],
+    ['espaço Unicode final na etapa legada', 'Londres', 'Londres\u202f'],
+  ])('AC-HOSPEDAGEM-03: compara a cidade sem espaços periféricos — %s', async (_case, stayCity, stopCity) => {
+    const user = userEvent.setup();
+    seedLegacyStay({ stayCity, stopCity });
+    render(<App />);
+
+    await openPage(user, 'Cronograma');
+
+    expect(screen.queryByText(/cidade .*não corresponde a uma etapa atual do cronograma/)).toBeNull();
+    expect(screen.queryByText(/fora das datas de/)).toBeNull();
+  });
+
+  it('AC-HOSPEDAGEM-03: mantém o conflito quando a hospedagem pertence a outra cidade', async () => {
+    const user = userEvent.setup();
+    seedLegacyStay({ stayCity: 'Manchester' });
+    render(<App />);
+
+    await openPage(user, 'Cronograma');
+
+    expect(screen.getByText('Hotel Londres: cidade Manchester não corresponde a uma etapa atual do cronograma.')).toBeTruthy();
+  });
+
+  it('AC-HOSPEDAGEM-03: mantém o conflito quando as datas da hospedagem excedem as da etapa', async () => {
+    const user = userEvent.setup();
+    seedLegacyStay({ checkIn: '2027-11-25' });
+    render(<App />);
+
+    await openPage(user, 'Cronograma');
+
+    expect(screen.getByText(/estadia .* fora das datas de Londres/)).toBeTruthy();
+    expect(screen.queryByText(/cidade .*não corresponde a uma etapa atual do cronograma/)).toBeNull();
   });
 
   it('AC-TRANSPORTE-01: permite registrar trechos manualmente sem afirmar que há mapa conectado', async () => {
