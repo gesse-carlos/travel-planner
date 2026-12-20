@@ -40,6 +40,19 @@ describe('ícones de perfil e viagem', () => {
     expect(onSave).toHaveBeenLastCalledWith({ icon: '', photo: null, useExistingPhoto: false, displayName: '' });
   });
 
+  it('AC-PERFIL-01: permite alcançar o seletor de foto pelo teclado e informa o arquivo', async () => {
+    const user = userEvent.setup();
+    render(<ProfileIconDialog onSave={vi.fn()} onClose={vi.fn()} />);
+    const input = screen.getByLabelText(/Ou escolha uma foto/);
+    expect(input.type).toBe('file');
+    expect(input.getAttribute('aria-describedby')).toBe('profile-photo-status');
+    expect(screen.getByText('Nenhum arquivo selecionado')).toBeTruthy();
+    for (let i = 0; i < 10 && document.activeElement !== input; i += 1) await user.tab();
+    expect(document.activeElement).toBe(input);
+    await user.upload(input, new File(['image'], 'nome-longo.png', { type: 'image/png' }));
+    expect(screen.getByText('Foto selecionada: nome-longo.png')).toBeTruthy();
+  });
+
   it('AC-ICONES-02: seleciona o ícone da viagem junto com o nome', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();

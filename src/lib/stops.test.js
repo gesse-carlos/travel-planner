@@ -1,7 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { getMaxAllocatedDays, getStopDateRanges, insertStopBeforeReturn, isValidStopDateRange, normalizeStops, resizeStopAllocations, sortStopsByDate } from './stops.js';
+import { getMaxAllocatedDays, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, normalizeStops, resizeStopAllocations, shiftStopDates, sortStopsByDate } from './stops.js';
+import { normalizeTripState } from '../data/trip.js';
 
 describe('etapas do cronograma', () => {
+  it('AC-CRONO-08: preserva check-out explícito e calcula o legado sem alterar o estado', () => {
+    const saved = { stops: [
+      { id: 'london', type: 'destination', days: 3, startDate: '2027-11-27', endDate: '2027-11-29', checkOut: '2027-11-30' },
+      { id: 'paris', type: 'destination', days: 4, startDate: '2027-11-30', endDate: '2027-12-03' },
+    ] };
+    const restored = normalizeTripState(JSON.parse(JSON.stringify(saved)));
+    const ranges = getStopDateRanges(restored.stops, '2027-11-27');
+    expect(ranges.map(getStopCheckout)).toEqual(['2027-11-30', '2027-12-04']);
+    expect(ranges.map((stop) => stop.days)).toEqual([3, 4]);
+    expect(restored.stops[1]).not.toHaveProperty('checkOut');
+    expect(isValidStopCheckout('2027-11-29', '2027-11-28')).toBe(false);
+    expect(isValidStopCheckout('2027-11-29', '2027-11-29')).toBe(true);
+    expect(isValidStopCheckout('2027-11-29', '')).toBe(true);
+  });
+
+  it('AC-CRONO-08: desloca check-out explícito com a etapa e preserva lacunas e registros antigos', () => {
+    const stops = [
+      { id: 'london', type: 'destination', days: 3, startDate: '2027-11-27', endDate: '2027-11-29', checkOut: '2027-12-01' },
+      { id: 'paris', type: 'destination', days: 2, startDate: '2027-11-30', endDate: '2027-12-01', checkOut: '2027-12-02' },
+      { id: 'rome', type: 'destination', days: 1, startDate: '2027-12-10', endDate: '2027-12-10' },
+    ];
+    expect(resizeStopAllocations(stops, '2027-11-27', { london: 4 })).toMatchObject([
+      { endDate: '2027-11-30', checkOut: '2027-12-02' },
+      { startDate: '2027-12-01', endDate: '2027-12-02', checkOut: '2027-12-03' },
+      { startDate: '2027-12-10', endDate: '2027-12-10' },
+    ]);
+    expect(shiftStopDates(stops, '2027-11-27', -2)).toMatchObject([
+      { endDate: '2027-11-27', checkOut: '2027-11-29' },
+      { startDate: '2027-11-28', checkOut: '2027-11-30' },
+      { startDate: '2027-12-08' },
+    ]);
+    expect(stops[0].checkOut).toBe('2027-12-01');
+  });
   it('AC-CRONO-01: adding a stage to an empty schedule does not create an undefined entry', () => {
     const added = { id: 'new', name: 'Lisboa', days: 2, type: 'destination' };
 

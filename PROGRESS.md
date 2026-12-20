@@ -4,6 +4,15 @@
 
 O nome da viagem no breadcrumb leva à visão geral da seleção atual, inclusive pelo teclado; na própria visão geral não é um link. O nome permanece disponível em telas móveis e “Minhas viagens” mantém sua ação (**AC-NAV-05**). `npm test` (114 testes) e `npm run build` aprovados; verificação visual em telas e temas não realizada.
 
+## Check-out por destino — 20/12/2026
+
+Destinos podem ter check-out independente da contagem de dias; sem valor salvo,
+o dia seguinte ao fim continua sendo usado. A comparação de hospedagens usa o
+check-out e o local da etapa correspondente, sem alterar reservas automaticamente.
+Reprogramações deslocam o check-out explícito junto ao fim da etapa
+(**AC-CRONO-08**). Validação: `npm test` (112 testes) e `npm run build`
+aprovados; nenhum serviço de produção foi acessado.
+
 ## Comparação de cidades no cronograma — 20/12/2026
 
 A associação entre a cidade da hospedagem e a etapa agora ignora espaços em branco Unicode nas extremidades, preserva a comparação sem distinção de caixa e se aplica a dados legados sem regravá-los. A lógica compartilhada mantém consistentes os conflitos, os vínculos de hospedagem, o resumo e os registros relacionados; cidades distintas e conflitos reais de datas continuam sendo apontados (**AC-HOSPEDAGEM-03**). Validação local: `npm test` (112 testes em 17 arquivos) e `npm run build` aprovados. Nenhum dado de produção foi consultado ou alterado; a mudança segue para revisão em PR independente para `main`, sem merge.
@@ -30,6 +39,8 @@ Testes unitários e build executados; a integração local não foi executada po
 ## Nome de exibição e histórico — 20/12/2026
 
 O perfil permite salvar ou remover um nome, preservando foto e ícone. Novas alterações usam o nome salvo e registros antigos sem nome são preenchidos apenas quando o autor está identificado (**AC-NOME-01**). Os testes de integração e pgTAP exigem Supabase local descartável com Docker, indisponível neste ambiente; a migration precisa dessa validação antes do merge. Nenhuma alteração remota foi aplicada.
+
+O resumo na navegação usa o nome salvo, com fallback quando ausente, e o formulário de perfil apresenta campo de nome e seletor de foto acessível em português (**AC-PERFIL-01**).
 
 ## Upload de foto — 20/12/2026
 
