@@ -1,5 +1,14 @@
 # Progresso do Rota
 
+## Upload de foto — 20/12/2026
+
+O erro `Bucket not found` agora orienta solicitar a um administrador a verificação
+do projeto e das migrations no contexto do upload. A migration existente cria o
+bucket e suas políticas; o erro não demonstra se ela foi aplicada ou por que o
+bucket está ausente. Nenhum projeto remoto foi consultado ou alterado. Se houver
+migration pendente, um administrador deve aplicá-la no ambiente correto; veja
+as verificações e cuidados no README.
+
 ## Erro de carregamento do perfil — 20/12/2026
 
 Falhas de carregamento dos ícones aparecem no diálogo de perfil, com detalhe,
