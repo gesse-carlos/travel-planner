@@ -1,10 +1,10 @@
-# Rota — planejador de viagens
+# Rota — planejador colaborativo de viagens
 
-Aplicação responsiva em React + Vite para organizar uma viagem em um único navegador. A interface e os textos estão em português brasileiro.
+Aplicação responsiva em React + Vite para planejar viagens em português brasileiro. O projeto funciona em modo local sem conta e pode usar Supabase Auth, Postgres e Realtime para uma viagem compartilhada.
 
 ## Executar localmente
 
-Requisitos: Node.js 18+ e npm.
+Requisitos: Node.js 22+ e npm.
 
 ```powershell
 npm install
@@ -18,35 +18,61 @@ npm run build
 npm run preview
 ```
 
-## Áreas implementadas
+## Configurar Supabase
 
-- **Visão geral:** rota, viajantes e datas derivadas do cronograma; próximas atividades, reservas e pendências; orçamento, gastos, saldo, hospedagens e anotações locais.
-- **Cronograma:** destinos e etapas de transporte editáveis, distribuição proporcional, bandeiras/cores por país, realocação de dias com confirmação, reordenação e datas recalculadas. Voos ocupam dias da viagem.
-- **Roteiro diário:** calendário mensal, atividades datadas por horário, reordenação manual, destino do dia e notas de transporte por data.
-- **Lugares e atividades:** cadastro, edição, remoção e favoritos, com categoria, endereço, horário, preço, prioridade, link e notas.
-- **Hospedagens e reservas:** opções de estadia, datas, valor, link e estado; registros de passagens, ingressos e outras reservas.
-- **Transportes:** cadastro manual de origem/destino, meio, data, estado, links e valores informados pelo viajante.
-- **Orçamento:** previsto e realizado por categoria/destino/viajante, moeda original e conversão somente pela taxa manual informada.
-- **Checklists:** listas separadas de pré-viagem e bagagem, com conclusão, edição, inclusão e remoção de tarefas.
-- **Documentos e notas:** referências e links, sem upload de arquivos.
-- **Exportação:** “Exportar PDF” abre a impressão do navegador; selecione “Salvar como PDF”. A área exibida (cronograma ou roteiro diário) é impressa com estilos simplificados.
+1. Crie ou selecione um projeto Supabase. O uso de Auth, banco de dados, tráfego e armazenamento está sujeito aos limites e preços vigentes do projeto; não presuma disponibilidade gratuita permanente.
+2. Copie `.env.example` para `.env.local`. A URL do projeto já está preenchida; informe a chave **publishable** obtida no painel Supabase:
 
-## Persistência e colaboração
+   ```dotenv
+   VITE_SUPABASE_URL=https://gshiwcqujzsmohdxxyed.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=sua_chave_publishable
+   ```
 
-Os registros são salvos automaticamente em `localStorage` no navegador e computador atuais. São dados de planejamento locais, não uma cópia de segurança. Limpar os dados do navegador ou mudar de dispositivo pode removê-los. As notas/comentários também ficam somente nesse dispositivo.
+   Não use nem exponha uma chave `service_role` no navegador. Arquivos `.env*` locais são ignorados pelo Git, exceto `.env.example`.
+3. No painel Supabase, habilite cadastro por email/senha. Configure a confirmação de email e inclua as URLs locais e de produção em **Authentication → URL Configuration** (Site URL e Redirect URLs). O retorno de confirmação usa a URL atual do app; ajuste as URLs permitidas para cada ambiente. A interface exige senha com pelo menos 8 caracteres.
+4. Inicie o Vite novamente depois de configurar `.env.local`.
 
-Não há backend, autenticação, convites, armazenamento compartilhado nem sincronização simultânea. Para colaboração real é necessário configurar e hospedar uma API e banco de dados compartilhado, controle de acesso e resolução de edições concorrentes; isso pode gerar custos de hospedagem e operação. A interface não apresenta o armazenamento local como colaboração online.
+**Estado do projeto Supabase conectado:** a migração `20261219210000_shared_trip_collaboration.sql` já foi aplicada ao projeto `gshiwcqujzsmohdxxyed`; `trips`, `trip_members` e `trip_invitations` existem com RLS, e `trips` está na publicação `supabase_realtime`. Ainda não há dados de viagem no banco. Não reaplique essa migração nesse projeto. Para configurar um projeto novo, aplique-a uma vez — via `supabase db push` com a CLI vinculada ao projeto, ou pelo SQL Editor — e mantenha o arquivo versionado para reproduzir o schema.
 
-## Serviços e informações externas
+As variáveis do `.env.local` são necessárias para que o navegador use esse projeto. A configuração de Auth (provedor de email, confirmação e URLs de retorno permitidas) e a criação/confirmação de contas reais ainda precisam ser feitas no painel antes do fluxo de login e convites funcionar. A aplicação compila, mas a sincronização entre duas contas ainda não foi exercitada com contas de teste. Sem as variáveis, o app permanece no modo local e as alterações ficam apenas no `localStorage` do navegador.
 
-- O conteúdo inicial do Eurotrip 2027 é **demonstrativo**. Não existem preços, tarifas, reservas ou distâncias inventadas no conjunto inicial.
-- Não há API de mapas, geocodificação, cálculo de rotas, transporte público ou cotações configurada. Trechos, distâncias e tempos devem ser inseridos manualmente a partir de fontes confiáveis.
-- Para mapas, pode-se integrar Leaflet com dados OpenStreetMap; serviços públicos de tiles/geocodificação não são ilimitados ou garantidos. Avalie atribuição, termos, privacidade e limites, ou hospede os serviços necessários por conta própria.
-- Cálculo terrestre exige um motor de rotas auto-hospedado (por exemplo, Valhalla ou equivalente). Transporte público depende de um servidor OpenTripPlanner e feeds GTFS disponíveis para a região; sem dados, mantenha o registro manual.
-- Qualquer infraestrutura de mapas, motor de rotas, GTFS, API, domínio e banco de dados precisa ser providenciada e pode ter custos. Não há integração comercial de mapas nem chave/segredo no repositório.
-- Não há cotação cambial em tempo real. Para converter, informe a taxa de câmbio aplicável no item; a taxa usada fica visível. Valores originais permanecem armazenados.
-- Documentos são links/observações. O app não faz upload nem protege arquivos externos; compartilhe apenas links com as permissões corretas e não salve senhas ou números completos de cartão.
+## Contas, viagens e convites
+
+- Crie uma conta com email e senha ou entre com uma conta existente. O Supabase Auth gerencia senha, sessão e tokens; a aplicação não os copia para o estado da viagem.
+- Após entrar, crie uma nova viagem vazia ou marque explicitamente **Importar minha cópia local**. A importação leva o conteúdo atual deste navegador — inclusive dados demonstrativos — para a viagem compartilhada. Sem essa escolha, os dados locais não são importados nem sobrescritos.
+- O proprietário pode gerar um convite associado ao email da outra pessoa. O app cria um link de uso único, válido por sete dias, para compartilhar manualmente; não há envio automático de email de convite. A pessoa deve criar/usar uma conta com o mesmo email, confirmar o email e abrir o link.
+- O proprietário e os membros leem e editam a mesma viagem. Alterações são salvas com atraso curto, e a tabela `trips` transmite atualizações pelo Supabase Realtime.
+- Cada gravação usa uma versão esperada. Se outra pessoa salvou primeiro, o app preserva a edição local, oferece baixar uma cópia JSON e pede uma escolha explícita antes de recarregar a versão compartilhada. Falhas de rede também mantêm uma cópia pendente neste navegador.
+- A viagem selecionada no navegador é lembrada localmente. A cópia local anterior permanece separada e não é substituída ao usar a nuvem.
+
+## Modelo de dados e segurança
+
+O schema cria `trips`, `trip_members` e `trip_invitations`. O conteúdo de planejamento que o app já suporta — datas e etapas, atividades, roteiro e notas diárias, hospedagens, transportes, reservas, orçamento, checklists, documentos/links e comentários — é armazenado como um único documento JSONB versionado em `trips.state`. Isso mantém uma fonte compartilhada para as telas atuais; uma evolução para tabelas relacionais menores pode ser feita se houver necessidade de consultas ou relatórios mais complexos.
+
+`trip_members` relaciona contas Auth às viagens e aos papéis de proprietário/membro. Convites armazenam email, validade e hash do token, não o token em texto claro. Funções PostgreSQL `SECURITY DEFINER` verificam identidade e associação para criar/atualizar viagens, gerar e aceitar convites; gravações diretas nas tabelas são revogadas. RLS restringe leituras a membros. A migração habilita Realtime para atualizações da tabela de viagens.
+
+O banco não deve receber senhas, chaves secretas, números completos de cartão ou credenciais de terceiros. O app guarda links e notas de documentos, mas não envia arquivos para Storage. Preferências puramente locais ficam no navegador. O projeto Supabase, a hospedagem web, email transacional/autenticação e uso de banco/Realtime podem ter custos ou limites próprios; revise as configurações e os termos do provedor.
+
+## Áreas disponíveis
+
+- **Visão geral:** rota, viajantes, datas, agenda, reservas, orçamento e pendências.
+- **Cronograma:** destinos e etapas de transporte, datas derivadas, distribuição e realocação explícita dos dias.
+- **Lugares e atividades / roteiro diário:** registros por cidade, favoritos, calendário e anotações diárias.
+- **Hospedagens, transportes e reservas:** cadastros manuais, status, datas e links.
+- **Orçamento:** custos previstos/realizados, moedas originais e conversão somente com taxa informada manualmente.
+- **Checklists, documentos e notas:** listas separadas para preparação e bagagem, mais referências e links.
+- **PDF:** “Exportar PDF” abre a impressão do navegador; selecione “Salvar como PDF”.
+- **Rotas do frontend:** as seções têm URLs diretas (por exemplo, `/cronograma` e `/hospedagens`), compatíveis com voltar/avançar e refresh. O `vercel.json` redireciona caminhos da SPA para `index.html`; isso não cria rotas de API.
+
+Os dados iniciais do Eurotrip 2027 são **demonstrativos**, não são cotações, preços ou reservas verificados.
+
+## Serviços e limites externos
+
+- Não há mapas, geocodificação, cálculo automático de rotas, dados de transporte público nem cotações cambiais conectados. Trechos, distâncias, tempos e valores devem ser inseridos manualmente a partir de fontes confiáveis.
+- Para mapas, pode-se integrar Leaflet e dados OpenStreetMap; servidores públicos de tiles ou geocodificação não são ilimitados nem garantidos. Avalie atribuição, termos, privacidade e limites ou hospede os serviços necessários.
+- Rotas terrestres exigem um motor aberto auto-hospedado, como Valhalla ou equivalente. Transporte público requer servidor OpenTripPlanner e feeds GTFS disponíveis para a região. Sem essa infraestrutura/dados, o cadastro manual continua disponível.
+- Supabase fornece a infraestrutura compartilhada desta configuração; hospedagem de frontend e domínio são separados. Não há garantia de plano gratuito permanente.
 
 ## Tecnologias
 
-React 18, Vite 6, CSS responsivo e APIs nativas do navegador. Não há dependência de conta, credencial ou serviço pago para executar a versão local.
+React 18, Vite 6, CSS responsivo, `@supabase/supabase-js` e History API do navegador. `npm test` executa os testes unitários das rotas. A aplicação não inclui chaves ou credenciais de servidor.

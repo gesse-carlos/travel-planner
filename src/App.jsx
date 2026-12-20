@@ -1,6 +1,11 @@
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import AuthPanel from './AuthPanel.jsx';
+import { getPageFromPath, getPathForPage } from './lib/routes.js';
+import { cloudConfigured, supabase } from './lib/supabase.js';
 
 const STORAGE_KEY = 'rota-trip-planner-v1';
+const PENDING_SYNC_KEY = 'rota-trip-planner-pending-sync-v1';
+const ACTIVE_TRIP_KEY = 'rota-trip-planner-active-trip-v1';
 
 const countryStyles = {
   flight: { color: '#d8d8ca', ink: '#53625b' },
@@ -67,6 +72,47 @@ const initialState = {
   documents: [],
 };
 
+const normalizeTripState = (saved = {}) => ({
+  ...initialState,
+  ...saved,
+  trip: { ...initialState.trip, ...(saved.trip || {}) },
+  dayNotes: saved.dayNotes && typeof saved.dayNotes === 'object' ? saved.dayNotes : {},
+  comments: Array.isArray(saved.comments) ? saved.comments : [],
+  stops: Array.isArray(saved.stops) ? saved.stops : initialState.stops,
+  activities: Array.isArray(saved.activities) ? saved.activities : [],
+  stays: Array.isArray(saved.stays) ? saved.stays : [],
+  transports: Array.isArray(saved.transports) ? saved.transports : [],
+  reservations: Array.isArray(saved.reservations) ? saved.reservations : [],
+  budgets: Array.isArray(saved.budgets) ? saved.budgets : [],
+  prepTasks: Array.isArray(saved.prepTasks) ? saved.prepTasks : [],
+  packingTasks: Array.isArray(saved.packingTasks) ? saved.packingTasks : [],
+  documents: Array.isArray(saved.documents) ? saved.documents : [],
+});
+
+const createEmptyTripState = (name) => {
+  const today = new Date();
+  return normalizeTripState({
+    trip: {
+      name,
+      startDate: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
+      totalDays: 1,
+      budgetCurrency: 'BRL',
+      travelers: [],
+    },
+    dayNotes: {},
+    comments: [],
+    stops: [],
+    activities: [],
+    stays: [],
+    transports: [],
+    reservations: [],
+    budgets: [],
+    prepTasks: [],
+    packingTasks: [],
+    documents: [],
+  });
+};
+
 const navItems = [
   { id: 'overview', label: 'Visão geral', icon: 'grid' },
   { id: 'schedule', label: 'Cronograma', icon: 'calendar' },
@@ -90,6 +136,13 @@ const addDays = (date, count) => {
   return `${result.getFullYear()}-${String(result.getMonth() + 1).padStart(2, '0')}-${String(result.getDate()).padStart(2, '0')}`;
 };
 const dayDiff = (first, last) => Math.round((new Date(`${last}T12:00:00`) - new Date(`${first}T12:00:00`)) / 86400000) + 1;
+const stableStringify = (value) => {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+};
 const currency = (amount, code = 'BRL') => {
   if (amount === '' || amount == null || Number.isNaN(Number(amount))) return '—';
   try { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: code }).format(Number(amount)); }
@@ -119,6 +172,7 @@ function Icon({ name, size = 18 }) {
     info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
     download: <><path d="M12 3v12M7 10l5 5 5-5M4 20h16" /></>,
     users: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6M23 11h-6" /></>,
+    logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.file}</svg>;
 }
@@ -163,27 +217,302 @@ function FormModal({ modal, onClose, onSave }) {
 }
 
 function App() {
-  const [state, setState] = useState(() => {
+  const [state, setLocalState] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return { ...initialState, ...JSON.parse(saved), trip: { ...initialState.trip, ...JSON.parse(saved).trip } };
+      if (saved) return normalizeTripState(JSON.parse(saved));
     } catch { /* Recarrega os dados de demonstração se o armazenamento estiver indisponível. */ }
     return initialState;
   });
+  const stateRef = useRef(state);
+  const dirtyRef = useRef(false);
+  const versionRef = useRef(0);
+  const tripIdRef = useRef(null);
+  const pendingWriteRef = useRef(null);
+  const invitePromisesRef = useRef(new Map());
+  const [authSession, setAuthSession] = useState(null);
+  const [authReady, setAuthReady] = useState(!supabase);
+  const [guestMode, setGuestMode] = useState(false);
+  const [cloudLoading, setCloudLoading] = useState(Boolean(supabase));
+  const [needsTripSetup, setNeedsTripSetup] = useState(false);
+  const [cloudReady, setCloudReady] = useState(false);
+  const [cloudTripId, setCloudTripId] = useState(null);
+  const [cloudVersion, setCloudVersion] = useState(0);
+  const [cloudError, setCloudError] = useState('');
+  const [syncConflict, setSyncConflict] = useState(null);
+  const [syncRetry, setSyncRetry] = useState(0);
+  const [workspaceRetry, setWorkspaceRetry] = useState(0);
+  const [cloudTrips, setCloudTrips] = useState([]);
+  const [inviteModal, setInviteModal] = useState(false);
   const [totalDaysDraft, setTotalDaysDraft] = useState(String(state.trip.totalDays));
-  const [page, setPage] = useState('overview');
+  const [page, setPageState] = useState(() => getPageFromPath(window.location.pathname));
   const [modal, setModal] = useState(null);
   const [notice, setNotice] = useState('');
   const [allocation, setAllocation] = useState(null);
   const [desiredEnd, setDesiredEnd] = useState('');
   const [mobileNav, setMobileNav] = useState(false);
 
+  const setState = (updater) => {
+    if (cloudReady && authSession && !guestMode) dirtyRef.current = true;
+    setLocalState(updater);
+  };
+
+  const setPage = (nextPage) => {
+    const resolvedPage = typeof nextPage === 'function' ? nextPage(page) : nextPage;
+    const path = getPathForPage(resolvedPage);
+    setPageState(getPageFromPath(path));
+    if (window.location.pathname !== path) {
+      window.history.pushState({ page: resolvedPage }, '', `${path}${window.location.search}${window.location.hash}`);
+    }
+  };
+
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); setNotice('Salvo neste dispositivo'); }
+    const handlePopState = () => {
+      setPageState(getPageFromPath(window.location.pathname));
+      setMobileNav(false);
+    };
+    const currentPage = getPageFromPath(window.location.pathname);
+    const canonicalPath = getPathForPage(currentPage);
+    if (window.location.pathname !== canonicalPath) {
+      window.history.replaceState(window.history.state, '', `${canonicalPath}${window.location.search}${window.location.hash}`);
+    }
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => { stateRef.current = state; }, [state]);
+
+  useEffect(() => {
+    if (authSession && !guestMode) return;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     catch { setNotice('Não foi possível salvar neste dispositivo'); }
     const timer = setTimeout(() => setNotice(''), 2200);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [state, authSession, guestMode]);
+
+  useEffect(() => {
+    if (!supabase) return undefined;
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      setAuthSession(session);
+      setAuthReady(true);
+      if (session) setGuestMode(false);
+      else {
+        setCloudReady(false);
+        setCloudTripId(null);
+        tripIdRef.current = null;
+        dirtyRef.current = false;
+        setSyncConflict(null);
+      }
+    });
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return;
+      if (error) setCloudError(error.message);
+      setAuthSession(data?.session || null);
+      setAuthReady(true);
+      if (data?.session) setGuestMode(false);
+      setCloudLoading(false);
+    }).catch((error) => {
+      if (active) {
+        setCloudError(error.message || 'Não foi possível verificar a sessão.');
+        setAuthReady(true);
+        setCloudLoading(false);
+      }
+    });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !authSession?.user?.id) {
+      setCloudLoading(false);
+      return undefined;
+    }
+    let active = true;
+    setCloudLoading(true);
+    setCloudError('');
+    setCloudReady(false);
+    setNeedsTripSetup(false);
+
+    const loadWorkspace = async () => {
+      const inviteToken = new URLSearchParams(window.location.search).get('invite');
+      if (inviteToken) {
+        let acceptPromise = invitePromisesRef.current.get(inviteToken);
+        if (!acceptPromise) {
+          acceptPromise = supabase.rpc('accept_trip_invite', { p_token: inviteToken });
+          invitePromisesRef.current.set(inviteToken, acceptPromise);
+        }
+        const { error: inviteError } = await acceptPromise;
+        if (inviteError) throw inviteError;
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+
+      const { data, error } = await supabase
+        .from('trips')
+        .select('id, name, state, version, updated_at, owner_id')
+        .order('updated_at', { ascending: false });
+      if (error) throw error;
+      if (!active) return;
+      const trips = data || [];
+      setCloudTrips(trips);
+      if (!trips.length) {
+        setNeedsTripSetup(true);
+        setCloudLoading(false);
+        return;
+      }
+
+      let selectedTrip = trips.find((trip) => trip.id === localStorage.getItem(ACTIVE_TRIP_KEY)) || trips[0];
+      localStorage.setItem(ACTIVE_TRIP_KEY, selectedTrip.id);
+      const cloudState = normalizeTripState(selectedTrip.state);
+      let stateToShow = cloudState;
+      let pendingBackup = null;
+      try { pendingBackup = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || 'null'); } catch { pendingBackup = null; }
+      if (pendingBackup?.tripId === selectedTrip.id && pendingBackup.state) {
+        stateToShow = normalizeTripState(pendingBackup.state);
+        if (Number(pendingBackup.baseVersion) === Number(selectedTrip.version)) {
+          dirtyRef.current = true;
+        } else {
+          dirtyRef.current = false;
+          setSyncConflict({ localState: stateToShow, remote: selectedTrip });
+        }
+      } else {
+        dirtyRef.current = false;
+      }
+      tripIdRef.current = selectedTrip.id;
+      versionRef.current = Number(selectedTrip.version);
+      setLocalState(stateToShow);
+      setCloudTripId(selectedTrip.id);
+      setCloudVersion(Number(selectedTrip.version));
+      setCloudReady(true);
+      setCloudLoading(false);
+    };
+
+    loadWorkspace().catch((error) => {
+      if (!active) return;
+      setCloudError(error.message || 'Não foi possível carregar a viagem compartilhada.');
+      if (new URLSearchParams(window.location.search).has('invite')) setNeedsTripSetup(true);
+      setCloudLoading(false);
+    });
+    return () => { active = false; };
+  }, [authSession?.user?.id, workspaceRetry]);
+
+  useEffect(() => {
+    if (!supabase || !cloudReady || !cloudTripId || !authSession) return undefined;
+    let active = true;
+    const reconcileTrip = (incoming) => {
+      if (!incoming || incoming.id !== tripIdRef.current) return;
+      const incomingVersion = Number(incoming.version);
+      if (incomingVersion <= versionRef.current) return;
+      const sameAsSubmitted = pendingWriteRef.current
+        && Number(pendingWriteRef.current.version) === incomingVersion
+        && stableStringify(pendingWriteRef.current.state) === stableStringify(incoming.state);
+      if (sameAsSubmitted) {
+        versionRef.current = incomingVersion;
+        setCloudVersion(incomingVersion);
+        if (stableStringify(stateRef.current) === stableStringify(incoming.state)) {
+          dirtyRef.current = false;
+          localStorage.removeItem(PENDING_SYNC_KEY);
+        }
+        return;
+      }
+      if (dirtyRef.current) {
+        setSyncConflict({ localState: stateRef.current, remote: incoming });
+        return;
+      }
+      versionRef.current = incomingVersion;
+      setCloudVersion(incomingVersion);
+      setLocalState(normalizeTripState(incoming.state));
+      localStorage.removeItem(PENDING_SYNC_KEY);
+      setNotice('Viagem atualizada pela outra pessoa');
+    };
+    const channel = supabase.channel(`shared-trip-${cloudTripId}`)
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'trips',
+        filter: `id=eq.${cloudTripId}`,
+      }, (payload) => reconcileTrip(payload.new))
+      .subscribe((status) => {
+        if (!active) return;
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setCloudError('Conexão em tempo real indisponível. As alterações salvas ainda podem ser recarregadas.');
+        } else if (status === 'SUBSCRIBED') {
+          setCloudError('');
+          supabase.from('trips')
+            .select('id, name, state, version, updated_at, owner_id')
+            .eq('id', cloudTripId)
+            .maybeSingle()
+            .then(({ data, error }) => {
+              if (!active) return;
+              if (error) {
+                setCloudError(`Canal conectado, mas não foi possível confirmar a versão atual: ${error.message}`);
+              } else if (!data) {
+                setCloudError('A viagem compartilhada não está mais disponível para esta conta.');
+              } else {
+                reconcileTrip(data);
+              }
+            })
+            .catch((error) => {
+              if (active) setCloudError(`Não foi possível confirmar a versão atual: ${error.message}`);
+            });
+        }
+      });
+    return () => { active = false; supabase.removeChannel(channel); };
+  }, [supabase, cloudReady, cloudTripId, authSession]);
+
+  useEffect(() => {
+    if (!cloudReady || !cloudTripId || !authSession || !dirtyRef.current) return undefined;
+    try {
+      localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify({
+        tripId: cloudTripId,
+        baseVersion: versionRef.current,
+        state,
+        savedAt: new Date().toISOString(),
+      }));
+    } catch (error) {
+      setCloudError(`Não foi possível guardar a cópia pendente neste navegador: ${error.message}`);
+    }
+    if (syncConflict || pendingWriteRef.current) return undefined;
+    const snapshot = state;
+    const expectedVersion = versionRef.current;
+    const tripId = cloudTripId;
+    const timer = window.setTimeout(async () => {
+      if (!dirtyRef.current || syncConflict || pendingWriteRef.current || tripIdRef.current !== tripId) return;
+      pendingWriteRef.current = { state: snapshot, version: expectedVersion + 1 };
+      const { data, error } = await supabase.rpc('save_shared_trip', {
+        p_trip_id: tripId,
+        p_expected_version: expectedVersion,
+        p_state: snapshot,
+      });
+      if (tripIdRef.current !== tripId) {
+        pendingWriteRef.current = null;
+        return;
+      }
+      pendingWriteRef.current = null;
+      if (error) {
+        setCloudError(`Não foi possível sincronizar. A edição foi preservada neste navegador. ${error.message}`);
+        return;
+      }
+      if (data.conflict) {
+        setSyncConflict({ localState: stateRef.current, remote: data });
+        setCloudError('');
+        return;
+      }
+      versionRef.current = Number(data.version);
+      setCloudVersion(Number(data.version));
+      setCloudError('');
+      if (JSON.stringify(stateRef.current) === JSON.stringify(snapshot)) {
+        dirtyRef.current = false;
+        localStorage.removeItem(PENDING_SYNC_KEY);
+        setNotice('Sincronizado com a viagem compartilhada');
+      }
+    }).catch((error) => {
+      pendingWriteRef.current = null;
+      setCloudError(`Falha ao sincronizar; a edição local foi preservada. ${error.message}`);
+    });
+    return () => window.clearTimeout(timer);
+  }, [state, cloudReady, cloudTripId, cloudVersion, authSession, syncConflict, syncRetry]);
+
   useEffect(() => setTotalDaysDraft(String(state.trip.totalDays)), [state.trip.totalDays]);
 
   const stopDates = useMemo(() => {
@@ -237,6 +566,79 @@ function App() {
   }, [state.stays, state.activities, state.transports, state.reservations, state.trip.startDate, state.trip.totalDays, stopDates, tripEnd]);
   const addNotice = (text) => { setNotice(text); window.setTimeout(() => setNotice(''), 2500); };
   const updateTrip = (changes) => setState((current) => ({ ...current, trip: { ...current.trip, ...changes } }));
+  const createSharedTrip = async (name, importLocal) => {
+    setCloudError('');
+    let sharedState;
+    if (importLocal) {
+      try {
+        sharedState = normalizeTripState(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || initialState);
+      } catch {
+        sharedState = normalizeTripState(stateRef.current);
+      }
+      sharedState.trip = { ...sharedState.trip, name: name.trim() };
+    } else {
+      sharedState = createEmptyTripState(name.trim());
+    }
+    const { data, error } = await supabase.rpc('create_shared_trip', { p_name: name.trim(), p_state: sharedState });
+    if (error) throw error;
+    tripIdRef.current = data.id;
+    versionRef.current = Number(data.version);
+    dirtyRef.current = false;
+    localStorage.setItem(ACTIVE_TRIP_KEY, data.id);
+    localStorage.removeItem(PENDING_SYNC_KEY);
+    setCloudTrips((current) => [{ ...data, owner_id: authSession.user.id }, ...current]);
+    setLocalState(normalizeTripState(data.state));
+    setCloudTripId(data.id);
+    setCloudVersion(Number(data.version));
+    setSyncConflict(null);
+    setNeedsTripSetup(false);
+    setCloudReady(true);
+    setNotice('Viagem compartilhada criada');
+  };
+  const acceptInvite = async (token) => {
+    const { error } = await supabase.rpc('accept_trip_invite', { p_token: token.trim() });
+    if (error) throw error;
+    window.history.replaceState({}, '', window.location.pathname);
+    setCloudError('');
+    setWorkspaceRetry((value) => value + 1);
+  };
+  const signOut = async () => {
+    if (dirtyRef.current || syncConflict) {
+      setCloudError('Resolva ou baixe a cópia de alterações pendentes antes de sair da conta.');
+      return;
+    }
+    if (!window.confirm('Sair da conta? As alterações salvas já estão na viagem compartilhada.')) return;
+    try { setLocalState(normalizeTripState(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || initialState)); } catch { setLocalState(initialState); }
+    const { error } = await supabase.auth.signOut();
+    if (error) setCloudError(error.message);
+  };
+  const reloadSharedTrip = () => {
+    if (!syncConflict || !window.confirm('Recarregar a versão compartilhada? As alterações locais ainda não sincronizadas serão substituídas. Baixe uma cópia antes se quiser preservá-las.')) return;
+    const remote = syncConflict.remote;
+    dirtyRef.current = false;
+    versionRef.current = Number(remote.version);
+    setCloudVersion(Number(remote.version));
+    setLocalState(normalizeTripState(remote.state));
+    setSyncConflict(null);
+    setCloudError('');
+    localStorage.removeItem(PENDING_SYNC_KEY);
+    setNotice('Versão compartilhada recarregada');
+  };
+  const downloadConflictCopy = () => {
+    if (!syncConflict?.localState) return;
+    const blob = new Blob([JSON.stringify(syncConflict.localState, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'copia-local-viagem.json';
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+  const retryCloudSave = () => {
+    setCloudError('');
+    setSyncRetry((value) => value + 1);
+  };
+  const inviteTokenInUrl = new URLSearchParams(window.location.search).get('invite');
 
   const modalConfigs = {
     activity: {
@@ -524,7 +926,7 @@ function App() {
     ].map(([target, icon, title, value, sub]) => <button className="shortcut-card" key={target} onClick={() => setPage(target)}><div className="shortcut-head"><span className="soft-icon"><Icon name={icon} /></span><strong>{title}</strong><Icon name="arrow" size={16} /></div><b>{value}</b><small>{sub}</small></button>)}</div>
     <section className="panel upcoming-panel"><div className="section-top"><div><p className="eyebrow">AGENDA DA VIAGEM</p><h2>Próximas atividades e reservas</h2><p className="muted">Itens organizados pela data informada.</p></div><button className="text-button" onClick={() => setPage('itinerary')}>Abrir roteiro <Icon name="arrow" size={15} /></button></div>{upcoming.length ? <div className="upcoming-list">{upcoming.map((item) => <div className="upcoming-row" key={`${item.kind}-${item.id}`}><span className="soft-icon"><Icon name={item.icon} size={16} /></span><div><strong>{item.name}</strong><small>{item.kind}{item.city ? ` · ${item.city}` : ''}{item.time ? ` · ${item.time}` : ''}</small></div><time>{fmtDate(item.date)}</time></div>)}</div> : <p className="upcoming-empty">Nenhuma atividade, reserva ou trecho com data cadastrada.</p>}</section>
     <section className="next-steps"><div><p className="eyebrow">PRÓXIMOS PASSOS</p><h2>Pequenos passos, uma grande viagem.</h2><p className="muted">{pendingPrep} tarefas pré-viagem e {pendingBookings} reservas pendentes.</p></div><button className="button secondary" onClick={() => setPage(pendingPrep ? 'checklists' : 'reservations')}>{pendingPrep ? 'Ver checklist' : 'Ver reservas'} <Icon name="arrow" size={16} /></button></section>
-    <section className="panel comments-panel"><div><p className="eyebrow">ANOTAÇÕES DO GRUPO</p><h2>Comentários de planejamento</h2><p className="muted">Anotações locais neste dispositivo — não são compartilhadas com outros viajantes.</p></div><form onSubmit={(event) => { event.preventDefault(); const text = event.currentTarget.elements.comment.value.trim(); if (!text) return; setState((current) => ({ ...current, comments: [...current.comments, { id: newId(), text, createdAt: new Date().toISOString() }] })); event.currentTarget.reset(); }}><label className="sr-only" htmlFor="comment">Escrever comentário</label><textarea id="comment" name="comment" rows="2" placeholder="Anote uma ideia ou decisão para o grupo..." /><button className="button secondary" type="submit">Adicionar nota</button></form>{state.comments.map((comment) => <div className="comment-row" key={comment.id}><span className="profile-avatar">V</span><div><strong>Viajante</strong><small>{fmtDate(comment.createdAt.slice(0, 10), { day: '2-digit', month: 'short', year: 'numeric' })}</small><p>{comment.text}</p></div><button className="icon-btn danger-text" aria-label="Remover comentário" onClick={() => setState((current) => ({ ...current, comments: current.comments.filter((item) => item.id !== comment.id) }))}><Icon name="trash" size={15} /></button></div>)}</section>
+    <section className="panel comments-panel"><div><p className="eyebrow">ANOTAÇÕES DO GRUPO</p><h2>Comentários de planejamento</h2><p className="muted">{cloudReady ? 'Comentários incluídos na viagem compartilhada.' : 'Comentários salvos neste dispositivo; conecte uma viagem compartilhada para colaborar.'}</p></div><form onSubmit={(event) => { event.preventDefault(); const text = event.currentTarget.elements.comment.value.trim(); if (!text) return; setState((current) => ({ ...current, comments: [...current.comments, { id: newId(), text, createdAt: new Date().toISOString() }] })); event.currentTarget.reset(); }}><label className="sr-only" htmlFor="comment">Escrever comentário</label><textarea id="comment" name="comment" rows="2" placeholder="Anote uma ideia ou decisão para o grupo..." /><button className="button secondary" type="submit">Adicionar nota</button></form>{state.comments.map((comment) => <div className="comment-row" key={comment.id}><span className="profile-avatar">V</span><div><strong>Viajante</strong><small>{fmtDate(comment.createdAt.slice(0, 10), { day: '2-digit', month: 'short', year: 'numeric' })}</small><p>{comment.text}</p></div><button className="icon-btn danger-text" aria-label="Remover comentário" onClick={() => setState((current) => ({ ...current, comments: current.comments.filter((item) => item.id !== comment.id) }))}><Icon name="trash" size={15} /></button></div>)}</section>
   </div>;
   };
 
@@ -608,31 +1010,167 @@ function App() {
     documents: renderDocuments,
   }[page]?.();
   const activeNav = navItems.find((item) => item.id === page);
+  const activeCloudTrip = cloudTrips.find((trip) => trip.id === cloudTripId);
+  const isTripOwner = activeCloudTrip?.owner_id === authSession?.user?.id;
+
+  if (supabase && !authReady) return <LoadingPage message="Verificando sua conta..." />;
+  if (supabase && !authSession && !guestMode) return <AuthPanel supabase={supabase} inviteToken={inviteTokenInUrl} onGuest={() => setGuestMode(true)} />;
+  if (supabase && authSession && cloudLoading) return <LoadingPage message="Carregando viagem compartilhada..." />;
+  if (supabase && authSession && needsTripSetup) return <TripWorkspaceSetup
+    email={authSession.user.email}
+    localState={state}
+    inviteToken={inviteTokenInUrl}
+    error={cloudError}
+    onCreate={createSharedTrip}
+    onAcceptInvite={acceptInvite}
+    onRetry={() => { setCloudError(''); setWorkspaceRetry((value) => value + 1); }}
+    onSignOut={signOut}
+  />;
+  if (supabase && authSession && !cloudReady) return <LoadingPage
+    message={cloudError ? 'Não foi possível carregar sua viagem.' : 'Conectando à viagem compartilhada...'}
+    error={cloudError}
+    onRetry={() => { setCloudError(''); setWorkspaceRetry((value) => value + 1); }}
+    onSignOut={signOut}
+  />;
 
   return <div className="app-shell">
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <div className="brand"><div className="brand-mark">r</div><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
       <div className="trip-switcher"><span className="trip-avatar">E</span><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span></div>
       <p className="nav-caption">PLANEJAMENTO</p><NavContent page={page} onSelect={(nextPage) => { setPage(nextPage); setMobileNav(false); }} />
-      <div className="sidebar-bottom"><div className="local-save"><span className="save-dot" /><div><strong>Salvo neste dispositivo</strong><small>Sem sincronização online</small></div></div><div className="profile"><span className="profile-avatar">V</span><div><strong>Viajante</strong><small>Planejamento pessoal</small></div><button className="icon-btn" title="Colaboradores" onClick={() => addNotice('Edição simultânea exige um servidor compartilhado; os dados locais não são sincronizados.')}><Icon name="users" size={17} /></button></div></div>
+      <div className="sidebar-bottom">
+        <div className="local-save"><span className="save-dot" /><div><strong>{cloudReady ? 'Salvo na viagem compartilhada' : 'Salvo neste dispositivo'}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
+        <div className="profile"><span className="profile-avatar">{authSession?.user?.email?.slice(0, 1).toUpperCase() || 'V'}</span><div><strong>{authSession?.user?.email || 'Viajante'}</strong><small>{cloudReady ? (isTripOwner ? 'Proprietário da viagem' : 'Membro da viagem') : 'Planejamento local'}</small></div>
+          {cloudReady && isTripOwner && <button className="icon-btn" title="Convidar colaborador" aria-label="Convidar colaborador" onClick={() => setInviteModal(true)}><Icon name="users" size={17} /></button>}
+          {authSession && <button className="icon-btn" title="Sair da conta" aria-label="Sair da conta" onClick={signOut}><Icon name="logout" size={17} /></button>}
+          {!authSession && cloudConfigured && guestMode && <button className="small-primary" onClick={() => setGuestMode(false)}>Entrar</button>}
+        </div>
+      </div>
     </aside>
     {mobileNav && <button className="mobile-backdrop" aria-label="Fechar menu" onClick={() => setMobileNav(false)} />}
     <main className="main-area">
-      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><div className="breadcrumbs"><span>Minhas viagens</span><span>›</span><strong>{state.trip.name}</strong><span>›</span><b>{activeNav?.label}</b></div><div className="topbar-actions"><span className="save-status"><i /> {notice || 'Salvo neste dispositivo'}</span><button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
+      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><div className="breadcrumbs"><span>Minhas viagens</span><span>›</span><strong>{state.trip.name}</strong><span>›</span><b>{activeNav?.label}</b></div><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : notice || 'Salvo neste dispositivo'}</span><button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
       <div className="page-content">
+        {cloudError && <div className="alert warning cloud-alert" role="status"><Icon name="info" /><div><strong>Sincronização indisponível</strong><p>{cloudError}</p><button className="button secondary" onClick={retryCloudSave}>Tentar sincronizar novamente</button></div></div>}
+        {syncConflict && <div className="alert warning cloud-alert conflict-banner" role="alert"><Icon name="info" /><div><strong>Outra pessoa salvou alterações nesta viagem.</strong><p>Para evitar sobrescrever os dados, suas mudanças ficaram preservadas neste navegador. Baixe uma cópia antes de recarregar a versão compartilhada.</p><div className="conflict-actions"><button className="button secondary" onClick={downloadConflictCopy}>Baixar minha cópia</button><button className="button primary" onClick={reloadSharedTrip}>Recarregar versão compartilhada</button></div></div></div>}
         {page !== 'overview' && <div className="page-heading"><div><p className="eyebrow">{page === 'schedule' ? 'DATAS E DESTINOS' : 'SUA VIAGEM'}</p><h1>{activeNav?.label}</h1></div><div className="heading-date"><Icon name="calendar" size={16} /> {fmtDate(state.trip.startDate, { day: '2-digit', month: 'short', year: 'numeric' })} – {fmtDate(tripEnd, { day: '2-digit', month: 'short', year: 'numeric' })}</div></div>}
         {content}
-        <footer className="app-footer"><span>Rota · seus planos ficam neste dispositivo.</span><button onClick={() => addNotice('Mais sobre os dados: consulte README.md no projeto.')}>Sobre armazenamento e serviços externos</button></footer>
+        <footer className="app-footer"><span>{cloudReady ? 'Rota · viagem compartilhada via Supabase.' : 'Rota · seus planos ficam neste dispositivo.'}</span><button onClick={() => addNotice('Consulte o README para detalhes de armazenamento e configuração.')}>Sobre armazenamento e serviços externos</button></footer>
       </div>
     </main>
     {modal && modal.kind !== 'newStop' && <FormModal modal={modal} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} />}
     {modal?.kind === 'newStop' && <FormModal modal={modal} onClose={() => setModal(null)} onSave={saveNewStop} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
+    {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}
   </div>;
 }
 
 function RecordCard({ item, icon, onEdit, onDelete, extra, children }) {
   return <article className="record-card"><div className="record-card-top"><span className="record-icon"><Icon name={icon} /></span><div className="record-title"><h3>{item.name}</h3>{item.priority && <small>Prioridade {item.priority.toLowerCase()}</small>}</div><div className="record-tools">{extra}<button className="icon-btn" aria-label={`Editar ${item.name}`} onClick={onEdit}><Icon name="edit" size={16} /></button><button className="icon-btn danger-text" aria-label={`Remover ${item.name}`} onClick={onDelete}><Icon name="trash" size={16} /></button></div></div><div className="record-content">{children}</div></article>;
+}
+
+function LoadingPage({ message, error, onRetry, onSignOut }) {
+  return <main className="auth-page"><section className="auth-card"><div className="brand auth-brand"><div className="brand-mark">r</div><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div><p className="eyebrow">SUPABASE</p><h1>{message}</h1>{error && <p className="auth-error" role="alert">{error}</p>}{onRetry && <button className="button primary auth-submit" onClick={onRetry}>Tentar novamente</button>}{onSignOut && <button className="auth-switch" onClick={onSignOut}>Sair da conta</button>}</section></main>;
+}
+
+function TripWorkspaceSetup({ email, localState, inviteToken, error, onCreate, onAcceptInvite, onRetry, onSignOut }) {
+  const [name, setName] = useState('Minha viagem');
+  const [importLocal, setImportLocal] = useState(false);
+  const [token, setToken] = useState(inviteToken || '');
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [message, setMessage] = useState('');
+
+  const createTrip = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setActionError('');
+    try { await onCreate(name, importLocal); }
+    catch (createError) { setActionError(createError.message || 'Não foi possível criar a viagem.'); }
+    finally { setBusy(false); }
+  };
+  const accept = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setActionError('');
+    setMessage('');
+    try {
+      await onAcceptInvite(token);
+      setMessage('Convite aceito. Abrindo a viagem compartilhada...');
+    } catch (inviteError) {
+      setActionError(inviteError.message || 'Não foi possível aceitar o convite.');
+    } finally { setBusy(false); }
+  };
+
+  return <main className="auth-page"><section className="auth-card workspace-setup">
+    <div className="brand auth-brand"><div className="brand-mark">r</div><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
+    <p className="eyebrow">CONTA CONECTADA</p><h1>Configure sua viagem compartilhada</h1>
+    <p className="muted">Conectado como <strong>{email}</strong>. Crie uma viagem ou aceite um convite para acessar o mesmo cronograma em tempo real.</p>
+    {inviteToken && <div className="auth-message">Encontramos um convite neste link. Entre com o email convidado e confirme sua conta para aceitá-lo.</div>}
+    <form className="auth-form" onSubmit={accept}>
+      <label className="field"><span>Token do convite</span><input value={token} onChange={(event) => setToken(event.target.value)} placeholder="Cole o token ou abra o link recebido" required /></label>
+      <button className="button secondary auth-submit" type="submit" disabled={busy}>Aceitar convite</button>
+    </form>
+    <div className="setup-divider"><span>ou crie uma nova viagem</span></div>
+    <form className="auth-form" onSubmit={createTrip}>
+      <label className="field"><span>Nome da viagem</span><input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required /></label>
+      <label className="import-choice"><input type="checkbox" checked={importLocal} onChange={(event) => setImportLocal(event.target.checked)} /><span><strong>Importar minha cópia local</strong><small>Importa os dados atuais deste navegador, incluindo os dados demonstrativos, para a nova viagem compartilhada.</small></span></label>
+      <button className="button primary auth-submit" type="submit" disabled={busy}>{busy ? 'Criando...' : 'Criar viagem compartilhada'}</button>
+    </form>
+    {(actionError || error) && <p className="auth-error" role="alert">{actionError || error}</p>}
+    {message && <p className="auth-message" role="status">{message}</p>}
+    {error && <button className="auth-switch" onClick={onRetry}>Tentar carregar de novo</button>}
+    <button className="auth-switch" onClick={onSignOut}>Sair da conta</button>
+  </section></main>;
+}
+
+function InviteDialog({ tripId, onClose }) {
+  const [email, setEmail] = useState('');
+  const [inviteUrl, setInviteUrl] = useState('');
+  const [expiresAt, setExpiresAt] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const createInvite = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setMessage('');
+    setInviteUrl('');
+    try {
+      const { data, error: inviteError } = await supabase.rpc('create_trip_invite', { p_trip_id: tripId, p_email: email.trim() });
+      if (inviteError) throw inviteError;
+      const url = new URL(window.location.href);
+      url.searchParams.set('invite', data.token);
+      url.hash = '';
+      setInviteUrl(url.toString());
+      setExpiresAt(new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(data.expires_at)));
+      try {
+        await navigator.clipboard.writeText(url.toString());
+        setMessage('Link criado e copiado. Envie-o à pessoa convidada; o link expira em 7 dias e só pode ser usado uma vez.');
+      } catch {
+        setMessage('Link criado. Copie-o manualmente e envie à pessoa convidada; o link expira em 7 dias e só pode ser usado uma vez.');
+      }
+    } catch (inviteError) {
+      setError(inviteError.message || 'Não foi possível criar o convite.');
+    } finally { setBusy(false); }
+  };
+
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <section className="modal invite-modal" role="dialog" aria-modal="true" aria-labelledby="invite-title">
+      <header className="modal-head"><div><p className="eyebrow">COLABORAÇÃO</p><h2 id="invite-title">Convidar para a viagem</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
+      <p className="muted">O convite fica vinculado ao email informado. A pessoa precisa criar uma conta, confirmar o email e abrir este link para entrar.</p>
+      <form className="auth-form" onSubmit={createInvite}>
+        <label className="field"><span>Email da pessoa convidada</span><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+        <button className="button primary" type="submit" disabled={busy}>{busy ? 'Criando link...' : 'Criar convite'}</button>
+      </form>
+      {error && <p className="auth-error" role="alert">{error}</p>}
+      {message && <p className="auth-message" role="status">{message}</p>}
+      {inviteUrl && <label className="field invite-link-field"><span>Link do convite · expira {expiresAt}</span><textarea rows={3} readOnly value={inviteUrl} onFocus={(event) => event.target.select()} /></label>}
+      <div className="modal-actions"><button className="button secondary" onClick={onClose}>Fechar</button></div>
+    </section>
+  </div>;
 }
 
 function Stat({ label, value, icon, sub }) {
