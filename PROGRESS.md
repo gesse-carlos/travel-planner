@@ -64,7 +64,7 @@ próprios; atualizar este arquivo na mesma camada. O estado inicial abaixo é
 | 5 | PDF com layout de documento, sem inputs de edição. | Implementado nesta camada; integração pendente |
 | 6 | Arquitetura e pastas acessíveis a desenvolvedores: components, pages, assets etc. | Em revisão nesta camada |
 | 7 | Dark mode. | Pendente |
-| 8 | Último usuário que alterou, clicável para resumo em popup e histórico consultável. | Pendente; modelo e escopo a definir |
+| 8 | Último usuário que alterou, clicável para resumo em popup e histórico consultável. | Implementado nesta camada; integração pendente |
 
 ## Validação e retomada
 
@@ -145,6 +145,22 @@ registre data, resultado e estado de integração, branch/PR, validação realiz
 e limitações, além do próximo passo. Reconfirme estados antes de registrá-los;
 identifique dúvidas como não verificadas. Não inclua segredos, credenciais,
 chaves ou valores sensíveis de configuração.
+
+## Camada de autoria e histórico — 19/12/2026
+
+Branch `gesse-carlos-historico-autoria-viagem`, sobre
+`gesse-carlos-implementar-modo-escuro` (PR #17); integração pendente. Salvamentos
+compartilhados aceitos registram autor, horário e áreas alteradas na mesma
+transação, sem copiar valores do planejamento; membros podem consultar o
+histórico paginado pelo indicador. Não há histórico retroativo.
+
+Critérios **AC-HIST-01** e **AC-HIST-02**: testes em
+`src/components/TripChangeHistory.test.jsx` e
+`tests/integration/shared-trips.test.js`. `npm test` aprovou 77 testes e
+`npm run build` aprovou. A integração de banco exige Docker e Supabase local
+descartável; não foi executada neste ambiente sem essas ferramentas.
+Nenhum dado ou serviço de produção foi usado. Próximo passo:
+executar a integração local antes de integrar a cadeia, sem merge automático.
 
 ## Camada de saldo e atualização do cronograma — 19/12/2026
 

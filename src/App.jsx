@@ -21,6 +21,7 @@ import NavContent from './components/NavContent.jsx';
 import AllocationModal from './components/AllocationModal.jsx';
 import TripPrintDocument from './components/TripPrintDocument.jsx';
 import ThemeControl from './components/ThemeControl.jsx';
+import TripChangeHistory from './components/TripChangeHistory.jsx';
 import Itinerary from './pages/Itinerary.jsx';
 import { renderSchedule } from './pages/Schedule.jsx';
 import { renderOverview } from './pages/Overview.jsx';
@@ -276,7 +277,7 @@ function AppContent() {
       setCloudVersion(incomingVersion);
       setLocalState(normalizeTripState(incoming.state));
       localStorage.removeItem(PENDING_SYNC_KEY);
-      setNotice('Viagem atualizada pela outra pessoa');
+      setNotice('Viagem atualizada');
     };
     const channel = supabase.channel(`shared-trip-${cloudTripId}`)
       .on('postgres_changes', {
@@ -943,7 +944,7 @@ function AppContent() {
     </aside>
     {mobileNav && <button className="mobile-backdrop" aria-label="Fechar menu" onClick={() => setMobileNav(false)} />}
     <main className="main-area">
-      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><div className="breadcrumbs">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span>›</span><strong>{state.trip.name}</strong><span>›</span><b>{activeNav?.label}</b></div><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : notice || 'Salvo neste dispositivo'}</span><button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
+      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><div className="breadcrumbs">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span>›</span><strong>{state.trip.name}</strong><span>›</span><b>{activeNav?.label}</b></div><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : notice || 'Salvo neste dispositivo'}</span>{cloudReady && <TripChangeHistory key={cloudTripId} supabase={supabase} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
       <div className="page-content">
         {cloudError && <div className="alert warning cloud-alert" role="status"><Icon name="info" /><div><strong>Sincronização indisponível</strong><p>{cloudError}</p><button className="button secondary" onClick={retryCloudSave}>Tentar sincronizar novamente</button></div></div>}
         {syncConflict && <div className="alert warning cloud-alert conflict-banner" role="alert"><Icon name="info" /><div><strong>Outra pessoa salvou alterações nesta viagem.</strong><p>Para evitar sobrescrever os dados, suas mudanças ficaram preservadas neste navegador. Baixe uma cópia antes de recarregar a versão compartilhada.</p><div className="conflict-actions"><button className="button secondary" onClick={downloadConflictCopy}>Baixar minha cópia</button><button className="button primary" onClick={reloadSharedTrip}>Recarregar versão compartilhada</button></div></div></div>}

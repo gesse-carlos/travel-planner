@@ -74,6 +74,7 @@ O arquivo `supabase/config.toml` desativa a confirmação de email apenas na ins
 - O proprietário pode gerar um convite associado ao email da outra pessoa. O app cria um link de uso único, válido por sete dias, para compartilhar manualmente; não há envio automático de email de convite. A pessoa deve criar/usar uma conta com o mesmo email, confirmar o email e abrir o link.
 - O proprietário e os membros leem e editam a mesma viagem. Alterações são salvas com atraso curto, e a tabela `trips` transmite atualizações pelo Supabase Realtime.
 - Cada gravação usa uma versão esperada. Se outra pessoa salvou primeiro, o app preserva a edição local, oferece baixar uma cópia JSON e pede uma escolha explícita antes de recarregar a versão compartilhada. Falhas de rede também mantêm uma cópia pendente neste navegador.
+- O indicador da última alteração abre um histórico paginado com nome, horário e áreas alteradas. Registros só passam a existir após a migration de histórico; não há preenchimento retroativo.
 - A viagem selecionada no navegador é lembrada localmente. A cópia local anterior permanece separada e não é substituída ao usar a nuvem.
 - “Minhas viagens” permite listar e alternar viagens acessíveis, criar outra, aceitar um convite por token e excluir uma viagem própria após confirmação.
 
@@ -82,6 +83,11 @@ O arquivo `supabase/config.toml` desativa a confirmação de email apenas na ins
 O schema cria `trips`, `trip_members` e `trip_invitations`. O conteúdo de planejamento que o app já suporta — datas e etapas, atividades, roteiro e notas diárias, hospedagens, transportes, reservas, orçamento, checklists, documentos/links e comentários — é armazenado como um único documento JSONB versionado em `trips.state`. Isso mantém uma fonte compartilhada para as telas atuais; uma evolução para tabelas relacionais menores pode ser feita se houver necessidade de consultas ou relatórios mais complexos.
 
 `trip_members` relaciona contas Auth às viagens e aos papéis de proprietário/membro. Convites armazenam email, validade e hash do token, não o token em texto claro. Funções PostgreSQL `SECURITY DEFINER` verificam identidade e associação para criar/atualizar viagens, gerar e aceitar convites; gravações diretas nas tabelas são revogadas. RLS restringe leituras a membros. A migração habilita Realtime para atualizações da tabela de viagens.
+
+`trip_change_history` registra, na mesma transação de cada atualização aceita,
+o autor autenticado, a versão, o horário e nomes de áreas modificadas, sem copiar
+os valores do estado. Somente membros podem consultar os registros; clientes não
+podem escrevê-los diretamente. Histórico é excluído junto com a viagem.
 
 O banco não deve receber senhas, chaves secretas, números completos de cartão ou credenciais de terceiros. O app guarda links e notas de documentos, mas não envia arquivos para Storage. Preferências puramente locais ficam no navegador. O projeto Supabase, a hospedagem web, email transacional/autenticação e uso de banco/Realtime podem ter custos ou limites próprios; revise as configurações e os termos do provedor.
 

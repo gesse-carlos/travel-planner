@@ -84,6 +84,12 @@ button.trip-switcher:hover { background: light-dark(#e9eee5, var(--dark-raised))
 .topbar-actions { display: flex; align-items: center; gap: 13px; }
 .save-status { display: flex; align-items: center; gap: 6px; color: light-dark(#79877d, var(--dark-muted)); font-size: 12px; white-space: nowrap; }
 .save-status i { width: 6px; height: 6px; border-radius: 100%; background: light-dark(#71a282, var(--dark-raised)); }
+.trip-history { position: relative; }
+.trip-history-trigger { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.trip-history-popover { position: absolute; z-index: 20; right: 0; top: calc(100% + 10px); width: min(320px, 85vw); max-height: 60vh; overflow: auto; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); box-shadow: 0 8px 24px #0003; font-size: 13px; }
+.trip-history-popover ol { list-style: none; margin: 10px 0 0; padding: 0; }
+.trip-history-popover li { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
+.trip-history-popover time { font-size: 11px; }
 .button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border: 1px solid transparent; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .16s, transform .16s; }
 .button:active { transform: translateY(1px); }
 .button.primary { background: #214b39; color: #fffdf6; }
@@ -437,6 +443,7 @@ h2, h3, p { overflow-wrap: anywhere; }
   .breadcrumbs > span:first-child, .breadcrumbs > span:nth-child(2), .breadcrumbs > strong, .breadcrumbs > span:nth-child(4) { display: none; }
   .breadcrumbs b { overflow: hidden; text-overflow: ellipsis; }
   .topbar-actions { margin-left: auto; }
+  .trip-history-trigger { max-width: 105px; }
   .save-status { display: none; }
   .print-button { min-height: 33px; padding: 0 9px; font-size: 12px; }
   .page-content { padding: 19px 15px 18px; }

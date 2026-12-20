@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
 
@@ -88,6 +88,37 @@ describe('gestão de várias viagens', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('AC-HIST-01: atualização remota mantém notificação e mostra o autor e resumo recebidos', async () => {
+    const user = userEvent.setup();
+    let update;
+    let history = [];
+    supabaseMock.from.mockImplementation((table) => {
+      if (table === 'trip_change_history') {
+        const query = {
+          select: vi.fn(() => query), eq: vi.fn(() => query), order: vi.fn(() => query),
+          range: vi.fn(async () => ({ data: history, error: null })),
+        };
+        return query;
+      }
+      const query = { select: vi.fn(() => query), order: vi.fn(async () => ({ data: trips, error: null })) };
+      return query;
+    });
+    supabaseMock.channel.mockImplementation(() => {
+      const channel = {
+        on: vi.fn((_event, _filter, callback) => { update = callback; return channel; }),
+        subscribe: vi.fn(() => channel),
+      };
+      return channel;
+    });
+    render(<App />);
+    await screen.findByRole('button', { name: 'Gerenciar viagens. Atual: Alpha' });
+    history = [{ version: 2, author_name: 'Marina', changed_at: '2027-01-02T12:00:00Z', changes: ['Hospedagens'] }];
+    act(() => update({ new: { ...trips[0], version: 2, state: { ...trips[0].state, stays: [{ id: 's1' }] } } }));
+    expect(await screen.findByText('Viagem atualizada')).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Marina · última alteração' }));
+    expect(within(screen.getByRole('region', { name: 'Histórico de alterações' })).getByText('Hospedagens')).toBeTruthy();
   });
 
   it('AC-GESTAO-01: opens the accessible trip selection and closing keeps the active trip', async () => {
