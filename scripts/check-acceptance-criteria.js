@@ -112,7 +112,9 @@ export const validateTraceability = ({
   criteriaDocuments,
   changedTests,
 }) => {
-  if (!functionalPaths.length) return [];
+  if (!functionalPaths.length) {
+    return validateCriteriaDocuments({ index, documents: criteriaDocuments }).errors;
+  }
 
   const { errors, ids, metadata } = validateCriteriaDocuments({ index, documents: criteriaDocuments });
   const changedPaths = new Set(criteriaChanged.map(({ path }) => path));
@@ -183,8 +185,10 @@ const run = () => {
     (/^src\//i.test(path) && !/\.test\.[^.]+$/i.test(path))
     || /^supabase\/(?:migrations|functions)\/.+\.(?:sql|js|ts)$/i.test(path),
   );
+  const criteriaChangedPaths = changedPaths.filter((path) => areaPathPattern.test(path));
+  const indexChanged = changedPaths.includes('FUNCIONALIDADES.md');
 
-  if (!functionalPaths.length) {
+  if (!functionalPaths.length && !criteriaChangedPaths.length && !indexChanged) {
     console.log('Nenhuma alteração em código funcional ou migrations; gate de rastreabilidade não se aplica.');
     return;
   }
@@ -193,7 +197,7 @@ const run = () => {
     .split(/\r?\n/)
     .filter((path) => areaPathPattern.test(path));
   const criteriaDocuments = areaPaths.map((path) => ({ path, content: readHeadFile(path) }));
-  const criteriaChanged = changedPaths.filter((path) => areaPathPattern.test(path)).map((path) => ({
+  const criteriaChanged = criteriaChangedPaths.map((path) => ({
     path,
     diff: readGit(['diff', '--unified=0', `${baseRef}...HEAD`, '--', path]),
   }));
@@ -224,7 +228,9 @@ const run = () => {
     return;
   }
 
-  console.log('Código funcional, critérios por área e testes estão rastreados.');
+  console.log(functionalPaths.length
+    ? 'Código funcional, critérios por área e testes estão rastreados.'
+    : 'Índice e documentos de critérios por área estão válidos.');
 };
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

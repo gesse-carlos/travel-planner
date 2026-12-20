@@ -78,6 +78,22 @@ describe('gate de rastreabilidade', () => {
     );
   });
 
+  it('valida o índice e os documentos mesmo em mudanças somente de documentação', () => {
+    const malformed = {
+      ...areaDocument(),
+      content: areaDocument().content.replace('## Matriz de rastreabilidade', '## Matriz ausente'),
+    };
+    const errors = validateTraceability({
+      functionalPaths: [],
+      criteriaChanged: [{ path: areaPath, diff: '' }],
+      index: `# Funcionalidades\n\n- [Cronograma](./${areaPath})\n`,
+      criteriaDocuments: [malformed],
+      changedTests: [],
+    });
+
+    expect(errors).toContain(`${areaPath} precisa conter a seção "## Matriz de rastreabilidade".`);
+  });
+
   it('aceita a inclusão de critério quando o teste alterado cita o mesmo ID', () => {
     const newCriterion = 'AC-CRONO-09';
     const document = areaDocument(`${criterionLine()}\n${criterionLine(newCriterion, 'Novo comportamento')}`);
