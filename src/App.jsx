@@ -13,7 +13,7 @@ import {
   getSuggestedStay,
   locationsMatch,
 } from './lib/movements.js';
-import { getRoutePoints } from './components/MovementMap.jsx';
+import { getRoutePoints } from './lib/routeService.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
 import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement.js';
 import { PROFILE_PHOTO_BUCKET, profilePhotoUrl, uploadProfilePhoto } from './lib/profilePhoto.js';
@@ -1296,12 +1296,6 @@ function AppContent() {
     invertTransport={invertTransport}
     planTransfer={planTransfer}
     token={authSession?.access_token}
-    onUpdatePoints={(id, points) => setState((current) => ({
-      ...current,
-      localMovements: current.localMovements.map((item) => item.id === id
-        && JSON.stringify([item.from, ...(item.waypoints || []), item.to]) === JSON.stringify(points.map((point) => point.label))
-        ? { ...item, routePoints: points } : item),
-    }))}
     onSaveRoute={(id, route) => setState((current) => ({
       ...current,
       localMovements: current.localMovements.map((item) => item.id === id && item.mode === 'A pé'
@@ -1399,7 +1393,7 @@ function AppContent() {
       </div>
     </main>
     {taskGroup && <ChecklistTaskModal onClose={() => setTaskGroup(null)} onSave={addTask} />}
-    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} />}
+    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} routeToken={authSession?.access_token} />}
     {modal?.kind === 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={saveNewStop} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}

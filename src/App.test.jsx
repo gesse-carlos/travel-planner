@@ -466,6 +466,27 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText('Paris')).toBeTruthy();
   });
 
+  it('AC-TRANSPORTE-08: identifica as ações dos cartões de transporte', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      transports: [{ id: 'intercity', name: 'Viagem Paris', from: 'Londres', to: 'Paris' }],
+      localMovements: [{ id: 'local', name: 'Passeio Paris', from: 'Torre', to: 'Louvre', preferred: false }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    const checkActions = (name, actions) => {
+      for (const [action, tooltip] of actions) {
+        const button = screen.getByRole('button', { name: `${action} ${name}` });
+        expect(button.getAttribute('data-action-tooltip')).toBe(tooltip);
+        button.focus();
+        expect(document.activeElement).toBe(button);
+      }
+    };
+    checkActions('Viagem Paris', [['Duplicar', 'Duplicar'], ['Inverter', 'Inverter trajeto'], ['Editar', 'Editar'], ['Remover', 'Remover']]);
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    checkActions('Passeio Paris', [['Preferir', 'Definir como preferencial'], ['Duplicar', 'Duplicar'], ['Inverter', 'Inverter trajeto'], ['Editar', 'Editar'], ['Remover', 'Remover']]);
+  });
+
   it('AC-TRANSPORTE-07: salva paradas ordenadas e seleciona o deslocamento no mapa', async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -474,14 +495,14 @@ describe('funcionalidades locais do planejador', () => {
     await user.click(screen.getByRole('button', { name: 'Adicionar deslocamento local' }));
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar parada' }));
-    await user.type(within(dialog).getByLabelText('Parada 1'), 'Arco');
+    await user.type(within(dialog).getByRole('combobox', { name: 'Parada 1' }), 'Arco');
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar parada' }));
-    await user.type(within(dialog).getByLabelText('Parada 2'), 'Louvre');
+    await user.type(within(dialog).getByRole('combobox', { name: 'Parada 2' }), 'Louvre');
     await user.click(within(dialog).getByRole('button', { name: 'Subir parada 2' }));
     await submitForm(user, { 'Origem / endereço': 'Torre', 'Destino / endereço': 'Notre-Dame', Modalidade: 'A pé' });
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements.at(-1).waypoints).toEqual(['Louvre', 'Arco']));
     await user.click(screen.getByRole('button', { name: 'Ver Torre → Notre-Dame no mapa' }));
-    expect(screen.getByRole('button', { name: 'Ativar mapa e serviços externos' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Editar e selecionar lugares' })).toBeTruthy();
   });
 
   it('AC-TRANSPORTE-02: sugere hospedagem pela cidade e data ao cadastrar atividade', async () => {
