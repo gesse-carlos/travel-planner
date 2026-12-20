@@ -16,6 +16,7 @@ import { getPageTitle, navItems } from './data/navigation.js';
 import { addDays, dayDiff, fmtDate, stableStringify, newId } from './lib/format.js';
 import Icon from './components/Icon.jsx';
 import FormModal from './components/FormModal.jsx';
+import ChecklistTaskModal from './components/ChecklistTaskModal.jsx';
 import LoadingPage from './components/LoadingPage.jsx';
 import TripWorkspaceSetup from './components/TripWorkspaceSetup.jsx';
 import TripManagerDialog from './components/TripManagerDialog.jsx';
@@ -75,6 +76,7 @@ function AppContent() {
   const [totalDaysDraft, setTotalDaysDraft] = useState(String(state.trip.totalDays));
   const [page, setPageState] = useState(() => getPageFromPath(window.location.pathname));
   const [modal, setModal] = useState(null);
+  const [taskGroup, setTaskGroup] = useState(null);
   const [notice, setNotice] = useState('');
   const [allocation, setAllocation] = useState(null);
   const [desiredEnd, setDesiredEnd] = useState('');
@@ -971,10 +973,9 @@ function AppContent() {
     const orderById = new Map(orderedIds.map((activityId, position) => [activityId, position]));
     setState((current) => ({ ...current, activities: current.activities.map((item) => orderById.has(item.id) ? { ...item, order: orderById.get(item.id) } : item) }));
   };
-  const addTask = (group) => {
-    const task = window.prompt('Qual tarefa deseja adicionar?');
-    if (!task?.trim()) return;
-    setState((current) => ({ ...current, [group]: [...current[group], { id: newId(), text: task.trim(), category: group === 'prepTasks' ? 'Preparação' : 'Bagagem', done: false }] }));
+  const addTask = (task) => {
+    setState((current) => ({ ...current, [taskGroup]: [...current[taskGroup], { id: newId(), text: task, category: taskGroup === 'prepTasks' ? 'Preparação' : 'Bagagem', done: false }] }));
+    setTaskGroup(null);
   };
   const deleteTask = (group, id) => setState((current) => ({ ...current, [group]: current[group].filter((task) => task.id !== id) }));
   const exportPdf = () => window.print();
@@ -986,7 +987,7 @@ function AppContent() {
   const renderTransportPage = () => renderTransport({ state, openForm, removeItem });
   const renderBudgetPage = () => renderBudget({ state, updateTrip, openForm, removeItem });
   const renderReservationsPage = () => renderReservations({ state, openForm, removeItem });
-  const renderChecklistsPage = () => renderChecklists({ state, addTask, updateChecklist, deleteTask });
+  const renderChecklistsPage = () => renderChecklists({ state, addTask: setTaskGroup, updateChecklist, deleteTask });
   const renderDocumentsPage = () => renderDocuments({ state, openForm, removeItem });
   const renderItineraryPage = () => <Itinerary state={state} onAdd={(date, city) => openForm('activity', null, { date, city })} onEdit={(item) => openForm('activity', item)} onDelete={(id) => removeItem('activities', id)} onMove={moveActivity} onNoteChange={(date, note) => setState((current) => ({ ...current, dayNotes: { ...current.dayNotes, [date]: note } }))} />;
 
@@ -1060,6 +1061,7 @@ function AppContent() {
         <footer className="app-footer"><span>{cloudReady ? 'Rota · viagem compartilhada via Supabase.' : 'Rota · seus planos ficam neste dispositivo.'}</span><button onClick={() => addNotice('Consulte o README para detalhes de armazenamento e configuração.')}>Sobre armazenamento e serviços externos</button></footer>
       </div>
     </main>
+    {taskGroup && <ChecklistTaskModal onClose={() => setTaskGroup(null)} onSave={addTask} />}
     {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} />}
     {modal?.kind === 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={saveNewStop} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}

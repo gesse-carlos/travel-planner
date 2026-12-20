@@ -815,6 +815,69 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText('1 de 6 concluídas')).toBeTruthy();
   });
 
+  it('AC-CHECKLIST-02: adiciona tarefas às listas escolhidas sem aceitar nomes vazios', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Checklists');
+    const prep = screen.getByRole('heading', { name: 'Pré-viagem' }).closest('section');
+    const packing = screen.getByRole('heading', { name: 'Bagagem' }).closest('section');
+    const prepButton = within(prep).getByRole('button', { name: 'Adicionar' });
+    await user.click(prepButton);
+    let dialog = screen.getByRole('dialog', { name: 'Adicionar tarefa' });
+    let input = within(dialog).getByRole('textbox', { name: 'Nome da tarefa' });
+    expect(document.activeElement).toBe(input);
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe('Informe o nome da tarefa.');
+    await user.type(input, '   ');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe('Informe o nome da tarefa.');
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).prepTasks.some((task) => !task.text.trim())).toBe(false);
+    await user.clear(input);
+    await user.type(input, '  Comprar cadeado  ');
+    await user.keyboard('{Enter}');
+    expect(within(prep).getByText('Comprar cadeado')).toBeTruthy();
+    expect(within(packing).queryByText('Comprar cadeado')).toBeNull();
+    expect(document.activeElement).toBe(prepButton);
+
+    await user.click(within(packing).getByRole('button', { name: 'Adicionar' }));
+    dialog = screen.getByRole('dialog', { name: 'Adicionar tarefa' });
+    input = within(dialog).getByRole('textbox', { name: 'Nome da tarefa' });
+    await user.type(input, 'Separar casaco');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+    expect(within(packing).getByText('Separar casaco')).toBeTruthy();
+    expect(within(prep).queryByText('Separar casaco')).toBeNull();
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.prepTasks.find((task) => task.text === 'Comprar cadeado').category).toBe('Preparação');
+    expect(saved.packingTasks.find((task) => task.text === 'Separar casaco').category).toBe('Bagagem');
+  });
+
+  it('AC-CHECKLIST-02: cancela e fecha pelo teclado mantendo o foco dentro do diálogo', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Checklists');
+    const panel = screen.getByRole('heading', { name: 'Bagagem' }).closest('section');
+    const button = within(panel).getByRole('button', { name: 'Adicionar' });
+    await user.click(button);
+    let dialog = screen.getByRole('dialog', { name: 'Adicionar tarefa' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nome da tarefa' }), 'Não salvar');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(within(panel).queryByText('Não salvar')).toBeNull();
+    expect(document.activeElement).toBe(button);
+
+    await user.click(button);
+    dialog = screen.getByRole('dialog', { name: 'Adicionar tarefa' });
+    const close = within(dialog).getByRole('button', { name: 'Fechar' });
+    const submit = within(dialog).getByRole('button', { name: 'Adicionar' });
+    close.focus();
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(submit);
+    await user.tab();
+    expect(document.activeElement).toBe(close);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Adicionar tarefa' })).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
   it('AC-DOCUMENTOS-01: registra uma nota e deixa explícito que o app não envia arquivos', async () => {
     const user = userEvent.setup();
     render(<App />);
