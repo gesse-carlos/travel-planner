@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Icon from './Icon.jsx';
 import Field from './Field.jsx';
+import IconPicker, { tripIcons } from './IconPicker.jsx';
 
 function FormModal({ modal, onClose, onSave, hidden = false }) {
   const [values, setValues] = useState(modal.item || modal.initialValues || {});
@@ -11,6 +12,7 @@ function FormModal({ modal, onClose, onSave, hidden = false }) {
       {(modal.kind === 'stop' || modal.kind === 'newStop') && <p className="stop-date-help">Destinos incluem as datas inicial e final. Em voos, informe partida e chegada: 26→27 pode durar 1 dia. Bate-volta ocupa 1 dia, com ida e retorno na mesma data, sem pernoite. A alocação deve caber no intervalo visível; ao mudar dias, a data final e as etapas consecutivas seguintes são ajustadas.</p>}
       <form onSubmit={(event) => { event.preventDefault(); onSave(values); }}>
         <div className="form-grid">{modal.fields.map((field) => <Field key={field.name} field={field} value={values[field.name]} onChange={setValue} />)}</div>
+        {modal.kind === 'trip' && <IconPicker label="Ícone da viagem" value={values.icon} onChange={(value) => setValue('icon', value)} options={tripIcons} />}
         <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose}>Cancelar</button><button type="submit" className="button primary">{modal.item ? 'Salvar alterações' : 'Adicionar'}</button></div>
       </form>
     </section>
