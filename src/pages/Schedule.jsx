@@ -12,6 +12,7 @@ export const renderSchedule = ({ state, totalDaysDraft, changeTotalDays, commitT
       <label className="inline-field">Data final <input type="date" value={tripEnd} onChange={(event) => onEndDateChange(event.target.value)} /></label>
       <div className={`day-balance ${balance < 0 ? 'negative' : ''}`}>{balance > 0 ? `${balance} ${balance === 1 ? 'dia disponível' : 'dias disponíveis'}` : balance === 0 ? 'Distribuição completa' : `${Math.abs(balance)} dias a redistribuir`}</div>
     </div>
+    {Number(totalDaysDraft) > 0 && Number(totalDaysDraft) < sumDays && <p className="muted">Data final provisória: confirme a redução redistribuindo os dias ao sair do campo.</p>}
     <div className="allocation-box">
       <div className="allocation-meta"><span>DIAS ALOCADOS POR ETAPA</span><span>{sumDays} de {state.trip.totalDays} dias da viagem</span></div>
       <div className="allocation-bar" aria-label="Distribuição proporcional dos dias">
