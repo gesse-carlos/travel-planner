@@ -76,6 +76,7 @@ Itens de orçamento guardam valores previstos e realizados em moeda original, ca
 Há listas separadas de pré-viagem e bagagem. Tarefas podem ser adicionadas por prompt, concluídas, editadas ou removidas; o progresso é calculado pela quantidade concluída. Documentos/notas guardam título, tipo, relação, link e texto. Essa área não faz upload de arquivos e não deve guardar credenciais ou dados sensíveis.
 
 - **AC-CHECKLIST-01 — Tarefas:** concluir tarefa atualiza estado e contador de progresso; adicionar, editar e remover operam sobre a lista apropriada. **Automatizado:** `src/App.test.jsx` cobre conclusão e progresso.
+- **AC-CHECKLIST-02 — Adicionar tarefa:** cada lista abre um modal com nome obrigatório, salva o nome sem espaços externos na lista selecionada e não cria tarefas vazias ou canceladas. O diálogo recebe foco, mantém a navegação por teclado, fecha com Escape e devolve o foco ao botão de origem. **Automatizado:** `src/App.test.jsx`.
 - **AC-DOCUMENTOS-01 — Referências:** exibir notas/links cadastrados e informar que não há upload de arquivos. **Automatizado:** `src/App.test.jsx`.
 
 ### Exportação
@@ -134,7 +135,7 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 | AC-NAV-01 | `src/lib/routes.test.js` |
 | AC-NAV-03 | `src/App.test.jsx`; `src/lib/routes.test.js` |
 | AC-TEMA-01 | `src/components/ThemeControl.test.jsx` |
-| AC-LOCAL-01, AC-VISAO-01, AC-ROTEIRO-01, AC-LUGARES-01, AC-HOSPEDAGEM-01, AC-TRANSPORTE-01, AC-ORCAMENTO-01, AC-RESERVA-01, AC-CHECKLIST-01, AC-DOCUMENTOS-01, AC-PDF-01 | `src/App.test.jsx` |
+| AC-LOCAL-01, AC-VISAO-01, AC-ROTEIRO-01, AC-LUGARES-01, AC-HOSPEDAGEM-01, AC-TRANSPORTE-01, AC-ORCAMENTO-01, AC-RESERVA-01, AC-CHECKLIST-01, AC-CHECKLIST-02, AC-DOCUMENTOS-01, AC-PDF-01 | `src/App.test.jsx` |
 | AC-PDF-02 | `src/App.test.jsx`; `src/components/TripPrintDocument.test.jsx` |
 | AC-PDF-03 | `src/components/TripPrintDocument.test.jsx` |
 | AC-VISAO-01, AC-HOSPEDAGEM-01 | `src/lib/dashboard.test.js` |
