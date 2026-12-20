@@ -7,6 +7,7 @@ function Field({ field, value, onChange }) {
     onChange: (event) => onChange(field.name, event.target.type === 'checkbox' ? event.target.checked : event.target.value),
     required: field.required,
   };
+  if (field.hidden) return null;
   return <label className={`field ${field.wide ? 'field-wide' : ''}`} htmlFor={field.name}>
     <span>{field.label}{field.required && <b aria-hidden="true"> *</b>}</span>
     {field.type === 'checkbox'

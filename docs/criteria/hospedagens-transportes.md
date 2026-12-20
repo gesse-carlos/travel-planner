@@ -1,7 +1,7 @@
 # Hospedagens e transportes — critérios de aceite
 
 <!-- criteria-area: hospedagens-transportes -->
-<!-- criteria-scope: src/pages/Stays.jsx, src/pages/Transport.jsx, src/pages/Itinerary.jsx, src/pages/Places.jsx, src/lib/stayDates.js, src/lib/movements.js, src/data/countries.js, src/components/FlagIcon.jsx, src/components/DirectionsDetails.jsx -->
+<!-- criteria-scope: src/App.jsx, src/components/Field.jsx, src/components/FormModal.jsx, src/components/FlagIcon.jsx, src/components/DirectionsDetails.jsx, src/pages/Stays.jsx, src/pages/Transport.jsx, src/pages/Itinerary.jsx, src/pages/Places.jsx, src/lib/stayDates.js, src/lib/movements.js, src/data/countries.js, src/data/locationData.js -->
 
 ## Critérios
 
@@ -11,6 +11,7 @@ Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor
 
 - **AC-HOSPEDAGEM-01 — Cadastro e datas:** exibir estadias cadastradas e apontar que a mudança de cronograma não as atualiza automaticamente; eventual ajuste exige ação explícita. **Automatizado:** `src/App.test.jsx` verifica cadastro e aviso.
 - **AC-HOSPEDAGEM-02 — País da estadia:** cartões e resumo exibem a bandeira acessível do país informado quando suportado ou, sem país informado, do destino com cidade inequívoca; país desconhecido, não suportado ou ambíguo recebe ícone neutro, sem bandeira inventada. Destinos sem hospedagem exibem sua bandeira quando suportada. **Automatizado:** `src/pages/Stays.test.jsx` e `src/App.test.jsx`.
+- **AC-HOSPEDAGEM-04 — Seleção europeia de país e cidade:** novos cadastros oferecem países da Europa em lista dependente de cidades, com uma bandeira própria para cada país disponível; a origem pública é cacheada e fallback local evita indisponibilidade sem bloquear o formulário. Países e cidades antigas fora do catálogo continuam exibidos e editáveis. **Automatizado:** `src/App.test.jsx`.
 - **AC-HOSPEDAGEM-03 — Comparação da cidade:** nomes que diferem apenas por maiúsculas/minúsculas ou espaços Unicode no início/fim correspondem à mesma cidade nos registros existentes e novos; cidades diferentes e conflitos reais de datas continuam sinalizados. **Automatizado:** `src/App.test.jsx`.
 - **AC-TRANSPORTE-01 — Trechos manuais:** exibir trechos cadastrados e deixar claro que mapa/cálculo automático não está configurado. **Automatizado:** `src/App.test.jsx`.
 - **AC-TRANSPORTE-02 — Origem sugerida:** ao preencher cidade e data de uma atividade, sugerir a hospedagem correspondente e permitir substituir o local de origem. **Automatizado:** `src/App.test.jsx`.
@@ -26,6 +27,7 @@ Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor
 | AC-HOSPEDAGEM-01, AC-TRANSPORTE-01 | `src/App.test.jsx` |
 | AC-HOSPEDAGEM-01 | `src/lib/dashboard.test.js` |
 | AC-HOSPEDAGEM-02 | `src/pages/Stays.test.jsx`; `src/App.test.jsx` |
+| AC-HOSPEDAGEM-04 | `src/App.test.jsx`; `src/data/locationData.js` |
 | AC-HOSPEDAGEM-03 | `src/App.test.jsx` |
 | AC-TRANSPORTE-02, AC-TRANSPORTE-03, AC-TRANSPORTE-05 | `src/App.test.jsx` |
 | AC-TRANSPORTE-03, AC-TRANSPORTE-04, AC-TRANSPORTE-05, AC-TRANSPORTE-06 | `src/lib/movements.test.js` |

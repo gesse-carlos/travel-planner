@@ -51,6 +51,8 @@ a { color: light-dark(#285d46, var(--dark-text)); text-decoration-thickness: 1px
 button.trip-switcher { cursor: pointer; transition: background .16s, border-color .16s; }
 button.trip-switcher:hover { background: light-dark(#e9eee5, var(--dark-raised)); border-color: light-dark(#d7ddcf, var(--dark-border)); }
 .trip-avatar, .profile-avatar { width: 33px; height: 33px; flex: 0 0 33px; display: grid; place-items: center; border-radius: 9px; background: light-dark(#dce6d8, var(--dark-raised)); color: var(--green); font: 600 19px var(--font-stack); }
+.trip-avatar { overflow: hidden; }
+.trip-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .trip-switcher div { min-width: 0; flex: 1; }
 .trip-switcher small { display: block; color: light-dark(#849087, var(--dark-muted)); font-size: 12px; font-weight: 700; letter-spacing: 1px; }
 .trip-switcher strong { display: block; overflow: hidden; margin-top: 3px; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }

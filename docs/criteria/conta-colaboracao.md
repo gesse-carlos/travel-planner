@@ -33,6 +33,7 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 - **AC-GESTAO-02 — Alternância sem perda de dados:** abrir outra viagem carrega seus próprios registros; voltar à anterior restaura os registros dela, e alterações pendentes/conflitos bloqueiam a troca. **Automatizado:** `src/TripManager.test.jsx`, `src/lib/tripManagement.test.js` e `tests/integration/shared-trips.test.js`.
 - **AC-GESTAO-03 — Criar ou aceitar convite:** criar outra viagem começa vazia por padrão, com importação local somente se escolhida; convite pode ser aceito por token e continua sujeito à identidade/email autorizados. **Automatizado:** `src/TripManager.test.jsx` e `tests/integration/shared-trips.test.js`.
 - **AC-GESTAO-04 — Excluir viagem própria:** exclusão exige confirmação; somente o proprietário pode excluir, e o banco rejeita tentativa de membro não proprietário. **Integração automatizada:** `supabase/tests/shared_trip_deletion.test.sql`; a confirmação visual é exercitada em `src/TripManager.test.jsx`.
+- **AC-ICONES-03 — Autorização de imagem da viagem:** Storage privado permite leitura somente a membros, e upload, troca e remoção exigem que a conta seja proprietária tanto na política do Storage quanto na RPC versionada. Caminhos são vinculados à viagem e ao UUID do arquivo; MIME e tamanho são limitados no bucket, a imagem atual não pode ser removida antes da troca/limpeza do caminho salvo. **Automatizado:** `supabase/tests/trip_icons.test.sql`; **integração local:** `tests/integration/shared-trips.test.js`.
 
 ## Limites conhecidos
 
@@ -68,6 +69,7 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 | AC-NOME-01 | `src/IconsIntegration.test.jsx`; `src/components/TripChangeHistory.test.jsx`; `tests/integration/shared-trips.test.js` |
 | AC-ICONES-01 | `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `tests/integration/shared-trips.test.js` |
 | AC-ICONES-02 | `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `tests/integration/shared-trips.test.js` |
+| AC-ICONES-03 | `supabase/tests/trip_icons.test.sql`; `tests/integration/shared-trips.test.js` |
 | AC-AUTH-01 | `src/AuthPanel.test.jsx` |
 | AC-BD-01, AC-BD-02, AC-BD-03, AC-BD-04 | `tests/integration/shared-trips.test.js` |
 | AC-GESTAO-01, AC-GESTAO-02, AC-GESTAO-04 | `src/TripManager.test.jsx`; `src/lib/tripManagement.test.js`; `supabase/tests/shared_trip_deletion.test.sql` |

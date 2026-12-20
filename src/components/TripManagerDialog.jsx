@@ -4,7 +4,7 @@ import { ChosenIcon, tripIcons } from './IconPicker.jsx';
 import { useConfirm } from './ConfirmDialog.jsx';
 import { stableStringify } from '../lib/format.js';
 
-function TripManagerDialog({ trips, activeTripId, userId, inviteToken, blockedReason, onClose, onSelectTrip, onCreate, onAcceptInvite, onDeleteTrip }) {
+function TripManagerDialog({ trips, activeTripId, userId, inviteToken, blockedReason, tripIconError, onClose, onSelectTrip, onCreate, onAcceptInvite, onDeleteTrip }) {
   const [name, setName] = useState('Minha viagem');
   const [importLocal, setImportLocal] = useState(false);
   const [token, setToken] = useState(inviteToken || '');
@@ -69,13 +69,14 @@ function TripManagerDialog({ trips, activeTripId, userId, inviteToken, blockedRe
     <section className="modal trip-manager-modal" role="dialog" aria-modal="true" aria-labelledby="trip-manager-title">
       <header className="modal-head"><div><p className="eyebrow">CONTA COMPARTILHADA</p><h2 id="trip-manager-title">Minhas viagens</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
       <p className="muted">Trocar de viagem não remove seu acesso nem altera os dados. Só o proprietário pode excluir uma viagem.</p>
+      {tripIconError && <p className="auth-error" role="status">{tripIconError}</p>}
       {blockedReason && <div className="alert warning trip-manager-warning" role="status"><Icon name="info" /><span>{blockedReason} Troca, criação e aceite de convite aguardam a sincronização; apagar outra viagem não altera esta edição.</span></div>}
       <div className="managed-trips" aria-label="Viagens às quais sua conta tem acesso">
         {trips.length ? trips.map((trip) => {
           const isActive = trip.id === activeTripId;
           const isOwner = trip.owner_id === userId;
           return <article className={`managed-trip ${isActive ? 'managed-trip-active' : ''}`} key={trip.id}>
-            <ChosenIcon value={trip.state?.trip?.icon} options={tripIcons} fallback={trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" />
+            <ChosenIcon value={{ icon: trip.state?.trip?.icon, photoUrl: trip.iconUrl }} options={tripIcons} fallback={trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" />
             <div className="managed-trip-info"><strong>{trip.name}</strong><small>{isOwner ? 'Proprietário' : 'Membro'}{isActive ? ' · aberta' : ''}</small></div>
             <div className="managed-trip-actions">
               <button className="button secondary" type="button" disabled={busy || Boolean(deletingTripId) || isActive} onClick={() => selectTrip(trip.id)}>{isActive ? 'Aberta' : 'Abrir'}</button>
