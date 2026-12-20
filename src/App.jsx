@@ -11,7 +11,7 @@ import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement
 import { PROFILE_PHOTO_BUCKET, profilePhotoUrl, uploadProfilePhoto } from './lib/profilePhoto.js';
 import { describeSchemaError } from './lib/schemaError.js';
 import { initialState, normalizeTripState, createEmptyTripState } from './data/trip.js';
-import { countryMatches, getCountryCode, sameCity } from './data/countries.js';
+import { countryMatches, sameCity } from './data/countries.js';
 import { ensureEuropeanLocations, fallbackEuropeanLocations } from './data/locationData.js';
 import { getPageTitle, navItems } from './data/navigation.js';
 import { addDays, dayDiff, fmtDate, stableStringify, newId } from './lib/format.js';
@@ -93,7 +93,24 @@ function AppContent() {
   const [profileRetry, setProfileRetry] = useState(0);
   const [historyProfileRevision, setHistoryProfileRevision] = useState(0);
   const [europeanLocations, setEuropeanLocations] = useState(fallbackEuropeanLocations);
+  const [locationStatus, setLocationStatus] = useState('idle');
+  const [locationRetry, setLocationRetry] = useState(0);
   const profileRequestRef = useRef(0);
+
+  useEffect(() => {
+    if (!['activity', 'stay', 'stop', 'newStop'].includes(modal?.kind)) return undefined;
+    let active = true;
+    setLocationStatus('loading');
+    ensureEuropeanLocations().then((locations) => {
+      if (active) {
+        setEuropeanLocations(locations);
+        setLocationStatus('ready');
+      }
+    }).catch(() => {
+      if (active) setLocationStatus('error');
+    });
+    return () => { active = false; };
+  }, [modal?.kind, locationRetry]);
 
   useEffect(() => {
     const preparePrint = () => flushSync(() => setPrinting(true));
@@ -731,13 +748,6 @@ function AppContent() {
         endDate: stopDates.find((stop) => stop.id === item.id)?.endDate,
       }
       : item;
-    if (formItem && ['activity', 'stay', 'stop'].includes(kind) && formItem.country) {
-      const code = getCountryCode(formItem.country);
-      formItem = { ...formItem, country: code || formItem.country };
-    }
-    if (['activity', 'stay', 'stop'].includes(kind)) {
-      ensureEuropeanLocations().then((locations) => setEuropeanLocations(locations));
-    }
     const fields = kind === 'budget'
       ? config.fields.map((field) => field.name === 'exchangeRate' ? { ...field, label: `Taxa manual para ${item?.exchangeCurrency || state.trip.budgetCurrency}` } : field)
       : config.fields;
@@ -1099,8 +1109,7 @@ function AppContent() {
       </div>
     </main>
     {taskGroup && <ChecklistTaskModal onClose={() => setTaskGroup(null)} onSave={addTask} />}
-    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} />}
-    {modal?.kind === 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={saveNewStop} />}
+    {modal && <FormModal modal={modal} hidden={Boolean(allocation)} locations={europeanLocations} locationStatus={locationStatus} onRetryLocations={() => setLocationRetry((value) => value + 1)} onClose={() => setModal(null)} onSave={modal.kind === 'newStop' ? saveNewStop : modal.kind === 'stop' ? saveStop : saveForm} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}
     {profileDialogOpen && <ProfileIconDialog value={profileIconsByUser[authSession.user.id]} loadError={profileError} onRetry={() => setProfileRetry((value) => value + 1)} onSave={saveProfileIcon} onClose={() => setProfileDialogOpen(false)} />}

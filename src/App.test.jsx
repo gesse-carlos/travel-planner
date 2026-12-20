@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
+import { fallbackEuropeanLocations } from './data/locationData.js';
 
 vi.mock('./lib/supabase.js', () => ({ cloudConfigured: false, supabase: null }));
 
@@ -1002,5 +1003,49 @@ describe('funcionalidades locais do planejador', () => {
     expect(document.querySelector('input, textarea, select, button')).toBeNull();
     fireEvent(window, new Event('afterprint'));
     expect(container.querySelector('.trip-print')).toBeNull();
+  });
+
+  it('AC-HOSPEDAGEM-04: preserva país antigo por extenso e cidade ao editar hospedagem', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      stops: [],
+      stays: [{ id: 'legacy', name: 'Hotel antigo', country: 'França', city: 'Paris' }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Hospedagens');
+    await user.click(screen.getByRole('button', { name: 'Editar Hotel antigo' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByLabelText('País', { exact: false }).value).toBe('França');
+    expect(within(dialog).getByLabelText('Cidade', { exact: false }).value).toBe('Paris');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stays[0]).toMatchObject({ country: 'França', city: 'Paris' });
+  });
+
+  it('AC-CRONO-09 / AC-HOSPEDAGEM-04: carrega cidades em etapa aberta e permite tentar novamente sem perder a seleção', async () => {
+    let finish;
+    const data = Object.fromEntries(fallbackEuropeanLocations.countries.map(({ code }) => [code, ['Cidade exemplo']]));
+    data.fr = ['Lille'];
+    const fetch = vi.fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    vi.stubGlobal('fetch', fetch);
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    await user.click(screen.getByRole('button', { name: 'Adicionar etapa' }));
+    const dialog = screen.getByRole('dialog');
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('lista local é limitada');
+    await user.selectOptions(within(dialog).getByLabelText('País'), 'fr');
+    await user.selectOptions(within(dialog).getByLabelText('Cidade'), 'Paris');
+    await user.click(within(dialog).getByRole('button', { name: 'Tentar novamente' }));
+    expect(within(dialog).getByRole('status').textContent).toMatch(/Carregando/);
+    await act(async () => finish({ ok: true, json: async () => data }));
+    expect(await within(dialog).findByRole('option', { name: 'Lille' })).toBeTruthy();
+    expect(within(dialog).getByLabelText('Cidade').value).toBe('Paris');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/european-cities.json', '/european-cities.json']);
+    await user.selectOptions(within(dialog).getByLabelText('País'), 'pt');
+    expect(within(dialog).queryByRole('option', { name: 'Lille' })).toBeNull();
+    expect(within(dialog).getByLabelText('Cidade').value).toBe('');
   });
 });

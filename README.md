@@ -28,6 +28,10 @@ npm run preview
 
 Para acrescentar uma seção, consulte `src/lib/routes.js`, `src/data/navigation.js`, as telas em `src/pages/` e sua composição em `src/App.jsx`. Os estilos permanecem globais em `src/assets/styles.css`.
 
+### Catálogo de cidades
+
+O arquivo `public/european-cities.json` é servido pelo próprio aplicativo e não depende de APIs de terceiros em tempo de execução. É uma adaptação de [cities.json 1.1.67](https://github.com/lutangar/cities.json), derivado de [GeoNames](https://www.geonames.org/), sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Foram mantidos apenas os nomes únicos por país europeu, sem coordenadas ou divisões administrativas. A fonte inclui cidades com população acima de 1.000 habitantes ou sedes administrativas até PPLA3; não garante todas as localidades. Atualizações exigem gerar e publicar um novo snapshot. Se o catálogo não carregar, o formulário avisa e permite nova tentativa usando uma lista local limitada enquanto isso.
+
 ## Configurar Supabase
 
 1. Para desenvolvimento, inicie o Supabase local conforme a seção de testes. O uso de projetos hospedados está sujeito aos limites e preços vigentes do provedor.
