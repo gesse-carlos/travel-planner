@@ -7,7 +7,7 @@ import {
   getMovementTotal,
 } from '../lib/movements.js';
 
-function DirectionsDetails({ movements = [], from = '', to = '', travelers = 1, onPlan }) {
+function DirectionsDetails({ movements = [], from = '', to = '', travelers = 1, onPlan, onEdit }) {
   const alternatives = getMatchingMovements(movements, from, to);
   const mapsUrl = buildGoogleMapsUrl(from, to);
   return <details className="directions-details">
@@ -42,9 +42,12 @@ function DirectionsDetails({ movements = [], from = '', to = '', travelers = 1, 
           {movement.transfers && <span>Baldeações: {movement.transfers}</span>}
           {movement.walking && <span>A pé: {movement.walking}</span>}
           {movement.payment && <span>Pagamento: {movement.payment}</span>}
-          {movement.instructions && <p>{movement.instructions}</p>}
+          {movement.instructions && <p className="directions-instructions">{movement.instructions}</p>}
           {mapsUrl && <a href={mapsUrl} target="_blank" rel="noreferrer">Ver rota no Google Maps</a>}
           {movement.date && <small>{fmtDate(movement.date)}</small>}
+          {onEdit && <button className="inline-action" type="button" aria-label={`Editar deslocamento ${movement.from} → ${movement.to}, ${movement.mode || 'meio não informado'}`} onClick={() => onEdit(movement)}>
+            Editar deslocamento
+          </button>}
         </article>
       )) : <p className="muted">Nenhuma alternativa cadastrada. Distância, duração e custo não são estimados automaticamente.</p>}
       {mapsUrl && !alternatives.length && <a href={mapsUrl} target="_blank" rel="noreferrer">Pesquisar no Google Maps</a>}
