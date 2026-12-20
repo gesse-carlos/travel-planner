@@ -116,16 +116,35 @@ it('AC-FOTO-01: remove o novo arquivo se salvar o perfil falhar e exibe o erro',
   expect(storage.remove).toHaveBeenCalledWith([storage.upload.mock.calls[0][0]]);
 });
 
-it('AC-SCHEMA-01: informa ausência de schema de perfil e permite nova tentativa', async () => {
+it('AC-SCHEMA-01: restringe erro de perfil ao diálogo e permite recuperar a escolha', async () => {
   const original = client.from.getMockImplementation();
+  const select = vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST205', message: 'user_profiles missing in schema cache' } });
   client.from.mockImplementation((table) => table === 'user_profiles'
-    ? { select: vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST205', message: 'user_profiles missing in schema cache' } }) }
+    ? { select }
     : original(table));
+  const user = userEvent.setup();
   render(<App />);
-  expect((await screen.findByRole('status')).textContent).toContain('aplicar as migrations pendentes');
+  const profileButton = await screen.findByRole('button', { name: 'Alterar ícone do perfil' });
+  await waitFor(() => expect(select).toHaveBeenCalled());
+  await user.click(profileButton);
+  let dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  expect((await within(dialog).findByRole('alert')).textContent).toContain('aplicar as migrations pendentes');
+  expect(within(dialog).getByRole('alert').textContent).toContain('user_profiles missing in schema cache');
+  expect(within(dialog).queryByRole('button', { name: 'Salvar ícone' })).toBeNull();
+  await user.click(within(dialog).getByRole('button', { name: 'Fechar' }));
+  expect(screen.queryByText(/Não foi possível carregar os ícones de perfil/)).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Cronograma' }));
+  expect(screen.queryByText(/Não foi possível carregar os ícones de perfil/)).toBeNull();
+  await user.click(profileButton);
+  dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
   client.from.mockImplementation(original);
-  await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
-  await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  await user.click(within(dialog).getByRole('button', { name: 'Tentar novamente' }));
+  await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull());
+  expect(within(dialog).getByRole('radio', { name: 'Coração' }).checked).toBe(true);
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ícone do perfil' })).toBeNull());
+  const upsert = client.from.mock.results.map((result) => result.value.upsert).find((mock) => mock?.mock.calls.length);
+  expect(upsert).toHaveBeenCalledWith({ user_id: 'me', icon: 'heart', photo_path: null });
 });
 
 it('AC-ICONES-02: mostra ícone compartilhado na seleção e persiste edição no salvamento versionado', async () => {
