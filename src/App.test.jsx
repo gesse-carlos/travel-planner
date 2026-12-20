@@ -1,4 +1,5 @@
 import React from 'react';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -59,6 +60,41 @@ describe('funcionalidades locais do planejador', () => {
     await openPage(user, 'Cronograma');
     expect(window.location.pathname).toBe('/cronograma');
     expect(screen.getByRole('heading', { name: 'Cronograma', level: 1 })).toBeTruthy();
+  });
+
+  it('AC-NAV-03: usa o mesmo símbolo da marca como favicon', () => {
+    const html = readFileSync('index.html', 'utf8');
+    const head = new DOMParser().parseFromString(html, 'text/html');
+    const favicon = head.querySelector('link[rel="icon"]');
+    const { container } = render(<App />);
+
+    expect(favicon.getAttribute('type')).toBe('image/svg+xml');
+    expect(favicon.getAttribute('href')).toBe(container.querySelector('.brand-mark').getAttribute('src'));
+    expect(readFileSync(`public${favicon.getAttribute('href')}`, 'utf8')).toContain('>r</text>');
+  });
+
+  it('AC-NAV-03: atualiza o título no acesso direto, navegação e histórico', async () => {
+    window.history.replaceState({}, '', '/lugares');
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(document.title).toBe('Lugares | Rota');
+    await openPage(user, 'Hospedagens');
+    expect(document.title).toBe('Hospedagens | Rota');
+    window.history.pushState({}, '', '/lugares');
+    fireEvent.popState(window);
+    expect(document.title).toBe('Lugares | Rota');
+    window.history.pushState({}, '', '/desconhecida');
+    fireEvent.popState(window);
+    expect(document.title).toBe('Visão geral | Rota');
+  });
+
+  it('AC-NAV-03: usa a visão geral para acesso direto a uma rota desconhecida', () => {
+    window.history.replaceState({}, '', '/desconhecida');
+    render(<App />);
+
+    expect(document.title).toBe('Visão geral | Rota');
+    expect(window.location.pathname).toBe('/');
   });
 
   it('AC-LOCAL-01: carrega os dados demonstrativos e persiste alterações no dispositivo', async () => {

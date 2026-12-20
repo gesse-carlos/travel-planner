@@ -16,6 +16,7 @@ O aplicativo oferece visão geral, cronograma, roteiro diário, lugares e ativid
 
 - **AC-NAV-01 — Rotas das seções:** cada seção abre na sua rota, inclusive por acesso direto; barra final, query e fragmento não impedem identificar a página; caminho desconhecido retorna à visão geral. **Automatizado:** `src/lib/routes.test.js` e `src/App.test.jsx`.
 - **AC-NAV-02 — Histórico e menu móvel:** voltar/avançar atualiza a seção; selecionar uma opção fecha o menu móvel. **Verificação manual:** requer navegador em larguras desktop e móvel.
+- **AC-NAV-03 — Identidade da aba:** o favicon usa o mesmo símbolo da marca do painel; o título identifica a seção em acesso direto, navegação interna e histórico, com visão geral como fallback para rota desconhecida. **Automatizado:** `src/App.test.jsx` e `src/lib/routes.test.js`.
 
 ### Dados locais e visão geral
 
@@ -111,6 +112,7 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 | Critério | Teste automatizado |
 |---|---|
 | AC-NAV-01 | `src/lib/routes.test.js` |
+| AC-NAV-03 | `src/App.test.jsx`; `src/lib/routes.test.js` |
 | AC-LOCAL-01, AC-VISAO-01, AC-ROTEIRO-01, AC-LUGARES-01, AC-HOSPEDAGEM-01, AC-TRANSPORTE-01, AC-ORCAMENTO-01, AC-RESERVA-01, AC-CHECKLIST-01, AC-DOCUMENTOS-01, AC-PDF-01 | `src/App.test.jsx` |
 | AC-VISAO-01, AC-HOSPEDAGEM-01 | `src/lib/dashboard.test.js` |
 | AC-HOSPEDAGEM-02 | `src/pages/Stays.test.jsx`; `src/App.test.jsx` |

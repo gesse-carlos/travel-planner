@@ -39,7 +39,7 @@ export default function AuthPanel({ supabase, inviteToken, onGuest }) {
 
   return <main className="auth-page">
     <section className="auth-card">
-      <div className="brand auth-brand"><div className="brand-mark">r</div><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
+      <div className="brand auth-brand"><img className="brand-mark" src="/rota-mark.svg" alt="" /><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
       <p className="eyebrow">PLANEJAMENTO COMPARTILHADO</p>
       <h1>{mode === 'login' ? 'Entre na sua conta' : 'Crie sua conta'}</h1>
       <p className="muted">Use seu email para acessar e editar a mesma viagem com outra pessoa.</p>

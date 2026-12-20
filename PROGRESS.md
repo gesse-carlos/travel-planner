@@ -51,7 +51,7 @@ próprios; atualizar este arquivo na mesma camada. O estado inicial abaixo é
 | --- | --- | --- |
 | 1 | Corrigir participantes: a interface indica 0 apesar do relato de 2 usuários. Investigar dados e permissões antes de corrigir. | Pendente; relato não reproduzido aqui |
 | 2 | Ícones de país nas hospedagens no lugar da cama. | Implementado nesta camada; integração pendente |
-| 3 | Favicon com o R do dashboard e título da aba refletindo a rota. | Pendente |
+| 3 | Favicon com o R do dashboard e título da aba refletindo a rota. | Implementado nesta camada; integração pendente |
 | 4 | Ícones de perfil e de viagem. | Pendente |
 | 5 | PDF com layout de documento, sem inputs de edição. | Pendente |
 | 6 | Arquitetura e pastas acessíveis a desenvolvedores: components, pages, assets etc. | Em revisão nesta camada |
@@ -101,6 +101,18 @@ Validação local: `npm test` (50 testes aprovados), `npm run build` e
 aprovados.
 Não foram alterados nem acessados serviços ou dados de produção. Próximo passo:
 revisar e integrar as camadas na ordem do stack, sem merge automático.
+
+## Camada de favicon e títulos — 19/12/2026
+
+Branch `gesse-carlos-favicon-titulos-por-rota`, baseada na branch do PR
+[#11](https://github.com/gesse-carlos/travel-planner/pull/11); PR desta camada
+em preparação, integração pendente. A marca e o favicon compartilham o mesmo
+símbolo, e o título da aba acompanha a seção inclusive no acesso direto e no
+histórico, com fallback para a visão geral.
+
+Validação local: `npm test` (54 testes aprovados) e `npm run build` aprovados.
+Não houve alterações em serviços ou dados de produção. Próximo passo: revisar
+esta camada e integrar os PRs na ordem do stack, sem merge automático.
 
 ## Atualização contínua
 
