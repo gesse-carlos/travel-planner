@@ -72,6 +72,7 @@ describe('funcionalidades locais do planejador', () => {
     let dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText('Nome da etapa', { exact: false }), 'Sintra');
     await user.selectOptions(within(dialog).getByLabelText('Tipo'), 'day-trip');
+    expect(within(dialog).queryByLabelText('Check-out do destino (opcional)')).toBeNull();
     fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-11-27' } });
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
     expect(screen.getByText('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.')).toBeTruthy();
@@ -102,6 +103,69 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText('Bate-volta')).toBeTruthy();
     await openPage(user, 'Hospedagens');
     expect(screen.queryByText('Sintra')).toBeNull();
+  });
+
+  it('AC-CRONO-08: cria, valida, edita e restaura o check-out sem aumentar a alocação', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-27', totalDays: 7 }, stops: [],
+    }));
+    const user = userEvent.setup();
+    const app = render(<App />);
+    await openPage(user, 'Cronograma');
+    await user.click(screen.getByRole('button', { name: 'Adicionar etapa' }));
+    let dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Nome da etapa', { exact: false }), 'Londres');
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-11-29' } });
+    fireEvent.change(within(dialog).getByLabelText('Dias alocados', { exact: false }), { target: { value: '3' } });
+    fireEvent.change(within(dialog).getByLabelText('Check-out do destino (opcional)'), { target: { value: '2027-11-28' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    expect(screen.getByText(/O check-out deve ser/)).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText('Check-out do destino (opcional)'), { target: { value: '2027-11-30' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops[0]).toMatchObject({ days: 3, checkOut: '2027-11-30' });
+    expect(screen.getByText(/Check-out: 30 de nov/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Editar Londres' }));
+    dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-12-01' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(screen.getByText(/O check-out deve ser/)).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops[0].endDate).toBe('2027-11-29');
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-11-29' } });
+    fireEvent.change(within(dialog).getByLabelText('Check-out do destino (opcional)'), { target: { value: '2027-12-01' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    app.unmount();
+    render(<App />);
+    expect(screen.getByText(/Check-out: 01 de dez/)).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops[0]).toMatchObject({ days: 3, checkOut: '2027-12-01' });
+  });
+
+  it('AC-CRONO-08: hospedagem usa o check-out correto e preserva conflitos reais', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-27', totalDays: 7 },
+      stops: [
+        { id: 'london', name: 'Londres', city: 'Londres', country: 'uk', type: 'destination', days: 3, startDate: '2027-11-27', endDate: '2027-11-29', checkOut: '2027-11-30' },
+        { id: 'paris', name: 'Paris', city: 'Paris', country: 'fr', type: 'destination', days: 4, startDate: '2027-11-30', endDate: '2027-12-03' },
+      ],
+      stays: [
+        { id: 'ok', name: 'Hotel Londres', city: 'Londres', checkIn: '2027-11-27', checkOut: '2027-11-30' },
+        { id: 'late', name: 'Hotel atrasado', city: 'Londres', checkIn: '2027-11-27', checkOut: '2027-12-01' },
+        { id: 'wrong', name: 'Hotel desconhecido', city: 'Oxford', country: 'Reino Unido', checkIn: '2027-11-27', checkOut: '2027-11-30' },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(screen.queryByText(/Hotel Londres: estadia/)).toBeNull();
+    expect(screen.getByText(/Hotel atrasado: estadia/)).toBeTruthy();
+    expect(screen.getByText(/Hotel desconhecido: cidade/)).toBeTruthy();
+    await openPage(user, 'Hospedagens');
+    const card = screen.getByRole('heading', { name: 'Hotel atrasado' }).closest('article');
+    await user.click(within(card).getByRole('button', { name: /Usar período do destino/ }));
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.stays.find((stay) => stay.id === 'late')).toMatchObject({ checkOut: '2027-11-30', nights: 3 });
+    expect(saved.stops.map((stop) => stop.days)).toEqual([3, 4]);
+    expect(screen.queryByText(/Hotel atrasado: estadia/)).toBeNull();
   });
 
   it('AC-NAV-01: abre uma rota direta e mantém a navegação entre seções', async () => {

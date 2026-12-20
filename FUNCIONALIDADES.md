@@ -45,6 +45,7 @@ O usuário pode alterar nome, data inicial e duração, adicionar/editar/remover
 - **AC-CRONO-05 — Consistência entre alocação e viagem:** os botões de alocação ajustam datas da etapa e deslocam apenas etapas consecutivas; o início move as etapas preservando a duração, e duração/data final mantêm o intervalo geral inclusivo. Lacunas explícitas são preservadas, e datas de voos continuam permitindo chegada no dia seguinte para uma alocação de um dia. **Automatizado:** `src/App.test.jsx` e `src/lib/stops.test.js`.
 - **AC-CRONO-06 — Bate-volta:** criar e editar o tipo bate-volta exige um dia alocado e datas de ida e retorno iguais; ele é identificado no cronograma, persiste no estado e acompanha deslocamentos consecutivos sem mudar sua duração. Não gera sugestão de hospedagem. A alocação conta como um dia, como as demais etapas; datas podem coincidir com outra etapa. **Automatizado:** `src/App.test.jsx` e `src/lib/stops.test.js`.
 - **AC-CRONO-07 — Atualização imediata e saldo:** cada duração numérica válida atualiza a data final durante a digitação, sem perder foco ou o valor parcial. Se for menor que os dias alocados, a data é identificada como provisória e a redução só é salva após redistribuição explícita ao sair do campo. Início e fim atualizam os demais campos. Alocar ou liberar dias atualiza imediatamente o saldo sem alterar a duração da viagem; cliques repetidos não ultrapassam o saldo. Exceder o saldo ao adicionar, editar ou usar o botão de alocação exige redistribuição explícita; valores numéricos inseguros ou datas fora do intervalo suportado são recusados. Cancelar preserva a edição e nenhuma etapa é reduzida automaticamente. **Automatizado:** `src/App.test.jsx`.
+- **AC-CRONO-08 — Check-out de destino:** um destino pode ter check-out explícito igual ou posterior ao fim, sem acrescentar dias alocados; vazio usa o dia seguinte ao fim sem alterar dados antigos. Ao deslocar ou redimensionar etapas, check-outs explícitos acompanham o deslocamento do fim; edição manual exige data consistente. Hospedagens são comparadas ao destino e check-out correspondentes, inclusive em visitas repetidas; conflitos de local ou datas continuam sinalizados e o ajuste da hospedagem exige confirmação. Voos e bate-voltas não ganham check-out. **Automatizado:** `src/App.test.jsx`, `src/lib/stops.test.js`, `src/lib/stayDates.test.js`.
 
 ### Roteiro diário e lugares/atividades
 
@@ -139,6 +140,7 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 | AC-CRONO-01, AC-CRONO-04, AC-CRONO-05 | `src/lib/stops.test.js`; `src/App.test.jsx` |
 | AC-CRONO-06 | `src/lib/stops.test.js`; `src/App.test.jsx` |
 | AC-CRONO-07 | `src/App.test.jsx` |
+| AC-CRONO-08 | `src/App.test.jsx`; `src/lib/stops.test.js`; `src/lib/stayDates.test.js` |
 | AC-CRONO-03 | `src/lib/stops.test.js` |
 | AC-CLOUD-04 | `src/lib/asyncTimer.test.js` |
 | AC-HIST-01 | `src/components/TripChangeHistory.test.jsx` |

@@ -1,5 +1,14 @@
 # Progresso do Rota
 
+## Check-out por destino — 20/12/2026
+
+Destinos podem ter check-out independente da contagem de dias; sem valor salvo,
+o dia seguinte ao fim continua sendo usado. A comparação de hospedagens usa o
+check-out e o local da etapa correspondente, sem alterar reservas automaticamente.
+Reprogramações deslocam o check-out explícito junto ao fim da etapa
+(**AC-CRONO-08**). Validação: `npm test` (112 testes) e `npm run build`
+aprovados; nenhum serviço de produção foi acessado.
+
 ## Perfil visível em telas baixas — 20/12/2026
 
 A barra lateral usa a altura dinâmica da janela; perfil e seletor de viagem
