@@ -31,6 +31,7 @@ Sem sessão compartilhada ativa, o estado do planejador é salvo no `localStorag
 
 - **AC-LOCAL-01 — Persistência local:** alterações feitas sem conta aparecem novamente no mesmo navegador; os dados iniciais demonstrativos são identificáveis pelo conteúdo de exemplo. **Automatizado:** `src/App.test.jsx`.
 - **AC-VISAO-01 — Resumo e comentários:** a visão geral deriva seus totais e próximos itens dos registros; comentário vazio não é incluído e uma anotação adicionada pode ser removida. **Automatizado:** `src/App.test.jsx` cobre adicionar/remover comentário.
+- **AC-VIAJANTES-01 — Participantes:** em viagem compartilhada, o cabeçalho conta membros efetivos, incluindo proprietário, e abre uma lista acessível com nome disponível, ícone ou foto e fallback para perfil ausente. Convites não aceitos não contam; falhas são informadas com opção de repetição. Somente membros podem consultar participantes. No modo local, usa a lista do planejamento. **Automatizado:** `src/components/TripParticipants.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
 
 ### Cronograma de destinos
 
