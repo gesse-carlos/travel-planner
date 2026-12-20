@@ -113,4 +113,17 @@ describe('etapas do cronograma', () => {
       { id: 'london', startDate: '2027-11-28', endDate: '2027-12-01' },
     ]);
   });
+
+  it('AC-CRONO-06: shifting a consecutive day trip preserves its same-day return', () => {
+    const stages = [
+      { id: 'base', type: 'destination', days: 2, startDate: '2027-11-26', endDate: '2027-11-27' },
+      { id: 'visit', type: 'day-trip', days: 1, startDate: '2027-11-28', endDate: '2027-11-28' },
+      { id: 'next', type: 'destination', days: 1, startDate: '2027-11-29', endDate: '2027-11-29' },
+    ];
+    expect(resizeStopAllocations(stages, '2027-11-26', { base: 3 })).toMatchObject([
+      { endDate: '2027-11-28' },
+      { days: 1, startDate: '2027-11-29', endDate: '2027-11-29' },
+      { startDate: '2027-11-30', endDate: '2027-11-30' },
+    ]);
+  });
 });

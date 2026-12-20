@@ -51,6 +51,50 @@ describe('funcionalidades locais do planejador', () => {
     vi.restoreAllMocks();
   });
 
+  it('AC-CRONO-06: cria, valida, exibe, edita e restaura bate-volta de um dia sem hospedagem', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 5 },
+      stops: [],
+    }));
+    const user = userEvent.setup();
+    const app = render(<App />);
+    await openPage(user, 'Cronograma');
+    await user.click(screen.getByRole('button', { name: 'Adicionar etapa' }));
+    let dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Nome da etapa', { exact: false }), 'Sintra');
+    await user.selectOptions(within(dialog).getByLabelText('Tipo'), 'day-trip');
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-11-27' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    expect(screen.getByText('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.')).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-11-26' } });
+    fireEvent.change(within(dialog).getByLabelText('Dias alocados', { exact: false }), { target: { value: '2' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText('Dias alocados', { exact: false }), { target: { value: '1' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops[0]).toMatchObject({
+      name: 'Sintra', type: 'day-trip', days: 1, startDate: '2027-11-26', endDate: '2027-11-26',
+    });
+    expect(screen.getByText('Bate-volta')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Adicionar um dia a Sintra' }).disabled).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Editar Sintra' }));
+    dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-11-27' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Data inicial / partida', { exact: false }), { target: { value: '2027-11-27' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops[0]).toMatchObject({ type: 'day-trip', startDate: '2027-11-27', endDate: '2027-11-27' });
+
+    app.unmount();
+    render(<App />);
+    expect(screen.getByText('Bate-volta')).toBeTruthy();
+    await openPage(user, 'Hospedagens');
+    expect(screen.queryByText('Sintra')).toBeNull();
+  });
+
   it('AC-NAV-01: abre uma rota direta e mantém a navegação entre seções', async () => {
     window.history.replaceState({}, '', '/hospedagens');
     const user = userEvent.setup();

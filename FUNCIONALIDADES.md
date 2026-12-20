@@ -34,6 +34,7 @@ O usuário pode alterar nome, data inicial e duração, adicionar/editar/remover
 - **AC-CRONO-03 — Integridade das etapas:** adicionar etapa a cronograma vazio não cria entradas inválidas; novas etapas ficam antes do voo de retorno; normalização remove entradas malformadas. **Automatizado:** `src/lib/stops.test.js`.
 - **AC-CRONO-04 — Ordem cronológica e compatibilidade:** etapas são exibidas pela data inicial, mantendo ordem salva em datas iguais; adicionar destino após o único voo de ida mantém a sequência, e estado legado com voo de ida salvo depois do destino é apresentado com o voo primeiro. **Automatizado:** `src/lib/stops.test.js` e `src/App.test.jsx`.
 - **AC-CRONO-05 — Consistência entre alocação e viagem:** os botões de alocação ajustam datas da etapa e deslocam apenas etapas consecutivas; o início move as etapas preservando a duração, e duração/data final mantêm o intervalo geral inclusivo. Lacunas explícitas são preservadas, e datas de voos continuam permitindo chegada no dia seguinte para uma alocação de um dia. **Automatizado:** `src/App.test.jsx` e `src/lib/stops.test.js`.
+- **AC-CRONO-06 — Bate-volta:** criar e editar o tipo bate-volta exige um dia alocado e datas de ida e retorno iguais; ele é identificado no cronograma, persiste no estado e acompanha deslocamentos consecutivos sem mudar sua duração. Não gera sugestão de hospedagem. A alocação conta como um dia, como as demais etapas; datas podem coincidir com outra etapa. **Automatizado:** `src/App.test.jsx` e `src/lib/stops.test.js`.
 
 ### Roteiro diário e lugares/atividades
 
@@ -118,6 +119,7 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 | AC-VISAO-01, AC-HOSPEDAGEM-01 | `src/lib/dashboard.test.js` |
 | AC-HOSPEDAGEM-02 | `src/pages/Stays.test.jsx`; `src/App.test.jsx` |
 | AC-CRONO-01, AC-CRONO-04, AC-CRONO-05 | `src/lib/stops.test.js`; `src/App.test.jsx` |
+| AC-CRONO-06 | `src/lib/stops.test.js`; `src/App.test.jsx` |
 | AC-CRONO-03 | `src/lib/stops.test.js` |
 | AC-CLOUD-04 | `src/lib/asyncTimer.test.js` |
 | AC-AUTH-01 | `src/AuthPanel.test.jsx` |

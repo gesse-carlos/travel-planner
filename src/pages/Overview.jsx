@@ -27,7 +27,7 @@ export const renderOverview = ({ state, setState, tripEnd, destinationStops, set
         <div className="stat-grid"><Stat label="Orçamento previsto" value={currency(totalPlanned, state.trip.budgetCurrency)} icon="wallet" sub={state.budgets.length ? 'Conversão apenas com taxa manual' : 'Adicione seus custos'} /><Stat label="Gastos registrados" value={currency(totalSpend, state.trip.budgetCurrency)} icon="ticket" sub={state.budgets.length ? 'Valores originais preservados' : 'Sem gastos lançados'} /><Stat label="Saldo disponível" value={currency(totalPlanned - totalSpend, state.trip.budgetCurrency)} icon="wallet" sub="Previsto menos realizado" /></div>
       </div>
       <aside className="panel dashboard-aside"><div className="section-top"><div><h2>Hospedagens</h2><p className="muted">Acompanhe suas estadias.</p></div><button className="small-primary" onClick={() => openForm('stay')}><Icon name="plus" size={14} /> Adicionar</button></div>
-        {getDashboardStaySummaries(destinationStops, state.stays).map((summary) => {
+        {getDashboardStaySummaries(destinationStops.filter((stop) => stop.type !== 'day-trip'), state.stays).map((summary) => {
           const stay = summary.stay;
           const destination = summary.destination;
           const country = stay ? getStayCountry(stay, destinationStops) : getCountryCode(destination?.country);
