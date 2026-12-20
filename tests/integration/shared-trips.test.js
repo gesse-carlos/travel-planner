@@ -151,7 +151,7 @@ test('AC-ICONES-01, AC-ICONES-02: perfis pertencem à conta, são visíveis a me
   assert.equal(shared.state.trip.icon, 'train');
 });
 
-test('AC-ICONES-02: ícone privado sincroniza a membros e somente proprietário pode trocar ou remover', async () => {
+test('AC-ICONES-02, AC-ICONES-03, AC-VISAO-02: ícone privado sincroniza a membros e somente proprietário pode trocar ou remover', async () => {
   const owner = await createTestUser('trip-icon-owner');
   const member = await createTestUser('trip-icon-member');
   const outsider = await createTestUser('trip-icon-outsider');

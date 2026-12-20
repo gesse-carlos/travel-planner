@@ -221,7 +221,7 @@ it('AC-ICONES-02: mostra ícone compartilhado na seleção e persiste edição n
   await waitFor(() => expect(client.rpc).toHaveBeenCalledWith('save_shared_trip', expect.objectContaining({ p_state: expect.objectContaining({ trip: expect.objectContaining({ icon: 'train' }) }) })), { timeout: 3000 });
 });
 
-it('AC-ICONES-02: proprietário envia a imagem da viagem, substitui a anterior e sincroniza o caminho', async () => {
+it('AC-ICONES-02, AC-VISAO-02: proprietário envia a imagem da viagem, substitui a anterior e sincroniza o caminho', async () => {
   const user = userEvent.setup();
   trip.icon_path = 'trip/old.png';
   client.rpc.mockImplementation(async (name, args) => {
