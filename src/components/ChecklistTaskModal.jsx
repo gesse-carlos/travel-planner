@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 
-export default function ChecklistTaskModal({ onClose, onSave }) {
-  const [text, setText] = useState('');
+export default function ChecklistTaskModal({ onClose, onSave, initialText = '', editing = false }) {
+  const [text, setText] = useState(initialText);
   const [error, setError] = useState('');
   const dialogRef = useRef(null);
   const inputRef = useRef(null);
@@ -39,16 +39,17 @@ export default function ChecklistTaskModal({ onClose, onSave }) {
       inputRef.current?.focus();
       return;
     }
-    onSave(trimmed);
+    const saveError = onSave(trimmed);
+    if (saveError) setError(saveError);
   };
 
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
     <section ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-labelledby="checklist-task-title" onKeyDown={handleKeyDown}>
-      <header className="modal-head"><div><p className="eyebrow">PLANEJAMENTO DA VIAGEM</p><h2 id="checklist-task-title">Adicionar tarefa</h2></div><button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
+      <header className="modal-head"><div><p className="eyebrow">PLANEJAMENTO DA VIAGEM</p><h2 id="checklist-task-title">{editing ? 'Editar tarefa' : 'Adicionar tarefa'}</h2></div><button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
       <form noValidate onSubmit={submit}>
         <div className="form-grid"><label className="field field-wide" htmlFor="checklist-task-name"><span>Nome da tarefa <b aria-hidden="true">*</b></span><input ref={inputRef} id="checklist-task-name" required value={text} onChange={(event) => { setText(event.target.value); setError(''); }} aria-invalid={Boolean(error)} aria-describedby={error ? 'checklist-task-error' : undefined} /></label></div>
         {error && <p className="auth-error" id="checklist-task-error" role="alert">{error}</p>}
-        <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose}>Cancelar</button><button type="submit" className="button primary">Adicionar</button></div>
+        <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose}>Cancelar</button><button type="submit" className="button primary">{editing ? 'Salvar alterações' : 'Adicionar'}</button></div>
       </form>
     </section>
   </div>;

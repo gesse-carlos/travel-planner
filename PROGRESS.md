@@ -1,5 +1,9 @@
 # Progresso do Rota
 
+## Diálogos próprios — 20/12/2026
+
+Confirmações de remoção, viagem, conta, sincronização e hospedagem usam modal acessível; editar checklist também usa modal. A remoção de etapa mantém o aviso sobre registros relacionados e alterações concorrentes são bloqueadas para revisão (**AC-DIALOGO-01**). `npm test` (129 testes) e `npm run build` aprovados. Prévia local do diálogo verificada visualmente nos temas claro e escuro; validação visual móvel não realizada. A impressão continua sendo um diálogo do navegador. Nenhum serviço de produção foi acessado.
+
 ## Modal de tarefas do checklist — 20/12/2026
 
 Adicionar tarefas usa um modal com os estilos existentes, valida nome vazio e preserva a lista de destino. O diálogo oferece foco inicial, navegação por teclado, Escape e retorno do foco (**AC-CHECKLIST-02**). `npm test` (124 testes) e `npm run build` aprovados; verificação visual em telas e temas não realizada. Nenhum serviço de produção foi acessado.

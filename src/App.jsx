@@ -17,6 +17,7 @@ import { addDays, dayDiff, fmtDate, stableStringify, newId } from './lib/format.
 import Icon from './components/Icon.jsx';
 import FormModal from './components/FormModal.jsx';
 import ChecklistTaskModal from './components/ChecklistTaskModal.jsx';
+import { ConfirmProvider, useConfirm } from './components/ConfirmDialog.jsx';
 import LoadingPage from './components/LoadingPage.jsx';
 import TripWorkspaceSetup from './components/TripWorkspaceSetup.jsx';
 import TripManagerDialog from './components/TripManagerDialog.jsx';
@@ -45,6 +46,7 @@ const PENDING_SYNC_KEY = 'rota-trip-planner-pending-sync-v1';
 const ACTIVE_TRIP_KEY = 'rota-trip-planner-active-trip-v1';
 
 function AppContent() {
+  const confirm = useConfirm();
   const [state, setLocalState] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -68,6 +70,8 @@ function AppContent() {
   const [cloudVersion, setCloudVersion] = useState(0);
   const [cloudError, setCloudError] = useState('');
   const [syncConflict, setSyncConflict] = useState(null);
+  const syncConflictRef = useRef(syncConflict);
+  syncConflictRef.current = syncConflict;
   const [syncRetry, setSyncRetry] = useState(0);
   const [workspaceRetry, setWorkspaceRetry] = useState(0);
   const [cloudTrips, setCloudTrips] = useState([]);
@@ -602,13 +606,20 @@ function AppContent() {
       setCloudError('Resolva ou baixe a cópia de alterações pendentes antes de sair da conta.');
       return;
     }
-    if (!window.confirm('Sair da conta? As alterações salvas já estão na viagem compartilhada.')) return;
+    if (!await confirm({ title: 'Sair da conta', confirmLabel: 'Sair', message: 'Sair da conta? As alterações salvas já estão na viagem compartilhada.' })) return;
+    if (dirtyRef.current || syncConflictRef.current) {
+      setCloudError('Resolva ou baixe a cópia de alterações pendentes antes de sair da conta.');
+      return;
+    }
     try { setLocalState(normalizeTripState(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || initialState)); } catch { setLocalState(initialState); }
     const { error } = await supabase.auth.signOut();
     if (error) setCloudError(error.message);
   };
-  const reloadSharedTrip = () => {
-    if (!syncConflict || !window.confirm('Recarregar a versão compartilhada? As alterações locais ainda não sincronizadas serão substituídas. Baixe uma cópia antes se quiser preservá-las.')) return;
+  const reloadSharedTrip = async () => {
+    if (!syncConflict) return;
+    const snapshot = stableStringify(stateRef.current);
+    if (!await confirm({ title: 'Recarregar versão compartilhada', confirmLabel: 'Recarregar', message: 'Recarregar a versão compartilhada? As alterações locais ainda não sincronizadas serão substituídas. Baixe uma cópia antes se quiser preservá-las.' })) return;
+    if (syncConflictRef.current !== syncConflict || stableStringify(stateRef.current) !== snapshot) return setCloudError('Os dados mudaram. Revise o conflito antes de recarregar.');
     const remote = syncConflict.remote;
     dirtyRef.current = false;
     versionRef.current = Number(remote.version);
@@ -737,8 +748,11 @@ function AppContent() {
     addNotice(modal.item ? 'Alterações salvas' : 'Item adicionado');
     setModal(null);
   };
-  const removeItem = (collection, id) => {
-    if (!window.confirm('Remover este item? Esta ação não pode ser desfeita.')) return;
+  const removeItem = async (collection, id) => {
+    const snapshot = stableStringify(stateRef.current[collection].find((item) => item.id === id));
+    const tripId = tripIdRef.current;
+    if (!await confirm({ title: 'Remover item', confirmLabel: 'Remover', message: 'Remover este item? Esta ação não pode ser desfeita.' })) return;
+    if (tripIdRef.current !== tripId || stableStringify(stateRef.current[collection].find((item) => item.id === id)) !== snapshot) return addNotice('O item mudou. Revise antes de remover.');
     setState((current) => ({ ...current, [collection]: removeCollectionItem(current[collection], id) }));
   };
   const addStop = () => setModal({
@@ -814,19 +828,25 @@ function AppContent() {
     if (!applied) return addNotice('O saldo mudou. Revise a alocação antes de salvar.');
     setModal(null);
   };
-  const removeStop = (stop) => {
+  const removeStop = async (stop) => {
+    const snapshot = stableStringify(stateRef.current);
+    const tripId = tripIdRef.current;
     const related = [
       ...state.activities.filter((item) => sameCity(item.city, stop.city)),
       ...state.stays.filter((item) => sameCity(item.city, stop.city)),
       ...state.reservations.filter((item) => sameCity(item.destination, stop.city)),
     ];
     const suffix = related.length ? ` ${related.length} registro(s) relacionado(s) serão mantidos e poderão ficar sem etapa correspondente.` : '';
-    if (!window.confirm(`Remover “${stop.name}” do cronograma? Os demais dados não serão apagados.${suffix}`)) return;
+    if (!await confirm({ title: 'Remover etapa', confirmLabel: 'Remover', message: `Remover “${stop.name}” do cronograma? Os demais dados não serão apagados.${suffix}` })) return;
+    if (tripIdRef.current !== tripId || stableStringify(stateRef.current) !== snapshot) return addNotice('Os dados mudaram. Revise a etapa antes de remover.');
     setState((current) => ({ ...current, stops: current.stops.filter((item) => item.id !== stop.id) }));
   };
-  const updateStayDates = (stay, stop) => {
+  const updateStayDates = async (stay, stop) => {
+    const snapshot = stableStringify(stateRef.current);
+    const tripId = tripIdRef.current;
     const checkOut = getStopCheckout(stop);
-    if (!window.confirm(`Atualizar check-in e check-out de ${stay.name} para ${fmtDate(stop.start)}–${fmtDate(checkOut)}?`)) return;
+    if (!await confirm({ title: 'Atualizar hospedagem', confirmLabel: 'Atualizar', message: `Atualizar check-in e check-out de ${stay.name} para ${fmtDate(stop.start)}–${fmtDate(checkOut)}?` })) return;
+    if (tripIdRef.current !== tripId || stableStringify(stateRef.current) !== snapshot) return addNotice('Os dados mudaram. Revise a hospedagem antes de atualizar.');
     setState((current) => ({ ...current, stays: current.stays.map((item) => item.id === stay.id ? { ...item, checkIn: stop.start, checkOut, nights: dayDiff(stop.start, checkOut) - 1 } : item) }));
   };
   const askAllocation = (stop, change) => {
@@ -1083,5 +1103,5 @@ function AppContent() {
 }
 
 export default function App() {
-  return <><ThemeControl /><AppContent /></>;
+  return <ConfirmProvider><ThemeControl /><AppContent /></ConfirmProvider>;
 }

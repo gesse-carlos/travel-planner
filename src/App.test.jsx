@@ -1,7 +1,7 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
 
@@ -69,7 +69,6 @@ describe('funcionalidades locais do planejador', () => {
     Object.defineProperty(window, 'localStorage', { configurable: true, value: storage });
     vi.stubGlobal('localStorage', storage);
     window.history.replaceState({}, '', '/');
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     window.print = vi.fn();
   });
 
@@ -192,11 +191,12 @@ describe('funcionalidades locais do planejador', () => {
     const action = within(card).getByRole('button', { name: /Usar período do destino · 27 de nov–30 de nov/ });
     action.focus();
     expect(document.activeElement).toBe(action);
-    window.confirm.mockReturnValueOnce(false);
     await user.keyboard('{Enter}');
+    await user.click(within(screen.getByRole('dialog', { name: 'Atualizar hospedagem' })).getByRole('button', { name: 'Cancelar' }));
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stays.find((stay) => stay.id === 'late').checkOut).toBe('2027-12-01');
     expect(within(card).getByRole('button', { name: /Usar período do destino/ })).toBe(action);
     await user.keyboard('{Enter}');
+    await user.click(within(screen.getByRole('dialog', { name: 'Atualizar hospedagem' })).getByRole('button', { name: 'Atualizar' }));
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
     expect(saved.stays.find((stay) => stay.id === 'late')).toMatchObject({ checkIn: '2027-11-27', checkOut: '2027-11-30', nights: 3 });
     expect(saved.stops.map((stop) => stop.days)).toEqual([3, 4]);
@@ -821,6 +821,66 @@ describe('funcionalidades locais do planejador', () => {
     await user.click(screen.getByRole('checkbox', { name: /Verificar validade do passaporte/ }));
 
     expect(screen.getByText('1 de 6 concluídas')).toBeTruthy();
+  });
+
+  it('AC-DIALOGO-01: confirma ou cancela remoção de etapa e preserva registros relacionados', async () => {
+    seedLegacyStay();
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    const remove = screen.getByRole('button', { name: 'Remover etapa Londres' });
+    await user.click(remove);
+    let dialog = screen.getByRole('dialog', { name: 'Remover etapa' });
+    expect(dialog.textContent).toContain('Os demais dados não serão apagados. 1 registro(s) relacionado(s) serão mantidos e poderão ficar sem etapa correspondente.');
+    expect(document.activeElement.textContent).toBe('Cancelar');
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(remove);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops).toHaveLength(1);
+    await user.click(remove);
+    dialog = screen.getByRole('dialog', { name: 'Remover etapa' });
+    await user.click(within(dialog).getByRole('button', { name: 'Remover' }));
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.stops).toHaveLength(0);
+    expect(saved.stays).toHaveLength(1);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Cronograma', level: 1 })));
+  });
+
+  it('AC-DIALOGO-01: edição de checklist cancela, valida e salva o texto', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Checklists');
+    const edit = screen.getByRole('button', { name: /Editar tarefa Verificar validade do passaporte/ });
+    await user.click(edit);
+    let dialog = screen.getByRole('dialog', { name: 'Editar tarefa' });
+    const input = within(dialog).getByRole('textbox', { name: 'Nome da tarefa' });
+    await user.clear(input);
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe('Informe o nome da tarefa.');
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(edit);
+    await user.click(edit);
+    dialog = screen.getByRole('dialog', { name: 'Editar tarefa' });
+    await user.clear(within(dialog).getByRole('textbox'));
+    await user.type(within(dialog).getByRole('textbox'), '  Passaporte revisado  ');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(screen.getByText('Passaporte revisado')).toBeTruthy();
+  });
+
+  it('AC-DIALOGO-01: remoção de registro exige confirmação e permite cancelar', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Lugares e atividades');
+    const button = screen.getAllByRole('button', { name: /Remover / })[0];
+    const label = button.getAttribute('aria-label');
+    await user.click(button);
+    let dialog = screen.getByRole('dialog', { name: 'Remover item' });
+    expect(dialog.textContent).toContain('Esta ação não pode ser desfeita.');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByRole('button', { name: label })).toBeTruthy();
+    await user.click(button);
+    dialog = screen.getByRole('dialog', { name: 'Remover item' });
+    await user.click(within(dialog).getByRole('button', { name: 'Remover' }));
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
   });
 
   it('AC-CHECKLIST-02: adiciona tarefas às listas escolhidas sem aceitar nomes vazios', async () => {
