@@ -68,7 +68,7 @@ export default function TripChangeHistory({ supabase, tripId, version, profileRe
         </li>)}
       </ol>
       {loading && <p>Carregando histórico...</p>}
-      {hasMore && !loading && <button type="button" onClick={() => load(entries.length)}>Carregar mais</button>}
+      {hasMore && !loading && <button className="small-primary" type="button" onClick={() => load(entries.length)}>Carregar mais</button>}
     </section>}
   </div>;
 }

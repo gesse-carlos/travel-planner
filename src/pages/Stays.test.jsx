@@ -16,6 +16,7 @@ describe('indicadores de país das hospedagens', () => {
     const stays = [
       { id: 1, name: 'País informado', city: 'Londres', country: 'França' },
       { id: 2, name: 'Destino associado', city: ' londres ' },
+      { id: 6, name: 'Código GB salvo', city: 'Londres', country: 'gb' },
       { id: 3, name: 'Cidade ambígua', city: 'Paris' },
       { id: 4, name: 'País fora da Europa', city: 'Londres', country: 'Afeganistão' },
       { id: 5, name: 'Local desconhecido', city: 'Voo' },
@@ -28,6 +29,7 @@ describe('indicadores de país das hospedagens', () => {
     const card = (name) => screen.getByRole('heading', { name }).closest('article');
     expect(within(card('País informado')).getByRole('img', { name: 'Bandeira de França' })).toBeTruthy();
     expect(within(card('Destino associado')).getByRole('img', { name: 'Bandeira de Reino Unido' })).toBeTruthy();
+    expect(within(card('Código GB salvo')).getByRole('img', { name: 'Bandeira de Reino Unido' }).tagName.toLowerCase()).toBe('svg');
     for (const name of ['Cidade ambígua', 'País fora da Europa', 'Local desconhecido']) {
       expect(within(card(name)).queryByRole('img')).toBeNull();
       expect(card(name).querySelector('.record-icon svg[aria-hidden="true"]')).toBeTruthy();
