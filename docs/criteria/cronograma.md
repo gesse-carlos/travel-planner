@@ -1,7 +1,7 @@
 # Cronograma de destinos — critérios de aceite
 
 <!-- criteria-area: cronograma -->
-<!-- criteria-scope: src/pages/Schedule.jsx, src/lib/stops.js, src/components/AllocationModal.jsx -->
+<!-- criteria-scope: src/pages/Schedule.jsx, src/lib/stops.js, src/components/AllocationModal.jsx, src/App.jsx, src/components/TripPrintDocument.jsx -->
 
 ## Critérios
 
@@ -18,6 +18,7 @@ O usuário pode alterar nome, data inicial e duração, adicionar/editar/remover
 - **AC-CRONO-07 — Atualização imediata e saldo:** cada duração numérica válida atualiza a data final durante a digitação, sem perder foco ou o valor parcial. Se for menor que os dias alocados, a data é identificada como provisória e a redução só é salva após redistribuição explícita ao sair do campo. Início e fim atualizam os demais campos. Alocar ou liberar dias atualiza imediatamente o saldo sem alterar a duração da viagem; cliques repetidos não ultrapassam o saldo. Exceder o saldo ao adicionar, editar ou usar o botão de alocação exige redistribuição explícita; valores numéricos inseguros ou datas fora do intervalo suportado são recusados. Cancelar preserva a edição e nenhuma etapa é reduzida automaticamente. **Automatizado:** `src/App.test.jsx`.
 - **AC-CRONO-08 — Check-out de destino:** um destino pode ter check-out explícito igual ou posterior ao fim, sem acrescentar dias alocados; vazio usa o dia seguinte ao fim sem alterar dados antigos. Ao deslocar ou redimensionar etapas, check-outs explícitos acompanham o deslocamento do fim; edição manual exige data consistente. Hospedagens são comparadas ao destino e check-out correspondentes, inclusive em visitas repetidas; conflitos de local ou datas continuam sinalizados e o ajuste da hospedagem exige confirmação. A ação apresenta o período do destino e pode ser acionada por teclado. Voos e bate-voltas não ganham check-out. **Automatizado:** `src/App.test.jsx`, `src/lib/stops.test.js`, `src/lib/stayDates.test.js`.
 - **AC-CRONO-09 — Países e cidades europeus:** destino, hospedagem e atividade oferecem listas dependentes de países europeus e cidades do catálogo versionado de GeoNames, servido pelo próprio app. O carregamento atualiza o formulário aberto, preserva a seleção e é reutilizado; em caso de falha há aviso, lista local limitada e nova tentativa. Dados antigos fora do catálogo permanecem preservados. **Automatizado:** `src/App.test.jsx` e `src/data/locationData.test.js`.
+- **AC-CRONO-10 — Trecho de voo:** somente etapas do tipo voo/transporte mostram o campo de trecho textual, disponível na criação e edição; etapas antigas sem esse campo permanecem compatíveis. O valor informado é exibido no cronograma e na impressão e é armazenado junto ao estado da viagem para manter a sincronização compartilhada sem migration. **Automatizado:** `src/App.test.jsx` e `src/components/TripPrintDocument.test.jsx`.
 
 ## Matriz de rastreabilidade
 
@@ -28,5 +29,6 @@ O usuário pode alterar nome, data inicial e duração, adicionar/editar/remover
 | AC-CRONO-07 | `src/App.test.jsx` |
 | AC-CRONO-08 | `src/App.test.jsx`; `src/lib/stops.test.js`; `src/lib/stayDates.test.js` |
 | AC-CRONO-09 | `src/App.test.jsx`; `src/data/locationData.test.js` |
+| AC-CRONO-10 | `src/App.test.jsx`; `src/components/TripPrintDocument.test.jsx` |
 | AC-CRONO-03 | `src/lib/stops.test.js` |
 | AC-CRONO-02 | Verificação manual ou ponta a ponta; não cobertos pelos testes automatizados atuais |
