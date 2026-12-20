@@ -114,8 +114,8 @@ esta camada e integrar os PRs na ordem do stack, sem merge automático.
 ## Camada de consistência de datas — 19/12/2026
 
 Branch `gesse-carlos-sincronizar-datas-cronograma`, criada como camada linear
-sobre o histórico do PR #12. A cadeia anterior foi integrada à `main`; PR #13
-está aberto contra `main`, sem merge. Alocação por etapa, datas e duração total
+sobre o histórico do PR #12. A cadeia anterior e o PR #13 foram integrados à
+`main`. Alocação por etapa, datas e duração total
 estão alinhadas; a semântica de chegada de voo no dia seguinte para voo alocado
 por um dia foi preservada; etapas consecutivas são movidas ao redimensionar uma
 etapa e lacunas de datas explícitas são mantidas. Início move as datas sem mudar
@@ -128,7 +128,7 @@ início, duração, fim, alocação incompatível, etapas explicitamente separad
 voo de um dia com chegada no dia seguinte. Validação: `npm test` (61 testes),
 `npm run build` e `npm run check:criteria -- origin/main` aprovados; testes
 focados também aprovados sob `TZ=Pacific/Honolulu`. Nenhum
-serviço ou dado de produção foi usado. Integração permanece pendente.
+serviço ou dado de produção foi usado.
 
 ## Atualização contínua
 
@@ -141,7 +141,7 @@ chaves ou valores sensíveis de configuração.
 ## Camada de bate-volta — 19/12/2026
 
 Branch `gesse-carlos-adicionar-etapa-bate-volta`, baseada na branch do PR #13,
-aberto contra `main` na verificação desta camada. O novo tipo é criado, exibido
+já integrado à `main`. PR #14 preparado para revisão contra `main`. O novo tipo é criado, exibido
 e editado no cronograma, persiste no estado e exige um dia, com ida e retorno
 na mesma data; não cria sugestão de hospedagem. Ele ocupa um dia na distribuição
 existente e pode compartilhar data com outra etapa. Deslocamentos consecutivos
