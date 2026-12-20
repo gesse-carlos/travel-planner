@@ -13,7 +13,6 @@ import {
   getSuggestedStay,
   locationsMatch,
 } from './lib/movements.js';
-import { getRoutePoints } from './lib/routeService.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
 import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement.js';
 import { PROFILE_PHOTO_BUCKET, profilePhotoUrl, uploadProfilePhoto } from './lib/profilePhoto.js';
@@ -742,6 +741,7 @@ function AppContent() {
             .map((item) => item.city).filter(Boolean);
           return [...new Set([...(locations.cities[code] || []), ...registered])].map((city) => ({ value: city, label: city }));
         } },
+        { name: 'mapsUrl', label: 'Link da rota no Google Maps', type: 'url', wide: true, placeholder: 'Cole o link compartilhado da rota' },
         { name: 'from', label: 'Origem / endereço', required: true }, { name: 'to', label: 'Destino / endereço', required: true },
         { name: 'date', label: 'Data', type: 'date' },
         { name: 'mode', label: 'Modalidade', type: 'select', options: ['A pé', 'Metrô', 'Ônibus', 'Trem', 'Avião', 'Carro', 'Táxi / aplicativo', 'Bicicleta', 'Outro'] },
@@ -865,9 +865,6 @@ function AppContent() {
       item: formItem,
       initialValues: nextInitialValues,
       locationSuggestions,
-      tripCountries: kind === 'localMovement'
-        ? [...new Set(state.stops.filter((stop) => stop.type !== 'flight' && stop.country && stop.country !== 'flight').map((stop) => stop.country))]
-        : undefined,
       suggestOrigin: kind === 'activity' ? suggestedOrigin : undefined,
       title: item ? (config.title.startsWith('Editar') ? config.title : `Editar ${config.title.toLowerCase().replace(/^adicionar /, '')}`) : config.title,
     });
@@ -1263,6 +1260,8 @@ function AppContent() {
     to: movement.from,
     waypoints: [...(movement.waypoints || [])].reverse(),
     routePoints: [...(movement.routePoints || [])].reverse(),
+    mapsUrl: '',
+    walkingRoute: null,
     category: ({
       'Aeroporto → hospedagem': 'Hospedagem → aeroporto',
       'Estação → hospedagem': 'Hospedagem → estação',
@@ -1312,13 +1311,6 @@ function AppContent() {
     duplicateTransport={duplicateTransport}
     invertTransport={invertTransport}
     planTransfer={planTransfer}
-    token={authSession?.access_token}
-    onSaveRoute={(id, route) => setState((current) => ({
-      ...current,
-      localMovements: current.localMovements.map((item) => item.id === id && item.mode === 'A pé'
-        && JSON.stringify(getRoutePoints(item).map((point) => point.coordinates)) === route.pointKey
-        ? { ...item, walkingRoute: route } : item),
-    }))}
     travelers={state.trip.travelers?.length || 1}
   />;
   const renderBudgetPage = () => renderBudget({ state, updateTrip, openForm, removeItem, travelers: state.trip.travelers?.length || 1 });
@@ -1410,7 +1402,7 @@ function AppContent() {
       </div>
     </main>
     {taskGroup && <ChecklistTaskModal onClose={() => setTaskGroup(null)} onSave={addTask} />}
-    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} routeToken={authSession?.access_token} locations={europeanLocations} />}
+    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} locations={europeanLocations} />}
     {modal?.kind === 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={saveNewStop} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}

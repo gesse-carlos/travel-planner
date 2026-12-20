@@ -1,14 +1,15 @@
 import React from 'react';
 import Icon from './Icon.jsx';
+import { getGoogleMapsUrl } from '../lib/googleMapsRoute.js';
 import { currency, fmtDate } from '../lib/format.js';
 import {
   buildGoogleMapsUrl,
-  getMatchingMovements,
+  getMatchingMovementLegs,
   getMovementTotal,
 } from '../lib/movements.js';
 
 function DirectionsDetails({ movements = [], from = '', to = '', travelers = 1, onPlan, onEdit }) {
-  const alternatives = getMatchingMovements(movements, from, to);
+  const alternatives = getMatchingMovementLegs(movements, from, to);
   const mapsUrl = buildGoogleMapsUrl(from, to);
   return <details className="directions-details">
     <summary aria-label={from && to ? `Como chegar de ${from} a ${to}` : `Como chegar: ${to || from}`}>
@@ -17,8 +18,11 @@ function DirectionsDetails({ movements = [], from = '', to = '', travelers = 1, 
     <div className="directions-content">
       {alternatives.length ? alternatives.map((movement) => (
         <article className="directions-option" key={movement.id}>
-          <strong>{movement.from} → {movement.to}</strong>
-          <div className="directions-option-title">
+          <strong>{movement.isRouteSegment ? `${from} → ${to}` : `${movement.from} → ${movement.to}`}</strong>
+          {movement.isRouteSegment && <span>{movement.mapsUrl
+            ? 'Trecho de uma rota cadastrada; o link abre a rota completa.'
+            : 'Trecho de uma rota cadastrada.'}</span>}
+          {!movement.isRouteSegment && <><div className="directions-option-title">
             <strong>{movement.mode || 'Meio não informado'}</strong>
             {movement.preferred && <span className="badge good">Preferencial</span>}
           </div>
@@ -42,10 +46,14 @@ function DirectionsDetails({ movements = [], from = '', to = '', travelers = 1, 
           {movement.transfers && <span>Baldeações: {movement.transfers}</span>}
           {movement.walking && <span>A pé: {movement.walking}</span>}
           {movement.payment && <span>Pagamento: {movement.payment}</span>}
-          {movement.instructions && <p className="directions-instructions">{movement.instructions}</p>}
-          {mapsUrl && <a href={mapsUrl} target="_blank" rel="noreferrer">Ver rota no Google Maps</a>}
+          {movement.instructions && <p className="directions-instructions">{movement.instructions}</p>}</>}
+          {(movement.mapsUrl ? getGoogleMapsUrl(movement.mapsUrl) && movement.mapsUrl : mapsUrl)
+            && <a href={movement.mapsUrl || mapsUrl} target="_blank" rel="noreferrer">Ver rota no Google Maps</a>}
           {movement.date && <small>{fmtDate(movement.date)}</small>}
-          {onEdit && <button className="inline-action" type="button" aria-label={`Editar deslocamento ${movement.from} → ${movement.to}, ${movement.mode || 'meio não informado'}`} onClick={() => onEdit(movement)}>
+          {onEdit && <button className="inline-action" type="button" aria-label={`Editar deslocamento ${movement.from} → ${movement.to}, ${movement.mode || 'meio não informado'}`} onClick={() => {
+            const { isRouteSegment, ...storedMovement } = movement;
+            onEdit(storedMovement);
+          }}>
             Editar deslocamento
           </button>}
         </article>

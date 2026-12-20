@@ -5,6 +5,17 @@ const normalizeLocation = (value) => String(value || '')
   .replace(/\s+/g, ' ')
   .toLocaleLowerCase('pt-BR');
 
+const isCoordinate = (value) => Array.isArray(value) && value.length === 2
+  && value.every(Number.isFinite) && Math.abs(value[0]) <= 180 && Math.abs(value[1]) <= 90;
+
+export function getRoutePoints(movement) {
+  const labels = [movement.from || '', ...(movement.waypoints || []), movement.to || ''];
+  return labels.map((label, index) => {
+    const stored = movement.routePoints?.[index];
+    return { label, coordinates: stored?.label === label && isCoordinate(stored.coordinates) ? stored.coordinates : null };
+  });
+}
+
 export const locationsMatch = (first, second) =>
   Boolean(normalizeLocation(first) && normalizeLocation(first) === normalizeLocation(second));
 
@@ -37,6 +48,14 @@ export const getMatchingMovements = (movements = [], from = '', to = '') => move
   if (from && to) return locationsMatch(movement.from, from) && locationsMatch(movement.to, to);
   const target = to || from;
   return target && (locationsMatch(movement.from, target) || locationsMatch(movement.to, target));
+});
+
+export const getMatchingMovementLegs = (movements = [], from = '', to = '') => movements.flatMap((movement) => {
+  if (getMatchingMovements([movement], from, to).length) return [movement];
+  if (!from || !to) return [];
+  const points = [movement.from, ...(movement.waypoints || []), movement.to];
+  return points.some((point, index) => locationsMatch(point, from) && locationsMatch(points[index + 1], to))
+    ? [{ ...movement, isRouteSegment: true }] : [];
 });
 
 export const getPreferredMovements = (movements = []) => {

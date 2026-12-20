@@ -3,19 +3,29 @@ import Icon from './Icon.jsx';
 import Field from './Field.jsx';
 import IconPicker, { tripIcons } from './IconPicker.jsx';
 import { TRIP_ICON_MAX_SIZE } from '../lib/tripIcon.js';
-import { getRoutePoints } from '../lib/routeService.js';
-import RoutePointInput from './RoutePointInput.jsx';
+import { getRoutePoints } from '../lib/movements.js';
+import { getGoogleMapsUrl, importGoogleMapsRoute } from '../lib/googleMapsRoute.js';
 
-function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon = false, tripIconPath = null, tripIconUrl = null, routeToken, locations }) {
+function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon = false, tripIconPath = null, tripIconUrl = null, locations }) {
   const [values, setValues] = useState(modal.item || modal.initialValues || {});
   const [tripIconFile, setTripIconFile] = useState(null);
   const [removeTripIcon, setRemoveTripIcon] = useState(false);
   const [tripIconPreviewUrl, setTripIconPreviewUrl] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [placeSearchEnabled, setPlaceSearchEnabled] = useState(false);
+  const [importedPoints, setImportedPoints] = useState(null);
+  const [importStatus, setImportStatus] = useState('');
   const [customLocation, setCustomLocation] = useState({ country: false, city: false });
   const tripIconFileRef = useRef(null);
+  const initialMapsUrl = useRef((modal.item || modal.initialValues || {}).mapsUrl || '');
+  const applyPoints = (current, points) => ({
+    ...current,
+    from: points[0],
+    to: points[points.length - 1],
+    waypoints: points.slice(1, -1),
+    routePoints: points.map((label) => ({ label, coordinates: null })),
+    walkingRoute: null,
+  });
   const updatePoints = (transform) => setValues((current) => {
     const points = transform(getRoutePoints(current));
     return {
@@ -43,6 +53,29 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
     return next;
   });
   useEffect(() => {
+    if (modal.kind !== 'localMovement' || !values.mapsUrl || values.mapsUrl === initialMapsUrl.current) {
+      setImportedPoints(null);
+      setImportStatus('');
+      return undefined;
+    }
+    const controller = new AbortController();
+    setImportedPoints(null);
+    setImportStatus('Verificando link...');
+    const timer = setTimeout(async () => {
+      try {
+        const points = await importGoogleMapsRoute(values.mapsUrl, controller.signal);
+        if (controller.signal.aborted) return;
+        setImportedPoints(points);
+        setImportStatus('Locais identificados. Confira a ordem antes de salvar.');
+        setValues((current) => getRoutePoints(current).some((point) => point.label.trim())
+          ? current : applyPoints(current, points));
+      } catch (importError) {
+        if (!controller.signal.aborted) setImportStatus(importError.message || 'Não foi possível ler o link. Preencha os pontos manualmente.');
+      }
+    }, 500);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [modal.kind, values.mapsUrl]);
+  useEffect(() => {
     if (!tripIconFile || typeof URL.createObjectURL !== 'function') {
       setTripIconPreviewUrl(null);
       return undefined;
@@ -53,6 +86,10 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
   }, [tripIconFile]);
   const submit = async (event) => {
     event.preventDefault();
+    if (modal.kind === 'localMovement' && values.mapsUrl && !getGoogleMapsUrl(values.mapsUrl)) {
+      setError('Informe um link HTTPS válido do Google Maps ou deixe o campo vazio.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -68,10 +105,6 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
       <header className="modal-head"><div><p className="eyebrow">{modal.eyebrow || 'PLANEJAMENTO DA VIAGEM'}</p><h2 id="modal-title">{modal.title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar" disabled={saving}><Icon name="close" /></button></header>
       {(modal.kind === 'stop' || modal.kind === 'newStop') && <p className="stop-date-help">Destinos incluem as datas inicial e final. O check-out é opcional, não conta como dia alocado e, se vazio, considera o dia seguinte ao fim. Em voos, informe partida e chegada: 26→27 pode durar 1 dia. Bate-volta ocupa 1 dia, com ida e retorno na mesma data, sem pernoite. Ao mudar dias, a data final e as etapas consecutivas seguintes são ajustadas.</p>}
       <form onSubmit={submit}>
-        {modal.kind === 'localMovement' && <div className="route-search-consent">
-          <label><input type="checkbox" checked={placeSearchEnabled} onChange={(event) => setPlaceSearchEnabled(event.target.checked)} /> Buscar lugares no openrouteservice</label>
-          <p className="muted">Ao ativar, o texto digitado, a cidade e os países da viagem serão enviados ao openrouteservice. Não pesquise locais confidenciais. Selecione cada resultado para registrar suas coordenadas e desenhar o percurso.</p>
-        </div>}
         <div className="form-grid">{modal.fields
           .filter((field) => !field.visible || field.visible(values))
           .filter((field) => !['stop', 'newStop'].includes(modal.kind) || field.name !== 'checkOut' || values.type === 'destination' || !values.type)
@@ -79,9 +112,8 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
             if (modal.kind === 'localMovement' && ['from', 'to'].includes(field.name)) {
               const points = getRoutePoints(values);
               const index = field.name === 'from' ? 0 : points.length - 1;
-              return <RoutePointInput key={field.name} label={field.label} point={points[index]} onChange={(point) => setPoint(index, point)}
-                token={routeToken} enabled={placeSearchEnabled} city={values.city} country={values.country}
-                countries={modal.tripCountries} suggestions={modal.locationSuggestions} />;
+              return <Field key={field.name} field={{ ...field, suggestions: modal.locationSuggestions }} value={points[index].label}
+                onChange={(_, label) => setPoint(index, { label, coordinates: null })} />;
             }
             const resolvedField = {
               ...field,
@@ -103,15 +135,22 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
                   value={values[name]} onChange={(_, value) => setValue(name, value)} />}
               </React.Fragment>;
             }
+            if (modal.kind === 'localMovement' && field.name === 'mapsUrl') return <React.Fragment key={field.name}>
+              <Field field={field} value={values.mapsUrl} onChange={setValue} />
+              {importStatus && <div className="field-wide"><p className="muted" role="status">{importStatus}</p>
+                {importedPoints && getRoutePoints(values).some((point) => point.label.trim())
+                  && JSON.stringify(getRoutePoints(values).map((point) => point.label)) !== JSON.stringify(importedPoints)
+                  && <button type="button" className="inline-action" onClick={() => setValues((current) => applyPoints(current, importedPoints))}>Usar locais identificados</button>}
+              </div>}
+            </React.Fragment>;
             return <Field key={field.name} field={{ ...resolvedField, options: legacyOption(values[field.name]) }} value={values[field.name]} onChange={setValue} />;
           })}</div>
         {modal.kind === 'localMovement' && <fieldset className="route-waypoints">
           <legend>Paradas intermediárias (em ordem)</legend>
-          <p className="muted">Origem e destino são os pontos inicial e final. Escolha um resultado para cada parada.</p>
+          <p className="muted">Confira e ajuste os pontos na ordem desejada.</p>
           {(values.waypoints || []).map((point, index) => <div className="waypoint-row" key={index}>
-            <RoutePointInput label={`Parada ${index + 1}`} point={getRoutePoints(values)[index + 1]} onChange={(selected) => setPoint(index + 1, selected)}
-              token={routeToken} enabled={placeSearchEnabled} city={values.city} country={values.country}
-              countries={modal.tripCountries} suggestions={modal.locationSuggestions} />
+            <Field field={{ name: `waypoint-${index}`, label: `Parada ${index + 1}`, suggestions: modal.locationSuggestions }} value={point}
+              onChange={(_, label) => setPoint(index + 1, { label, coordinates: null })} />
             <button type="button" className="tiny-btn" aria-label={`Subir parada ${index + 1}`} disabled={index === 0} onClick={() => {
               updatePoints((points) => { [points[index], points[index + 1]] = [points[index + 1], points[index]]; return points; });
             }}>↑</button>

@@ -7,7 +7,7 @@ import DirectionsDetails from '../components/DirectionsDetails.jsx';
 import { currency } from '../lib/format.js';
 import {
   getActivityLocation,
-  getMatchingMovements,
+  getMatchingMovementLegs,
   getMovementTotal,
   getPreferredMovements,
   getStayLocation,
@@ -16,15 +16,15 @@ import {
 
 const MovementLeg = ({ from, to, movements, travelers, onPlan }) => {
   if (!from || !to) return null;
-  const routes = getPreferredMovements(getMatchingMovements(movements, from, to));
+  const routes = getPreferredMovements(getMatchingMovementLegs(movements, from, to));
   return <article className="day-movement-leg">
     <span className="movement-leg-icon"><Icon name="arrow" size={15} /></span>
     <div className="movement-leg-content">
       <strong>{from} → {to}</strong>
       {routes.length ? routes.map((route) => <span key={route.id}>
-        {route.mode || 'Meio não informado'} · {route.distance ? `${route.distance} km informados` : 'Distância não informada'}
+        {route.isRouteSegment ? 'Trecho de uma rota cadastrada' : <>{route.mode || 'Meio não informado'} · {route.distance ? `${route.distance} km informados` : 'Distância não informada'}
         {' · '}{route.duration || 'Duração não informada'}
-        {' · '}{getMovementTotal(route, travelers) ? currency(getMovementTotal(route, travelers), route.currency) : 'Custo não informado'}
+        {' · '}{getMovementTotal(route, travelers) ? currency(getMovementTotal(route, travelers), route.currency) : 'Custo não informado'}</>}
       </span>) : <span>Deslocamento ainda não planejado</span>}
       <DirectionsDetails movements={movements} from={from} to={to} travelers={travelers} onPlan={onPlan} />
     </div>
