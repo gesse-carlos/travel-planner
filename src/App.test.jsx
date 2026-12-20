@@ -394,7 +394,7 @@ describe('funcionalidades locais do planejador', () => {
     expect(within(second).getByRole('img', { name: 'Bandeira de Itália' })).toBeTruthy();
   });
 
-  it('AC-CRONO-09: limita novos destinos à Europa e preserva hospedagem antiga fora da lista', async () => {
+  it('AC-HOSPEDAGEM-04 / AC-CRONO-09: limita novos destinos à Europa e preserva hospedagem antiga fora da lista', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       trip: { startDate: '2027-11-26', totalDays: 5 },
       stops: [],
