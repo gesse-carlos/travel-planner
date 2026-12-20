@@ -46,6 +46,8 @@ O estado de qualquer projeto remoto não foi verificado. Sem as variáveis, o ap
 
 ### Migrations e schema cache
 
+Consulte [Histórico de migrations](./MIGRATIONS.md) para a cronologia, o SQL manual anterior de participantes e a reconciliação segura entre arquivos, ledger e schema.
+
 Em uma instância local nova, `npx supabase start` aplica as migrations de `supabase/migrations` em ordem crescente de versão:
 
 1. `20261219210000_shared_trip_collaboration.sql`: viagens, membros e convites.
