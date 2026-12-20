@@ -1,5 +1,20 @@
 # Progresso do Rota
 
+## Histórico e fotos de perfil — 20/12/2026
+
+O cliente informa quando o schema/cache de histórico ou perfil está ausente,
+sem presumir que o histórico esteja vazio. Fotos de perfil JPEG, PNG ou WebP
+de até 2 MiB usam Supabase Storage; o usuário pode voltar aos ícones existentes.
+As ações do perfil ficam abaixo dos dados, sem sobrepor textos ou quebrá-los.
+As migrations devem ser aplicadas em ordem à instância implantada por um
+administrador, e o cache da API deve ser atualizado; esta tarefa não acessa
+nem modifica produção. Consulte o README para setup, visibilidade pública das
+fotos e retenção.
+
+Os testes de integração e pgTAP exigem Supabase local descartável com Docker,
+indisponível neste ambiente; as políticas e migrations ainda precisam dessa
+validação antes do merge.
+
 ## Consolidação para `main` — 20/12/2026
 
 Branch `gesse-carlos-persistent-dark-mode-main-pr` criada sobre `main`
@@ -14,7 +29,7 @@ branch foi criada a partir de `main`, sem reutilizar uma branch de
 funcionalidades como base do PR.
 
 O PR consolidado [#21](https://github.com/gesse-carlos/travel-planner/pull/21)
-está aberto para revisão contra `main`; não foi mesclado. A gravação descrita na
+foi integrado à `main`. A gravação descrita na
 investigação do PR #20 pode refletir comportamento anterior ao PR #16; a versão
 implantada não foi confirmada. Nenhuma migration, serviço ou dado de produção
 foi alterado ou consultado nesta tarefa.
@@ -75,8 +90,7 @@ Estado confirmado em 20/12/2026. PRs já integrados à `main`:
 
 Os PRs #15–19 foram integrados na cadeia de branches de funcionalidades, não na
 `main`; o PR #20 foi integrado a essa cadeia após o PR #19. O delta combinado
-está reunido no PR [#21](https://github.com/gesse-carlos/travel-planner/pull/21)
-contra `main`, ainda em revisão.
+foi integrado à `main` pelo PR [#21](https://github.com/gesse-carlos/travel-planner/pull/21).
 
 ## Camadas planejadas e estado atual
 

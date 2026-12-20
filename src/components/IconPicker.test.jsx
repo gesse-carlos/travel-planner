@@ -21,8 +21,23 @@ describe('ícones de perfil e viagem', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('erro de rede');
     expect(onClose).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Salvar ícone' }));
-    expect(onSave).toHaveBeenLastCalledWith('heart');
+    expect(onSave).toHaveBeenLastCalledWith({ icon: 'heart', photo: null, useExistingPhoto: false });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('AC-FOTO-01: seleciona foto e permite voltar ao ícone padrão', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue();
+    render(<ProfileIconDialog value={{ photoPath: 'me/old.png' }} onSave={onSave} onClose={vi.fn()} />);
+    expect(screen.getByText('Foto atual selecionada')).toBeTruthy();
+    const file = new File(['image'], 'foto.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText(/Ou escolha uma foto/), file);
+    expect(screen.getByText('Foto selecionada: foto.png')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Salvar ícone' }));
+    expect(onSave).toHaveBeenLastCalledWith({ icon: '', photo: file, useExistingPhoto: false });
+    await user.click(screen.getByRole('radio', { name: 'Aa Padrão' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar ícone' }));
+    expect(onSave).toHaveBeenLastCalledWith({ icon: '', photo: null, useExistingPhoto: false });
   });
 
   it('AC-ICONES-02: seleciona o ícone da viagem junto com o nome', async () => {

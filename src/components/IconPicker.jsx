@@ -9,12 +9,13 @@ export const tripIcons = [
 ];
 
 export function ChosenIcon({ value, options, fallback, className }) {
-  const selected = options.find(([name]) => name === value);
-  return <span className={className} aria-hidden="true">{selected ? <Icon name={selected[0]} size={18} /> : fallback}</span>;
+  const selected = options.find(([name]) => name === (typeof value === 'object' && value ? value.icon : value));
+  const photoUrl = typeof value === 'object' && value ? value.photoUrl : null;
+  return <span className={className} aria-hidden="true">{photoUrl ? <img src={photoUrl} alt="" /> : selected ? <Icon name={selected[0]} size={18} /> : fallback}</span>;
 }
 
-export default function IconPicker({ label, value, onChange, options }) {
-  const selected = options.some(([name]) => name === value) ? value : '';
+export default function IconPicker({ label, value, onChange, options, showPreview = true }) {
+  const selected = value === null ? null : options.some(([name]) => name === value) ? value : '';
   return <fieldset className="icon-picker">
     <legend>{label}</legend>
     <div className="icon-picker-options">
@@ -23,6 +24,6 @@ export default function IconPicker({ label, value, onChange, options }) {
         <span>{name ? <Icon name={name} size={20} /> : 'Aa'} <small>{text}</small></span>
       </label>)}
     </div>
-    <div className="icon-preview">Prévia: <ChosenIcon value={selected} options={options} fallback="A" className="profile-avatar" /></div>
+    {showPreview && <div className="icon-preview">Prévia: <ChosenIcon value={selected} options={options} fallback="A" className="profile-avatar" /></div>}
   </fieldset>;
 }

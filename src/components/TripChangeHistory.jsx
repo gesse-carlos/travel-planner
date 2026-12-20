@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { describeSchemaError } from '../lib/schemaError.js';
 
 const PAGE_SIZE = 20;
 
@@ -27,7 +28,7 @@ export default function TripChangeHistory({ supabase, tripId, version }) {
       setEntries((previous) => offset ? [...previous, ...page.slice(0, PAGE_SIZE)] : page.slice(0, PAGE_SIZE));
       setHasMore(page.length > PAGE_SIZE);
     } catch (loadError) {
-      if (request === requestRef.current) setError(`Não foi possível carregar o histórico: ${loadError.message}`);
+      if (request === requestRef.current) setError(`Não foi possível carregar o histórico: ${describeSchemaError(loadError)}`);
     } finally {
       if (request === requestRef.current) setLoading(false);
     }

@@ -30,21 +30,41 @@ Para acrescentar uma seção, consulte `src/lib/routes.js`, `src/data/navigation
 
 ## Configurar Supabase
 
-1. Crie ou selecione um projeto Supabase. O uso de Auth, banco de dados, tráfego e armazenamento está sujeito aos limites e preços vigentes do projeto; não presuma disponibilidade gratuita permanente.
-2. Copie `.env.example` para `.env.local`. A URL do projeto já está preenchida; informe a chave **publishable** obtida no painel Supabase:
+1. Para desenvolvimento, inicie o Supabase local conforme a seção de testes. O uso de projetos hospedados está sujeito aos limites e preços vigentes do provedor.
+2. Copie `.env.example` para `.env.local` e substitua a URL e a chave pelas credenciais **locais** exibidas por `npx supabase status`:
 
    ```dotenv
-   VITE_SUPABASE_URL=https://gshiwcqujzsmohdxxyed.supabase.co
-   VITE_SUPABASE_PUBLISHABLE_KEY=sua_chave_publishable
+   VITE_SUPABASE_URL=http://127.0.0.1:54321
+   VITE_SUPABASE_PUBLISHABLE_KEY=sua_chave_local_publishable_ou_anon
    ```
 
    Não use nem exponha uma chave `service_role` no navegador. Arquivos `.env*` locais são ignorados pelo Git, exceto `.env.example`.
-3. No painel Supabase, habilite cadastro por email/senha. Configure a confirmação de email e inclua as URLs locais e de produção em **Authentication → URL Configuration** (Site URL e Redirect URLs). O retorno de confirmação usa a URL atual do app; ajuste as URLs permitidas para cada ambiente. A interface exige senha com pelo menos 8 caracteres.
+3. O `supabase/config.toml` já habilita cadastro local por email/senha sem confirmação. Em outros ambientes, configure o provedor, a confirmação e as URLs de retorno apropriadas. A interface exige senha com pelo menos 8 caracteres.
 4. Inicie o Vite novamente depois de configurar `.env.local`.
 
-**Estado do projeto Supabase conectado:** a migração `20261219210000_shared_trip_collaboration.sql` já foi aplicada ao projeto `gshiwcqujzsmohdxxyed`; `trips`, `trip_members` e `trip_invitations` existem com RLS, e `trips` está na publicação `supabase_realtime`. Ainda não há dados de viagem no banco. Não reaplique essa migração nesse projeto. Para configurar um projeto novo, aplique-a uma vez — via `supabase db push` com a CLI vinculada ao projeto, ou pelo SQL Editor — e mantenha o arquivo versionado para reproduzir o schema.
+O estado de qualquer projeto remoto não foi verificado. Sem as variáveis, o app permanece no modo local e as alterações ficam apenas no `localStorage` do navegador.
 
-As variáveis do `.env.local` são necessárias para que o navegador use esse projeto. A configuração de Auth (provedor de email, confirmação e URLs de retorno permitidas) e a criação/confirmação de contas reais ainda precisam ser feitas no painel antes do fluxo de login e convites funcionar. A aplicação compila, mas a sincronização entre duas contas ainda não foi exercitada com contas de teste. Sem as variáveis, o app permanece no modo local e as alterações ficam apenas no `localStorage` do navegador.
+### Migrations e schema cache
+
+Em uma instância local nova, `npx supabase start` aplica as migrations de `supabase/migrations` em ordem crescente de versão:
+
+1. `20261219210000_shared_trip_collaboration.sql`: viagens, membros e convites.
+2. `20261219213000_delete_shared_trip.sql`: exclusão de viagem.
+3. `20261219220000_trip_change_history.sql`: histórico; depende de viagens e membros.
+4. `20261219230000_profile_icons.sql`: `user_profiles`; depende de membros.
+5. `20261220000000_profile_photos.sql`: `photo_path`, bucket e políticas; depende de `user_profiles`.
+
+Para recriar um banco **local descartável** depois de alterações, use `npx supabase db reset --local`: isso apaga todos os dados locais e reaplica todas as migrations, em ordem. Nunca use esse procedimento em dados que precisa preservar.
+
+Em outro ambiente, antes de qualquer aplicação, identifique o projeto correto, faça backup e confira o histórico de migrations **e** o schema existente. Aplique somente as versões ausentes, uma vez, na ordem acima, pelo processo de migrations do ambiente; não reaplique cegamente arquivos já executados. Migrations executadas manualmente pelo SQL Editor podem não constar no histórico da CLI: reconcilie o histórico com o schema real antes de usar a CLI, especialmente porque histórico e perfis não são migrations idempotentes. Se houver divergência, investigue antes de prosseguir; não marque uma migration como aplicada sem verificar seus objetos e políticas.
+
+Erros de schema cache para `trip_change_history` ou `user_profiles` podem indicar migrations ausentes ou cache desatualizado. Confirme primeiro a existência das tabelas e das versões; não use atualização do cache como substituto para uma migration ausente. Após aplicar as migrations pendentes, a última emite `NOTIFY pgrst, 'reload schema'`; se necessário, execute esse comando SQL no ambiente alvo após o commit e aguarde o recarregamento, repetindo a consulta. Confira também schema exposto e permissões se o erro persistir. Nenhuma operação remota é executada por estas instruções automaticamente.
+
+### Contrato de fotos de perfil
+
+O bucket **`profile-photos`** é público para download/exibição por URL, inclusive sem autenticação; não armazene fotos privadas. Listagem e upload, update e delete via Storage exigem autenticação e são limitados à pasta do próprio usuário. O caminho exato é `<auth.uid()>/<uuid-v4>.<extensão>`, com UUIDs minúsculos e extensão `jpg`, `png` ou `webp`, sem subpastas. Gere um novo UUID v4 aleatório (por exemplo `crypto.randomUUID()`) para cada nova foto, evitando sobrescrita e cache de URL. Envie `Content-Type` respectivamente `image/jpeg`, `image/png` ou `image/webp`; limite por arquivo: **2.097.152 bytes (2 MiB)**. O limite e a lista MIME são impostos pelo Storage; MIME informado não garante que o conteúdo seja uma imagem válida.
+
+Após upload bem-sucedido, o cliente salva `upsert({ user_id, icon: null, photo_path })` em `user_profiles`, usando o caminho relativo, não a URL. A constraint aceita `null` ou esse caminho exato com prefixo igual a `user_id`; não verifica se o objeto existe nem se sua extensão corresponde ao MIME. A URL pública é obtida com `supabase.storage.from('profile-photos').getPublicUrl(photo_path)`. Se o salvamento falhar, o cliente tenta remover o novo arquivo e informa eventual falha nessa limpeza. RLS de `user_profiles` continua limitando quem pode ler o caminho, mas qualquer pessoa com a URL pode baixar a imagem. Fotos substituídas ou removidas do perfil permanecem no Storage e acessíveis pelo link; a aplicação não as exclui automaticamente. Também não há exclusão automática quando a conta é excluída: é necessária limpeza pelo dono antes da exclusão da conta ou por processo administrativo separado.
 
 ## Testes
 
@@ -54,10 +74,12 @@ O workflow de pull request aplica a regra: alterações em `src/`, migrations ou
 
 Esse check obrigatório bloqueia o **merge** enquanto estiver falhando ou pendente. O GitHub ainda permite que alguém envie uma aprovação de review antes dos testes terminarem; as regras nativas de branch não bloqueiam o botão de aprovação em si.
 
-Os testes de integração exercitam RPC, Postgres e RLS exclusivamente numa instância local descartável. Requerem Docker e a Supabase CLI. Na raiz do projeto:
+Os testes de integração exercitam RPC, Postgres, schema cache e Storage/RLS exclusivamente numa instância local descartável. Requerem Docker e a Supabase CLI. Na raiz do projeto:
 
 ```powershell
 npx supabase start
+# Opcional: recriar banco local descartável e reaplicar todas as migrations
+npx supabase db reset --local
 $env:SUPABASE_TEST_URL = "http://127.0.0.1:54321"
 $env:SUPABASE_TEST_ANON_KEY = "<publishable/anon key exibida pelo Supabase local>"
 npm run test:integration
@@ -65,7 +87,7 @@ npx supabase test db
 npx supabase stop --no-backup
 ```
 
-O arquivo `supabase/config.toml` desativa a confirmação de email apenas na instância local para permitir contas efêmeras de teste. Os testes recusam qualquer endpoint que não seja loopback e usam somente variáveis `SUPABASE_TEST_*`; não leem `.env.local` nem `.env.example`. `supabase start` aplica as migrations somente ao banco local descartável; `supabase test db` executa os testes SQL/pgTAP. Não execute a suíte apontando para um projeto remoto. Sem a CLI/Docker, a integração não pode ser executada; os pré-requisitos são listados aqui e o teste falha com orientação se as variáveis locais não estiverem definidas.
+O arquivo `supabase/config.toml` desativa a confirmação de email apenas na instância local para permitir contas efêmeras de teste. Os testes recusam qualquer endpoint que não seja loopback e usam somente variáveis `SUPABASE_TEST_*`; não leem `.env.local` nem `.env.example`. `supabase start` aplica as migrations somente ao banco local descartável; `supabase test db` executa os testes SQL/pgTAP. A suíte cria contas de teste, que permanecem até o reset local. Não execute a suíte apontando para um projeto remoto. Sem a CLI/Docker, a integração não pode ser executada; os pré-requisitos são listados aqui e o teste falha com orientação se as variáveis locais não estiverem definidas.
 
 ## Contas, viagens e convites
 
@@ -89,7 +111,7 @@ o autor autenticado, a versão, o horário e nomes de áreas modificadas, sem co
 os valores do estado. Somente membros podem consultar os registros; clientes não
 podem escrevê-los diretamente. Histórico é excluído junto com a viagem.
 
-O banco não deve receber senhas, chaves secretas, números completos de cartão ou credenciais de terceiros. O app guarda links e notas de documentos, mas não envia arquivos para Storage. Preferências puramente locais ficam no navegador. O projeto Supabase, a hospedagem web, email transacional/autenticação e uso de banco/Realtime podem ter custos ou limites próprios; revise as configurações e os termos do provedor.
+O banco não deve receber senhas, chaves secretas, números completos de cartão ou credenciais de terceiros. O app guarda links e notas de documentos; o bucket de fotos é exclusivamente para imagens públicas de perfil. Preferências puramente locais ficam no navegador. O projeto Supabase, a hospedagem web, email transacional/autenticação e uso de banco/Realtime podem ter custos ou limites próprios; revise as configurações e os termos do provedor.
 
 ## Áreas disponíveis
 

@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run",
     "check:criteria": "node scripts/check-acceptance-criteria.js",
-    "test:integration": "node --test tests/integration/shared-trips.test.js"
+    "test:integration": "node --test tests/integration/shared-trips.test.js tests/integration/profile-photos.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

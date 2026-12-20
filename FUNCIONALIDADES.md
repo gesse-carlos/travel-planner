@@ -20,6 +20,8 @@ O aplicativo oferece visão geral, cronograma, roteiro diário, lugares e ativid
 - **AC-TEMA-01 — Tema da interface:** alternância acessível entre claro e escuro, disponível também nas telas de acesso; escolha salva neste navegador separadamente da viagem. Sem escolha válida, usa e acompanha a preferência do sistema; falha ao salvar é informada. O PDF conserva a apresentação clara. **Automatizado:** `src/components/ThemeControl.test.jsx`; **verificação visual manual:** contraste e impressão nas telas e larguras suportadas.
 - **AC-ICONES-01 — Ícone da conta:** usuário autenticado escolhe com prévia um ícone integrado ou padrão; escolha pertence à conta e é exibida no perfil e nas novas notas compartilhadas do autor. Perfis antigos, notas sem autor e ícones desconhecidos usam fallback; alterações de outros perfis são carregadas ao reabrir a viagem ou atualizar sua versão. Somente a própria conta escreve e integrantes de viagem comum podem ler. **Automatizado:** `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
 - **AC-ICONES-02 — Ícone da viagem:** edição acessível com prévia e escolha padrão; ícone integra o estado local ou compartilhado e aparece na identificação e seleção da viagem, preservando fallback para dados antigos. **Automatizado:** `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
+- **AC-FOTO-01 — Foto da conta:** uma conta pode enviar JPEG, PNG ou WebP não vazio de até 2 MiB, escolher novamente um ícone integrado ou padrão e ver a foto no perfil e nas notas atribuídas ao autor. O arquivo fica em bucket público, acessível pelo link; somente o dono pode gravar na sua pasta. Falhas de upload ou salvamento são informadas. **Automatizado:** `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `src/lib/profilePhoto.test.js`; **integração local:** `tests/integration/profile-photos.test.js`.
+- **AC-PERFIL-01 — Perfil na navegação:** dados e ações ocupam linhas separadas; email e papel não quebram nem são cobertos pelos botões, usando reticências se necessário. **Automatizado:** `src/IconsIntegration.test.jsx`; **verificação visual:** larguras desktop e móvel.
 
 ### Dados locais e visão geral
 
@@ -64,7 +66,7 @@ Itens de orçamento guardam valores previstos e realizados em moeda original, ca
 
 ### Checklists e documentos/notas
 
-Há listas separadas de pré-viagem e bagagem. Tarefas podem ser adicionadas por prompt, concluídas, editadas ou removidas; o progresso é calculado pela quantidade concluída. Documentos/notas guardam título, tipo, relação, link e texto. O app não faz upload de arquivos nem deve guardar credenciais ou dados sensíveis.
+Há listas separadas de pré-viagem e bagagem. Tarefas podem ser adicionadas por prompt, concluídas, editadas ou removidas; o progresso é calculado pela quantidade concluída. Documentos/notas guardam título, tipo, relação, link e texto. Essa área não faz upload de arquivos e não deve guardar credenciais ou dados sensíveis.
 
 - **AC-CHECKLIST-01 — Tarefas:** concluir tarefa atualiza estado e contador de progresso; adicionar, editar e remover operam sobre a lista apropriada. **Automatizado:** `src/App.test.jsx` cobre conclusão e progresso.
 - **AC-DOCUMENTOS-01 — Referências:** exibir notas/links cadastrados e informar que não há upload de arquivos. **Automatizado:** `src/App.test.jsx`.
@@ -97,6 +99,7 @@ O proprietário pode criar convite para um email; o link é copiado (ou pode ser
 - **AC-CLOUD-02 — Recuperação e tempo real na interface:** edição pendente permanece local após erro; conflito requer escolha explícita; atualizações de outro membro são recebidas após assinatura Realtime. **Dependente de Supabase/Auth/Realtime:** verificação ponta a ponta ainda manual.
 - **AC-HIST-01 — Autoria e histórico na interface:** a última alteração registrada identifica seu autor; clicar abre histórico ancorado com horário e áreas alteradas, paginação, fallback para nome ausente e erro de leitura recuperável. Viagens anteriores à migration não possuem histórico retroativo. **Automatizado:** `src/components/TripChangeHistory.test.jsx`; fluxo visual e Realtime real dependem de validação local integrada.
 - **AC-HIST-02 — Registro e acesso ao histórico:** cada salvamento aceito gera, na mesma transação e versão, um registro com autor autenticado, horário e áreas alteradas, sem copiar valores do conteúdo; conflitos não geram eventos. Somente membros leem o histórico e clientes não o escrevem diretamente. **Integração automatizada:** `tests/integration/shared-trips.test.js`; requer Supabase local descartável.
+- **AC-SCHEMA-01 — Schema ausente:** falhas de schema/cache no carregamento do histórico ou dos perfis são exibidas com orientação para o administrador e detalhe do erro, sem informar sucesso; é possível tentar novamente. **Automatizado:** `src/components/TripChangeHistory.test.jsx`, `src/IconsIntegration.test.jsx`.
 
 ### Gestão de várias viagens
 

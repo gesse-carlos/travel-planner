@@ -50,7 +50,7 @@ a { color: light-dark(#285d46, var(--dark-text)); text-decoration-thickness: 1px
 button.trip-switcher { cursor: pointer; transition: background .16s, border-color .16s; }
 button.trip-switcher:hover { background: light-dark(#e9eee5, var(--dark-raised)); border-color: light-dark(#d7ddcf, var(--dark-border)); }
 .trip-avatar, .profile-avatar { width: 33px; height: 33px; flex: 0 0 33px; display: grid; place-items: center; border-radius: 9px; background: light-dark(#dce6d8, var(--dark-raised)); color: var(--green); font: 600 19px var(--font-stack); }
-.trip-switcher div, .profile > div { min-width: 0; flex: 1; }
+.trip-switcher div { min-width: 0; flex: 1; }
 .trip-switcher small { display: block; color: light-dark(#849087, var(--dark-muted)); font-size: 12px; font-weight: 700; letter-spacing: 1px; }
 .trip-switcher strong { display: block; overflow: hidden; margin-top: 3px; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .switch-chevron { font-size: 20px; color: light-dark(#738076, var(--dark-muted)); }
@@ -66,8 +66,11 @@ button.trip-switcher:hover { background: light-dark(#e9eee5, var(--dark-raised))
 .local-save strong, .local-save small { display: block; }
 .local-save strong { font-size: 12px; }
 .local-save small { margin-top: 3px; color: light-dark(#89948c, var(--dark-muted)); font-size: 12px; }
-.profile { display: flex; align-items: center; gap: 9px; padding: 11px 5px 0; border-top: 1px solid var(--line); }
-.profile-avatar { border-radius: 50%; background: light-dark(#e9e4d7, var(--dark-raised)); }
+.profile { display: grid; grid-template-columns: 33px minmax(0, 1fr); align-items: center; gap: 4px 9px; padding: 11px 5px 0; border-top: 1px solid var(--line); }
+.profile-details { min-width: 0; }
+.profile-actions { grid-column: 2; display: flex; align-items: center; gap: 4px; }
+.profile-avatar { border-radius: 50%; overflow: hidden; background: light-dark(#e9e4d7, var(--dark-raised)); }
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .icon-picker { border: 0; padding: 0; margin: 18px 0; min-width: 0; }
 .icon-picker legend { font-weight: 600; margin-bottom: 8px; }
 .icon-picker-options { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -77,7 +80,7 @@ button.trip-switcher:hover { background: light-dark(#e9eee5, var(--dark-raised))
 .icon-choice input:checked + span { border: 2px solid var(--green); background: light-dark(#e5efe4, var(--dark-raised)); }
 .icon-choice input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 3px; }
 .icon-preview { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-.profile strong, .profile small { display: block; }
+.profile strong, .profile small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile strong { font-size: 13px; }
 .profile small { margin-top: 3px; color: var(--muted); font-size: 12px; }
 .icon-btn { width: 40px; height: 40px; display: inline-grid; flex: 0 0 auto; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: light-dark(#66766d, var(--dark-muted)); cursor: pointer; }
