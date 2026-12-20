@@ -452,4 +452,19 @@ describe('funcionalidades locais do planejador', () => {
 
     expect(window.print).toHaveBeenCalledOnce();
   });
+
+  it('AC-PDF-02: prepara o documento completo ao imprimir de qualquer seção e remove depois', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(container.querySelector('.trip-print')).toBeNull();
+    fireEvent(window, new Event('beforeprint'));
+    const document = container.querySelector('.trip-print');
+    expect(document).toBeTruthy();
+    expect(within(document).getByText('Cronograma da viagem')).toBeTruthy();
+    expect(within(document).getByText('Voo de ida')).toBeTruthy();
+    expect(document.querySelector('input, textarea, select, button')).toBeNull();
+    fireEvent(window, new Event('afterprint'));
+    expect(container.querySelector('.trip-print')).toBeNull();
+  });
 });

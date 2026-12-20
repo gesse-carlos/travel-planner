@@ -495,16 +495,40 @@ h2, h3, p { overflow-wrap: anywhere; }
   .app-footer { align-items: flex-start; flex-direction: column; gap: 7px; }
 }
 
+.trip-print { display: none; }
+
+@page { size: A4; margin: 16mm 15mm; }
 @media print {
-  body { background: white; }
-  .sidebar, .topbar, .app-footer, .button, .icon-btn, .row-actions, .mobile-backdrop, .menu-toggle, .shortcut-grid, .dashboard-aside { display: none !important; }
-  .main-area { width: 100%; margin: 0; }
-  .page-content { max-width: none; padding: 0; }
-  .panel, .hero { break-inside: avoid; box-shadow: none; }
-  .hero { background: #1c3d30 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .schedule-table { min-width: 0; }
-  .schedule-table th, .schedule-table td { padding: 5px; }
-  .overview-grid { display: block; }
-  .record-card { break-inside: avoid; }
-  .page-heading { margin-top: 10px; }
+  body { margin: 0; background: #fff; }
+  .app-shell { display: block; }
+  .app-shell > :not(.trip-print) { display: none !important; }
+  .trip-print { display: block; color: #23352d; font: 10pt/1.5 Arial, sans-serif; overflow-wrap: anywhere; }
+  .print-cover { border-top: 5px solid #477961; padding: 22px 0 20px; border-bottom: 1px solid #ccd9d1; }
+  .print-kicker { color: #527b65; font-size: 8pt; font-weight: bold; letter-spacing: .15em; margin: 0 0 8px; }
+  .trip-print h1 { font-size: 30pt; line-height: 1.1; margin: 0; }
+  .print-subtitle { color: #607367; font-size: 12pt; margin: 8px 0 22px; }
+  .print-summary { display: flex; flex-wrap: wrap; gap: 12px 30px; }
+  .print-summary div { display: grid; }
+  .print-summary span, .print-details dt { color: #687b70; font-size: 8pt; text-transform: uppercase; }
+  .print-section { margin-top: 24px; }
+  .print-section > h2 { font-size: 17pt; margin: 0 0 12px; border-bottom: 1px solid #ccd9d1; padding-bottom: 6px; break-after: avoid; }
+  .print-timeline { list-style: none; padding: 0; margin: 0; }
+  .print-timeline li { display: flex; gap: 14px; padding: 10px 0; border-bottom: 1px solid #e4ebe6; break-inside: avoid; }
+  .print-step-number { color: #779989; font-size: 15pt; font-weight: bold; min-width: 28px; }
+  .print-type { color: #527b65; text-transform: uppercase; font-size: 8pt; font-weight: bold; letter-spacing: .06em; }
+  .trip-print h3 { font-size: 11pt; margin: 2px 0; }
+  .print-timeline p { margin: 2px 0; }
+  .print-caption { font-size: 8pt; color: #687b70; }
+  .print-record { padding: 8px 0; border-bottom: 1px solid #e4ebe6; }
+  .print-record h3 { break-after: avoid; }
+  .print-details { margin: 4px 0; }
+  .print-details div { margin: 3px 0; }
+  .print-details dt { display: inline; font-weight: bold; }
+  .print-details dt::after { content: ': '; }
+  .print-details dd { display: inline; margin: 0; white-space: pre-wrap; }
+  .print-note { white-space: pre-wrap; margin: 4px 0; }
+  .print-tasks { list-style: none; padding: 0; }
+  .print-tasks li { padding: 4px 0; }
+  .print-tasks span { color: #527b65; font-weight: bold; }
+  .print-footer { border-top: 1px solid #ccd9d1; color: #687b70; margin-top: 28px; padding-top: 8px; font-size: 8pt; }
 }
