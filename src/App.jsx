@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import AuthPanel from './AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
+import { insertStopBeforeReturn, normalizeStops } from './lib/stops.js';
+import { setTimeoutAsync } from './lib/asyncTimer.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
 
 const STORAGE_KEY = 'rota-trip-planner-v1';
@@ -78,7 +80,7 @@ const normalizeTripState = (saved = {}) => ({
   trip: { ...initialState.trip, ...(saved.trip || {}) },
   dayNotes: saved.dayNotes && typeof saved.dayNotes === 'object' ? saved.dayNotes : {},
   comments: Array.isArray(saved.comments) ? saved.comments : [],
-  stops: Array.isArray(saved.stops) ? saved.stops : initialState.stops,
+  stops: normalizeStops(saved.stops, initialState.stops),
   activities: Array.isArray(saved.activities) ? saved.activities : [],
   stays: Array.isArray(saved.stays) ? saved.stays : [],
   transports: Array.isArray(saved.transports) ? saved.transports : [],
@@ -476,7 +478,7 @@ function App() {
     const snapshot = state;
     const expectedVersion = versionRef.current;
     const tripId = cloudTripId;
-    const timer = window.setTimeout(async () => {
+    const timer = setTimeoutAsync(async () => {
       if (!dirtyRef.current || syncConflict || pendingWriteRef.current || tripIdRef.current !== tripId) return;
       pendingWriteRef.current = { state: snapshot, version: expectedVersion + 1 };
       const { data, error } = await supabase.rpc('save_shared_trip', {
@@ -506,7 +508,7 @@ function App() {
         localStorage.removeItem(PENDING_SYNC_KEY);
         setNotice('Sincronizado com a viagem compartilhada');
       }
-    }).catch((error) => {
+    }, 500, (error) => {
       pendingWriteRef.current = null;
       setCloudError(`Falha ao sincronizar; a edição local foi preservada. ${error.message}`);
     });
@@ -751,7 +753,10 @@ function App() {
       setModal(null);
       return;
     }
-    setState((current) => ({ ...current, stops: [...current.stops.slice(0, -1), { ...values, days, id: newId(), country: values.country || 'it', type: values.type || 'destination' }, current.stops[current.stops.length - 1]] }));
+    setState((current) => ({
+      ...current,
+      stops: insertStopBeforeReturn(current.stops, { ...values, days, id: newId(), country: values.country || 'it', type: values.type || 'destination' }),
+    }));
     setModal(null);
   };
   const saveStop = (values) => {
@@ -782,7 +787,7 @@ function App() {
     setState((current) => {
       if (allocation.mode === 'add') {
         const pending = allocation.pending;
-        const stages = [...current.stops.slice(0, -1), pending, current.stops[current.stops.length - 1]];
+        const stages = insertStopBeforeReturn(current.stops, pending);
         return { ...current, stops: stages.map((stop) => ({ ...stop, days: stop.days - (Number(transfers[stop.id]) || 0) })) };
       }
       return {
