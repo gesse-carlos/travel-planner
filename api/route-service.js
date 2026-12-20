@@ -1,14 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
+import { getCanonicalPlaceQuery } from '../src/data/placeAliases.js';
 
 const validCoordinate = (point) => Array.isArray(point) && point.length === 2
   && point.every(Number.isFinite) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90;
 
 const normalize = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const contextualSearch = (query, city) => {
-  const words = query.trim().split(/\s+/);
-  const generic = ['torre', 'museu', 'catedral', 'igreja', 'palacio', 'parque'];
-  const meaningful = words.filter((word) => !generic.includes(normalize(word)));
-  const adapted = meaningful.length ? meaningful.join(' ') : query.trim();
+  const adapted = query.trim();
   const context = typeof city === 'string' && city.trim().length <= 100 ? city.trim() : '';
   return context && !normalize(adapted).includes(normalize(context))
     ? `${adapted} ${context}`
@@ -35,7 +33,7 @@ export default async function handler(req, res) {
     let options;
     if (['geocode', 'autocomplete'].includes(operation) && typeof query === 'string' && query.trim().length >= 3 && query.length <= 200) {
       if (operation === 'autocomplete') {
-        const adapted = contextualSearch(query, city);
+        const adapted = getCanonicalPlaceQuery(query) || contextualSearch(query, city);
         const changed = adapted !== query.trim();
         const endpoint = changed && adapted.split(/\s+/).length > 1 ? 'search' : 'autocomplete';
         const searches = [{ endpoint, text: adapted }];
