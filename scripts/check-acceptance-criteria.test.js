@@ -39,6 +39,18 @@ describe('gate de rastreabilidade', () => {
     })).toEqual([]);
   });
 
+  it('ignora referências da matriz de rastreabilidade ao identificar critérios alterados', () => {
+    const otherCriterion = 'AC-OUTRO-01';
+    const fullCatalog = `${catalog}\n- **${otherCriterion} — Outro comportamento:** resultado esperado.`;
+    expect(validateTraceability({
+      functionalSourceChanged: true,
+      catalogChanged: true,
+      catalogDiff: `+${catalog}\n+| ${criterion}, ${otherCriterion} | src/feature.test.jsx |`,
+      catalog: fullCatalog,
+      changedTests: [namedTest],
+    })).toEqual([]);
+  });
+
   it('aceita o ID no nome de uma asserção pgTAP alterada', () => {
     expect(validateTraceability({
       functionalSourceChanged: true,

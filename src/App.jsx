@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import AuthPanel from './AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
-import { insertStopBeforeReturn, normalizeStops } from './lib/stops.js';
+import { getStopDateRanges, insertStopBeforeReturn, isValidStopDateRange, normalizeStops, sortStopsByDate } from './lib/stops.js';
 import { getDashboardStaySummaries, removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { setTimeoutAsync } from './lib/asyncTimer.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
@@ -212,6 +212,7 @@ function FormModal({ modal, onClose, onSave }) {
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
     <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <header className="modal-head"><div><p className="eyebrow">{modal.eyebrow || 'PLANEJAMENTO DA VIAGEM'}</p><h2 id="modal-title">{modal.title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
+      {(modal.kind === 'stop' || modal.kind === 'newStop') && <p className="stop-date-help">Destinos incluem as datas inicial e final. Em voos, informe partida e chegada: 26→27 pode durar 1 dia. Dias alocados são independentes dessas datas.</p>}
       <form onSubmit={(event) => { event.preventDefault(); onSave(values); }}>
         <div className="form-grid">{modal.fields.map((field) => <Field key={field.name} field={field} value={values[field.name]} onChange={setValue} />)}</div>
         <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose}>Cancelar</button><button type="submit" className="button primary">{modal.item ? 'Salvar alterações' : 'Adicionar'}</button></div>
@@ -538,13 +539,7 @@ function App() {
   useEffect(() => setTotalDaysDraft(String(state.trip.totalDays)), [state.trip.totalDays]);
 
   const stopDates = useMemo(() => {
-    let offset = 0;
-    return state.stops.map((stop) => {
-      const start = addDays(state.trip.startDate, offset);
-      const end = addDays(start, stop.days - 1);
-      offset += stop.days;
-      return { ...stop, start, end };
-    });
+    return sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
   }, [state.stops, state.trip.startDate]);
   const sumDays = state.stops.reduce((sum, stop) => sum + Number(stop.days || 0), 0);
   const balance = state.trip.totalDays - sumDays;
@@ -798,6 +793,8 @@ function App() {
         { name: 'name', label: 'Nome da etapa', required: true }, { name: 'city', label: 'Cidade ou trecho' },
         { name: 'country', label: 'País', type: 'select', options: [{ value: 'uk', label: 'Reino Unido' }, { value: 'fr', label: 'França' }, { value: 'nl', label: 'Países Baixos' }, { value: 'ch', label: 'Suíça' }, { value: 'it', label: 'Itália' }, { value: 'flight', label: 'Transporte / voo' }] },
         { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }] },
+        { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
+        { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true },
       ],
     },
     trip: {
@@ -810,10 +807,17 @@ function App() {
   const collections = { activity: 'activities', stay: 'stays', transport: 'transports', budget: 'budgets', reservation: 'reservations', document: 'documents' };
   const openForm = (kind, item = null, initialValues = null) => {
     const config = modalConfigs[kind];
+    const formItem = kind === 'stop' && item
+      ? {
+        ...state.stops.find((stop) => stop.id === item.id),
+        startDate: stopDates.find((stop) => stop.id === item.id)?.startDate,
+        endDate: stopDates.find((stop) => stop.id === item.id)?.endDate,
+      }
+      : item;
     const fields = kind === 'budget'
       ? config.fields.map((field) => field.name === 'exchangeRate' ? { ...field, label: `Taxa manual para ${item?.exchangeCurrency || state.trip.budgetCurrency}` } : field)
       : config.fields;
-    setModal({ ...config, fields, kind, item, initialValues, title: item ? (config.title.startsWith('Editar') ? config.title : `Editar ${config.title.toLowerCase().replace(/^adicionar /, '')}`) : config.title });
+    setModal({ ...config, fields, kind, item: formItem, initialValues, title: item ? (config.title.startsWith('Editar') ? config.title : `Editar ${config.title.toLowerCase().replace(/^adicionar /, '')}`) : config.title });
   };
   const saveForm = (values) => {
     if (modal.kind === 'trip') {
@@ -840,13 +844,26 @@ function App() {
     setState((current) => ({ ...current, [collection]: removeCollectionItem(current[collection], id) }));
   };
   const addStop = () => setModal({
-    kind: 'newStop', title: 'Adicionar etapa ao cronograma', fields: [
+    kind: 'newStop', title: 'Adicionar etapa ao cronograma', initialValues: (() => {
+      const timeline = sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
+      const lastStop = timeline[timeline.length - 1];
+      const lastIsReturn = lastStop?.type === 'flight'
+        && timeline.length > 1
+        && !/\b(?:ida|outbound|departure|depart)\b/i.test(`${lastStop.name || ''} ${lastStop.city || ''}`);
+      const preceding = lastIsReturn ? timeline[timeline.length - 2] : lastStop;
+      const startDate = preceding
+        ? addDays(preceding.endDate, preceding.type === 'flight' ? 0 : 1)
+        : state.trip.startDate;
+      return { days: 1, type: 'destination', country: 'it', startDate, endDate: startDate };
+    })(), fields: [
       { name: 'name', label: 'Nome da etapa', required: true }, { name: 'city', label: 'Cidade ou trecho' }, { name: 'country', label: 'País', type: 'select', options: [{ value: 'uk', label: 'Reino Unido' }, { value: 'fr', label: 'França' }, { value: 'nl', label: 'Países Baixos' }, { value: 'ch', label: 'Suíça' }, { value: 'it', label: 'Itália' }, { value: 'flight', label: 'Transporte / voo' }] },
-      { name: 'days', label: 'Dias', type: 'number', min: '1', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }] },
+      { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }] },
+      { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
     ],
   });
   const saveNewStop = (values) => {
     const days = Math.max(1, Number(values.days) || 1);
+    if (!isValidStopDateRange(values.startDate, values.endDate)) return addNotice('Informe datas válidas e uma data final igual ou posterior à inicial.');
     if (days > balance) {
       setAllocation({ pending: { ...values, days, id: newId() }, amount: days - Math.max(balance, 0), mode: 'add' });
       setModal(null);
@@ -859,7 +876,10 @@ function App() {
     setModal(null);
   };
   const saveStop = (values) => {
-    setState((current) => ({ ...current, stops: current.stops.map((stop) => stop.id === modal.item.id ? { ...stop, ...values } : stop) }));
+    const days = Number(values.days);
+    if (!Number.isInteger(days) || days < 1) return addNotice('Informe pelo menos um dia alocado.');
+    if (!isValidStopDateRange(values.startDate, values.endDate)) return addNotice('Informe datas válidas e uma data final igual ou posterior à inicial.');
+    setState((current) => ({ ...current, stops: current.stops.map((stop) => stop.id === modal.item.id ? { ...stop, ...values, days } : stop) }));
     setModal(null);
   };
   const removeStop = (stop) => {
@@ -930,12 +950,18 @@ function App() {
     setDesiredEnd(addDays(state.trip.startDate, requestedDays - 1));
     setAllocation({ mode: 'date', requestedDays, delta });
   };
-  const reorderStop = (index, direction) => {
+  const reorderStop = (stopId, direction) => {
+    const index = stopDates.findIndex((stop) => stop.id === stopId);
     const target = index + direction;
-    if (target < 0 || target >= state.stops.length || state.stops[index].type === 'flight' || state.stops[target].type === 'flight') return;
+    if (index < 0 || target < 0 || target >= stopDates.length) return;
+    const currentStop = stopDates[index];
+    const targetStop = stopDates[target];
+    if (currentStop.type === 'flight' || targetStop.type === 'flight' || currentStop.startDate !== targetStop.startDate) return;
     setState((current) => {
       const stops = [...current.stops];
-      [stops[index], stops[target]] = [stops[target], stops[index]];
+      const currentIndex = stops.findIndex((stop) => stop.id === currentStop.id);
+      const targetIndex = stops.findIndex((stop) => stop.id === targetStop.id);
+      [stops[currentIndex], stops[targetIndex]] = [stops[targetIndex], stops[currentIndex]];
       return { ...current, stops };
     });
   };
@@ -958,7 +984,7 @@ function App() {
   const exportPdf = () => window.print();
 
   const renderSchedule = () => <section className="panel schedule-panel">
-    <div className="section-top"><div><p className="eyebrow">ITINERÁRIO DA VIAGEM</p><h2>Cronograma de destinos</h2><p className="muted">Compare o tempo em cada etapa e ajuste a distribuição dos dias.</p></div><button className="button secondary" onClick={addStop}><Icon name="plus" size={16} /> Adicionar etapa</button></div>
+    <div className="section-top"><div><p className="eyebrow">ITINERÁRIO DA VIAGEM</p><h2>Cronograma de destinos</h2><p className="muted">Defina as datas de cada etapa; a lista segue a data inicial.</p></div><button className="button secondary" onClick={addStop}><Icon name="plus" size={16} /> Adicionar etapa</button></div>
     <div className="trip-settings">
       <label className="inline-field">Início <input type="date" value={state.trip.startDate} onChange={(event) => updateTrip({ startDate: event.target.value })} /></label>
       <label className="inline-field">Duração <input type="number" min="1" value={totalDaysDraft} onChange={(event) => setTotalDaysDraft(event.target.value)} onBlur={(event) => commitTotalDays(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()} /> dias</label>
@@ -966,7 +992,7 @@ function App() {
       <div className={`day-balance ${balance < 0 ? 'negative' : ''}`}>{balance > 0 ? `${balance} ${balance === 1 ? 'dia disponível' : 'dias disponíveis'}` : balance === 0 ? 'Distribuição completa' : `${Math.abs(balance)} dias a redistribuir`}</div>
     </div>
     <div className="allocation-box">
-      <div className="allocation-meta"><span>DISTRIBUIÇÃO POR PAÍS</span><span>{sumDays} de {state.trip.totalDays} dias</span></div>
+      <div className="allocation-meta"><span>DIAS ALOCADOS POR ETAPA</span><span>{sumDays} de {state.trip.totalDays} dias da viagem</span></div>
       <div className="allocation-bar" aria-label="Distribuição proporcional dos dias">
         {stopDates.map((stop) => {
           const style = countryStyles[stop.country] || countryStyles.it;
@@ -976,25 +1002,29 @@ function App() {
           </div>;
         })}
       </div>
-      <div className="legend-row"><span><i className="legend-dot flight-dot" /> Voos / deslocamentos</span><span>As etapas compartilham a cor e a bandeira do país.</span></div>
+      <div className="legend-row"><span><i className="legend-dot flight-dot" /> Voos / deslocamentos</span><span>A alocação é independente das datas de calendário.</span></div>
     </div>
     {balance < 0 && <div className="alert warning"><Icon name="info" /> A soma das etapas excede a duração da viagem. Ajuste as etapas para continuar.</div>}
     {dateConflicts.length > 0 && <div className="alert warning conflict-list"><Icon name="info" /><div><strong>Há registros fora das novas datas. Eles foram preservados:</strong><ul>{dateConflicts.map((conflict) => <li key={conflict}>{conflict}</li>)}</ul><span>Edite as datas na área correspondente para resolver cada conflito.</span></div></div>}
     <div className="table-scroll">
-      <table className="schedule-table"><thead><tr><th>Etapa</th><th>Datas</th><th>Tempo relativo</th><th>Dias</th><th className="actions-col">Ações</th></tr></thead>
+      <table className="schedule-table"><thead><tr><th>Etapa</th><th>Datas da etapa</th><th>Tempo relativo</th><th>Dias alocados</th><th className="actions-col">Ações</th></tr></thead>
         <tbody>{stopDates.map((stop, index) => {
           const style = countryStyles[stop.country] || countryStyles.it;
+          const previousStop = stopDates[index - 1];
+          const nextStop = stopDates[index + 1];
+          const canMoveUp = previousStop?.startDate === stop.startDate && previousStop.type !== 'flight' && stop.type !== 'flight';
+          const canMoveDown = nextStop?.startDate === stop.startDate && nextStop.type !== 'flight' && stop.type !== 'flight';
           return <tr key={stop.id}>
             <td><div className="stop-name"><span className={`flag-pill ${stop.type === 'flight' ? 'flight-pill' : ''}`} style={{ backgroundColor: style.color, color: style.ink }}>{stop.type === 'flight' ? <Icon name="plane" size={14} /> : <FlagIcon country={stop.country} size={17} />}</span><div><strong>{stop.name}</strong>{stop.city !== stop.name && <small>{stop.city}</small>}</div></div></td>
-            <td>{fmtDate(stop.start)}–{fmtDate(stop.end)}</td>
+            <td>{fmtDate(stop.start)}{stop.type === 'flight' ? ' → ' : '–'}{fmtDate(stop.end)}</td>
             <td><div className="bar-track" aria-label={`${stop.days} de ${Math.max(...state.stops.map((item) => item.days))} dias`}><div className="bar-fill" style={{ width: `${Math.max(8, stop.days / Math.max(...state.stops.map((item) => item.days)) * 100)}%`, backgroundColor: style.color }} /></div></td>
             <td><strong>{stop.days}</strong></td>
-            <td><div className="row-actions"><button className="tiny-btn" aria-label={`Remover um dia de ${stop.name}`} onClick={() => askAllocation(stop, -1)} disabled={stop.days <= 1}>−</button><button className="tiny-btn" aria-label={`Adicionar um dia a ${stop.name}`} onClick={() => askAllocation(stop, 1)}>+</button><button className="tiny-btn" aria-label={`Mover ${stop.name} para cima`} onClick={() => reorderStop(index, -1)} disabled={index <= 1 || stop.type === 'flight'}>↑</button><button className="tiny-btn" aria-label={`Mover ${stop.name} para baixo`} onClick={() => reorderStop(index, 1)} disabled={index >= state.stops.length - 2 || stop.type === 'flight'}>↓</button><button className="tiny-btn" aria-label={`Editar ${stop.name}`} onClick={() => openForm('stop', stop)}><Icon name="edit" size={13} /></button><button className="tiny-btn danger-text" aria-label={`Remover etapa ${stop.name}`} onClick={() => removeStop(stop)}><Icon name="trash" size={13} /></button></div></td>
+            <td><div className="row-actions"><button className="tiny-btn" aria-label={`Remover um dia de ${stop.name}`} onClick={() => askAllocation(stop, -1)} disabled={stop.days <= 1}>−</button><button className="tiny-btn" aria-label={`Adicionar um dia a ${stop.name}`} onClick={() => askAllocation(stop, 1)}>+</button><button className="tiny-btn" aria-label={`Mover ${stop.name} para cima`} onClick={() => reorderStop(stop.id, -1)} disabled={!canMoveUp} title={canMoveUp ? undefined : 'Ajuste as datas para mudar a ordem'}>↑</button><button className="tiny-btn" aria-label={`Mover ${stop.name} para baixo`} onClick={() => reorderStop(stop.id, 1)} disabled={!canMoveDown} title={canMoveDown ? undefined : 'Ajuste as datas para mudar a ordem'}>↓</button><button className="tiny-btn" aria-label={`Editar ${stop.name}`} onClick={() => openForm('stop', stop)}><Icon name="edit" size={13} /></button><button className="tiny-btn danger-text" aria-label={`Remover etapa ${stop.name}`} onClick={() => removeStop(stop)}><Icon name="trash" size={13} /></button></div></td>
           </tr>;
         })}</tbody>
       </table>
     </div>
-    <p className="table-foot">As barras são proporcionais à etapa mais longa. Voos ocupam dias do total; a data final é recalculada a partir da data inicial.</p>
+    <p className="table-foot">As datas dos destinos incluem início e fim; em voos, o fim é a chegada e pode coincidir com o início do destino seguinte. Dias alocados não são recalculados ao editar datas.</p>
   </section>;
 
   const renderOverview = () => {
@@ -1013,7 +1043,7 @@ function App() {
       <div className="main-column">
         <section className="panel dashboard-schedule"><div className="section-top"><div><h2>Cronograma de destinos</h2><p className="muted">Sua viagem, etapa por etapa.</p></div><button className="text-button" onClick={() => setPage('schedule')}>Editar cronograma <Icon name="arrow" size={15} /></button></div>
           <div className="allocation-box compact"><div className="allocation-meta"><span>DIAS POR ETAPA</span><span>{sumDays} dias atribuídos</span></div><div className="allocation-bar">{stopDates.map((stop) => { const style = countryStyles[stop.country] || countryStyles.it; return <div key={stop.id} className="allocation-segment" style={{ width: `${stop.days / Math.max(sumDays, 1) * 100}%`, backgroundColor: style.color, color: style.ink }} title={`${stop.name} — ${stop.days} dias`}>{stop.days / Math.max(sumDays, 1) * 100 > 8 && <span>{stop.type === 'flight' ? <Icon name="plane" size={11} /> : <FlagIcon country={stop.country} size={13} />} · {stop.days}</span>}</div>; })}</div></div>
-          <div className="mini-stops">{stopDates.map((stop) => <div className="mini-stop" key={stop.id}><span className="mini-flag" style={{ backgroundColor: (countryStyles[stop.country] || countryStyles.it).color }}>{stop.type === 'flight' ? <Icon name="plane" size={13} /> : <FlagIcon country={stop.country} size={15} />}</span><div><strong>{stop.name}</strong><small>{fmtDate(stop.start)} – {fmtDate(stop.end)}</small></div><b>{stop.days}d</b></div>)}</div>
+          <div className="mini-stops">{stopDates.map((stop) => <div className="mini-stop" key={stop.id}><span className="mini-flag" style={{ backgroundColor: (countryStyles[stop.country] || countryStyles.it).color }}>{stop.type === 'flight' ? <Icon name="plane" size={13} /> : <FlagIcon country={stop.country} size={15} />}</span><div><strong>{stop.name}</strong><small>{fmtDate(stop.start)}{stop.type === 'flight' ? ' → ' : ' – '}{fmtDate(stop.end)}</small></div><b>{stop.days}d</b></div>)}</div>
         </section>
         <div className="stat-grid"><Stat label="Orçamento previsto" value={currency(totalPlanned, state.trip.budgetCurrency)} icon="wallet" sub={state.budgets.length ? 'Conversão apenas com taxa manual' : 'Adicione seus custos'} /><Stat label="Gastos registrados" value={currency(totalSpend, state.trip.budgetCurrency)} icon="ticket" sub={state.budgets.length ? 'Valores originais preservados' : 'Sem gastos lançados'} /><Stat label="Saldo disponível" value={currency(totalPlanned - totalSpend, state.trip.budgetCurrency)} icon="wallet" sub="Previsto menos realizado" /></div>
       </div>
@@ -1421,14 +1451,8 @@ function Itinerary({ state, onAdd, onEdit, onDelete, onMove, onNoteChange }) {
   }, [state.trip.startDate, monthOffset]);
   const currentDate = selected || state.trip.startDate;
   const destination = useMemo(() => {
-    let offset = 0;
-    for (const stop of state.stops) {
-      const start = addDays(state.trip.startDate, offset);
-      const end = addDays(start, stop.days - 1);
-      if (currentDate >= start && currentDate <= end) return stop;
-      offset += stop.days;
-    }
-    return null;
+    return sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate))
+      .find((stop) => stop.type !== 'flight' && currentDate >= stop.startDate && currentDate <= stop.endDate) || null;
   }, [state.stops, state.trip.startDate, currentDate]);
   const activities = state.activities
     .filter((item) => item.date === currentDate)

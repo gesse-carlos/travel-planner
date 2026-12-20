@@ -26,11 +26,12 @@ Sem sessão compartilhada ativa, o estado do planejador é salvo no `localStorag
 
 ### Cronograma de destinos
 
-O usuário pode alterar nome, data inicial e duração, adicionar/editar/remover etapas, alterar sua ordem e distribuir dias. Voo/transporte também ocupa dias. Reduções que exigem liberar dias pedem uma distribuição explícita; cada etapa mantida deve ter ao menos um dia. O app calcula datas consecutivas e sinaliza divergência de datas em hospedagens, atividades, trechos e reservas sem apagá-los.
+O usuário pode alterar nome, data inicial e duração, adicionar/editar/remover etapas, definir as datas inicial e final de cada etapa, alterar a ordem entre etapas na mesma data e distribuir dias. Destinos contam as datas inicial e final inclusivamente; voos mostram partida e chegada, podem durar um dia entre datas diferentes e compartilhar a data de chegada com a etapa seguinte. A duração geral da viagem continua contando inclusivamente; dias alocados por etapa são uma distribuição independente das datas. Etapas antigas sem datas recebem intervalos derivados da sequência existente, com voos de ida reconhecidos antes dos destinos. Reduções que exigem liberar dias pedem uma distribuição explícita; cada etapa mantida deve ter ao menos um dia. O app sinaliza divergência de datas em hospedagens, atividades, trechos e reservas sem apagá-los.
 
-- **AC-CRONO-01 — Datas e duração:** etapas consecutivas determinam períodos e data final a partir da data inicial; duração inválida é recusada. **Verificação manual:** o fluxo de interface ainda não tem teste automatizado dedicado.
+- **AC-CRONO-01 — Datas e duração:** cada etapa pode ter datas explícitas; intervalos de destinos incluem ambas as datas e voos exibem partida→chegada (26→27 pode durar 1 dia); a chegada pode coincidir com o início da próxima etapa; intervalo invertido é recusado e a alocação de dias não muda ao editar datas. **Automatizado:** `src/lib/stops.test.js` e `src/App.test.jsx`.
 - **AC-CRONO-02 — Redistribuição e conflitos:** uma alteração que exige reduzir dias só é confirmada quando a distribuição solicitada é válida; dados conflitantes são preservados e listados. **Verificação manual:** testar modal de realocação e registros fora do intervalo.
 - **AC-CRONO-03 — Integridade das etapas:** adicionar etapa a cronograma vazio não cria entradas inválidas; novas etapas ficam antes do voo de retorno; normalização remove entradas malformadas. **Automatizado:** `src/lib/stops.test.js`.
+- **AC-CRONO-04 — Ordem cronológica e compatibilidade:** etapas são exibidas pela data inicial, mantendo ordem salva em datas iguais; adicionar destino após o único voo de ida mantém a sequência, e estado legado com voo de ida salvo depois do destino é apresentado com o voo primeiro. **Automatizado:** `src/lib/stops.test.js` e `src/App.test.jsx`.
 
 ### Roteiro diário e lugares/atividades
 
@@ -111,10 +112,11 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 | AC-NAV-01 | `src/lib/routes.test.js` |
 | AC-LOCAL-01, AC-VISAO-01, AC-ROTEIRO-01, AC-LUGARES-01, AC-HOSPEDAGEM-01, AC-TRANSPORTE-01, AC-ORCAMENTO-01, AC-RESERVA-01, AC-CHECKLIST-01, AC-DOCUMENTOS-01, AC-PDF-01 | `src/App.test.jsx` |
 | AC-VISAO-01, AC-HOSPEDAGEM-01 | `src/lib/dashboard.test.js` |
+| AC-CRONO-01, AC-CRONO-04 | `src/lib/stops.test.js`; `src/App.test.jsx` |
 | AC-CRONO-03 | `src/lib/stops.test.js` |
 | AC-CLOUD-04 | `src/lib/asyncTimer.test.js` |
 | AC-AUTH-01 | `src/AuthPanel.test.jsx` |
 | AC-BD-01, AC-BD-02, AC-BD-03, AC-BD-04 | `tests/integration/shared-trips.test.js` |
 | AC-GESTAO-01, AC-GESTAO-02, AC-GESTAO-04 | `src/TripManager.test.jsx`; `src/lib/tripManagement.test.js`; `supabase/tests/shared_trip_deletion.test.sql` |
 | AC-GESTAO-02, AC-GESTAO-03 | `tests/integration/shared-trips.test.js` |
-| AC-NAV-02, AC-CRONO-01, AC-CRONO-02, AC-CLOUD-01, AC-CLOUD-02, AC-CLOUD-03 | Verificação manual ou ponta a ponta; não cobertos pelos testes automatizados atuais |
+| AC-NAV-02, AC-CRONO-02, AC-CLOUD-01, AC-CLOUD-02, AC-CLOUD-03 | Verificação manual ou ponta a ponta; não cobertos pelos testes automatizados atuais |
