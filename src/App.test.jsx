@@ -289,9 +289,9 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText(/26 de nov–28 de nov/)).toBeTruthy();
   });
 
-  it('AC-CRONO-05: botões de alocação atualizam datas consecutivas e o fim da viagem', async () => {
+  it('AC-CRONO-05 AC-CRONO-07: botões atualizam datas consecutivas e consomem saldo sem mudar a viagem', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      trip: { startDate: '2027-11-26', totalDays: 22 },
+      trip: { startDate: '2027-11-26', totalDays: 6 },
       stops: [
         { id: 'london', name: 'Londres', city: 'Londres', country: 'uk', type: 'destination', days: 2, startDate: '2027-11-26', endDate: '2027-11-27' },
         { id: 'france', name: 'França', city: 'França', country: 'fr', type: 'destination', days: 2, startDate: '2027-11-28', endDate: '2027-11-29' },
@@ -302,23 +302,26 @@ describe('funcionalidades locais do planejador', () => {
     await openPage(user, 'Cronograma');
     const table = screen.getByRole('table');
 
+    expect(screen.getByText('2 dias disponíveis')).toBeTruthy();
     await user.click(within(table).getByRole('button', { name: 'Adicionar um dia a Londres' }));
     let saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
-    expect(saved.trip.totalDays).toBe(23);
+    expect(saved.trip.totalDays).toBe(6);
+    expect(screen.getByText('1 dia disponível')).toBeTruthy();
     expect(saved.stops).toMatchObject([
       { id: 'london', days: 3, startDate: '2027-11-26', endDate: '2027-11-28' },
       { id: 'france', startDate: '2027-11-29', endDate: '2027-11-30' },
     ]);
-    expect(screen.getByLabelText(/Data final/).value).toBe('2027-12-18');
+    expect(screen.getByLabelText(/Data final/).value).toBe('2027-12-01');
 
     await user.click(within(table).getByRole('button', { name: 'Remover um dia de Londres' }));
     saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
-    expect(saved.trip.totalDays).toBe(22);
+    expect(saved.trip.totalDays).toBe(6);
     expect(saved.stops).toMatchObject([
       { id: 'london', days: 2, endDate: '2027-11-27' },
       { id: 'france', startDate: '2027-11-28', endDate: '2027-11-29' },
     ]);
-    expect(screen.getByLabelText(/Data final/).value).toBe('2027-12-17');
+    expect(screen.getByText('2 dias disponíveis')).toBeTruthy();
+    expect(screen.getByLabelText(/Data final/).value).toBe('2027-12-01');
   });
 
   it('AC-CRONO-05: mover o início preserva a duração e desloca as datas explícitas das etapas', async () => {
@@ -341,9 +344,10 @@ describe('funcionalidades locais do planejador', () => {
       { id: 'london', startDate: '2027-11-28', endDate: '2027-11-30' },
     ]);
     expect(screen.getByLabelText('Data final').value).toBe('2027-12-01');
+    expect(screen.getByLabelText(/Duração/).value).toBe('5');
   });
 
-  it('AC-CRONO-05: alterar duração desloca a data final pelo mesmo número de dias', async () => {
+  it('AC-CRONO-05 AC-CRONO-07: duração atualiza fim imediatamente sem perder foco durante digitação', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       trip: { startDate: '2027-11-26', totalDays: 5 },
       stops: [],
@@ -353,10 +357,15 @@ describe('funcionalidades locais do planejador', () => {
     await openPage(user, 'Cronograma');
     const duration = screen.getByLabelText(/Duração/);
 
-    fireEvent.change(duration, { target: { value: '7' } });
-    fireEvent.blur(duration);
-    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).trip.totalDays).toBe(7);
-    expect(screen.getByLabelText(/Data final/).value).toBe('2027-12-02');
+    await user.clear(duration);
+    await user.type(duration, '1');
+    expect(document.activeElement).toBe(duration);
+    expect(screen.getByLabelText(/Data final/).value).toBe('2027-11-26');
+    await user.type(duration, '2');
+    expect(document.activeElement).toBe(duration);
+    expect(duration.value).toBe('12');
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).trip.totalDays).toBe(12);
+    expect(screen.getByLabelText(/Data final/).value).toBe('2027-12-07');
   });
 
   it('AC-CRONO-05: alterar data final recalcula a duração inclusiva', async () => {
@@ -370,6 +379,24 @@ describe('funcionalidades locais do planejador', () => {
 
     fireEvent.change(screen.getByLabelText(/Data final/), { target: { value: '2027-12-02' } });
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).trip.totalDays).toBe(7);
+    expect(screen.getByLabelText(/Duração/).value).toBe('7');
+  });
+
+  it('AC-CRONO-07: edição de etapa dentro do saldo atualiza a distribuição imediatamente', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 4 },
+      stops: [{ id: 'a', name: 'A', city: 'A', country: 'uk', type: 'destination', days: 2, startDate: '2027-11-26', endDate: '2027-11-29' }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    await user.click(screen.getByRole('button', { name: 'Editar A' }));
+    const form = screen.getByRole('dialog');
+    fireEvent.change(within(form).getByLabelText('Dias alocados', { exact: false }), { target: { value: '3' } });
+    await user.click(within(form).getByRole('button', { name: 'Salvar alterações' }));
+    expect(screen.getByText('1 dia disponível')).toBeTruthy();
+    expect(screen.getByLabelText(/Duração/).value).toBe('4');
+    expect(screen.getByLabelText(/Data final/).value).toBe('2027-11-29');
   });
 
   it('AC-CRONO-01: rejeita alocação maior que o intervalo de datas visível', async () => {
@@ -383,13 +410,69 @@ describe('funcionalidades locais do planejador', () => {
     await user.click(screen.getByRole('button', { name: 'Adicionar etapa' }));
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText('Nome da etapa', { exact: false }), 'Lisboa');
-    fireEvent.change(within(dialog).getByLabelText('Dias alocados', { exact: false }), { target: { value: '100' } });
+    fireEvent.change(within(dialog).getByLabelText('Dias alocados', { exact: false }), { target: { value: '6' } });
     fireEvent.change(within(dialog).getByLabelText('Data inicial / partida', { exact: false }), { target: { value: '2027-11-26' } });
     fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-11-30' } });
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
 
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops).toEqual([]);
     expect(screen.getByText(/alocação não pode exceder os dias visíveis/i)).toBeTruthy();
+  });
+
+  it('AC-CRONO-07: bloqueia excesso em edição e exige escolha explícita antes de transferir dias', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 5 },
+      stops: [
+        { id: 'a', name: 'A', city: 'A', country: 'uk', type: 'destination', days: 2, startDate: '2027-11-26', endDate: '2027-11-30' },
+        { id: 'b', name: 'B', city: 'B', country: 'fr', type: 'destination', days: 2, startDate: '2027-12-01', endDate: '2027-12-02' },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    await user.click(screen.getByRole('button', { name: 'Editar A' }));
+    const form = screen.getByRole('dialog', { name: 'Editar etapa' });
+    fireEvent.change(within(form).getByLabelText('Dias alocados', { exact: false }), { target: { value: '300' } });
+    await user.click(within(form).getByRole('button', { name: 'Salvar alterações' }));
+    let allocation = screen.getByRole('dialog', { name: 'Realocar um dia' });
+    expect(within(allocation).getByText(/Não há saldo livre suficiente/)).toBeTruthy();
+    expect(within(allocation).getByText(/não pode exceder os dias visíveis/)).toBeTruthy();
+    expect(within(allocation).getByRole('button', { name: 'Confirmar realocação' }).disabled).toBe(true);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops.map((stop) => stop.days)).toEqual([2, 2]);
+    await user.click(within(allocation).getByRole('button', { name: 'Cancelar' }));
+
+    fireEvent.change(within(form).getByLabelText('Dias alocados', { exact: false }), { target: { value: '4' } });
+    await user.click(within(form).getByRole('button', { name: 'Salvar alterações' }));
+    allocation = screen.getByRole('dialog', { name: 'Realocar um dia' });
+    expect(within(allocation).getByText(/retirar 1 dia/)).toBeTruthy();
+    fireEvent.change(within(allocation).getByLabelText('Dias a retirar de B'), { target: { value: '1' } });
+    await user.click(within(allocation).getByRole('button', { name: 'Confirmar realocação' }));
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops.map((stop) => stop.days)).toEqual([4, 1]);
+    expect(screen.getByText('Distribuição completa')).toBeTruthy();
+  });
+
+  it('AC-CRONO-07: bloqueia botão sem saldo e volta ao formulário ao cancelar excesso na criação', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 2 },
+      stops: [{ id: 'a', name: 'A', city: 'A', country: 'uk', type: 'destination', days: 2, startDate: '2027-11-26', endDate: '2027-11-27' }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    await user.click(screen.getByRole('button', { name: 'Adicionar um dia a A' }));
+    let allocation = screen.getByRole('dialog', { name: 'Realocar um dia' });
+    expect(within(allocation).getByText(/Não há saldo livre suficiente/)).toBeTruthy();
+    await user.click(within(allocation).getByRole('button', { name: 'Cancelar' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar etapa' }));
+    const form = screen.getByRole('dialog', { name: 'Adicionar etapa ao cronograma' });
+    await user.type(within(form).getByLabelText('Nome da etapa', { exact: false }), 'Nova');
+    fireEvent.change(within(form).getByLabelText('Dias alocados', { exact: false }), { target: { value: '300' } });
+    await user.click(within(form).getByRole('button', { name: 'Adicionar', exact: true }));
+    allocation = screen.getByRole('dialog', { name: 'Redistribuir dias para a nova etapa' });
+    expect(within(allocation).getByText(/retirar 300 dia/)).toBeTruthy();
+    await user.click(within(allocation).getByRole('button', { name: 'Cancelar' }));
+    expect(within(form).getByLabelText('Dias alocados', { exact: false }).value).toBe('300');
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops).toHaveLength(1);
   });
 
   it('AC-ORCAMENTO-01: converte custos somente com a taxa cambial manual informada', async () => {

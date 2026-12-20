@@ -138,6 +138,23 @@ e limitações, além do próximo passo. Reconfirme estados antes de registrá-l
 identifique dúvidas como não verificadas. Não inclua segredos, credenciais,
 chaves ou valores sensíveis de configuração.
 
+## Camada de saldo e atualização do cronograma — 19/12/2026
+
+Branch `gesse-carlos-corrigir-atualizacao-limite-dias`, baseada em
+`gesse-carlos-redesenhar-exportacao-pdf` (PR #15); PR #16 aberto, integração pendente.
+Alocações agora consomem ou liberam saldo sem alterar a duração da viagem;
+excesso exige redistribuição escolhida pelo usuário. A duração válida atualiza
+a data final durante a edição, mantendo o foco. Voos e bate-voltas mantêm as
+regras existentes.
+
+Critério **AC-CRONO-07**, rastreado em `src/App.test.jsx`: edição sem blur,
+saldo, excesso de 300 dias, cancelamento e redistribuição explícita.
+Validação local: `npm test` (69 testes), `npm run build` e
+`npm run check:criteria -- origin/gesse-carlos-redesenhar-exportacao-pdf`
+aprovados. Nenhum
+serviço ou dado de produção foi usado. Próximo passo: revisar e integrar esta
+camada após o PR #15, sem merge automático.
+
 ## Camada de bate-volta — 19/12/2026
 
 Branch `gesse-carlos-adicionar-etapa-bate-volta`, baseada na branch do PR #13,

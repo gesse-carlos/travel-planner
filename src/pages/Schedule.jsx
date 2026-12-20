@@ -4,11 +4,11 @@ import FlagIcon from '../components/FlagIcon.jsx';
 import { countryStyles } from '../data/countries.js';
 import { fmtDate } from '../lib/format.js';
 
-export const renderSchedule = ({ state, totalDaysDraft, setTotalDaysDraft, commitTotalDays, tripEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, askAllocation, reorderStop, openForm, removeStop }) => <section className="panel schedule-panel">
+export const renderSchedule = ({ state, totalDaysDraft, changeTotalDays, commitTotalDays, tripEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, askAllocation, reorderStop, openForm, removeStop }) => <section className="panel schedule-panel">
     <div className="section-top"><div><p className="eyebrow">ITINERÁRIO DA VIAGEM</p><h2>Cronograma de destinos</h2><p className="muted">Defina as datas de cada etapa; a lista segue a data inicial.</p></div><button className="button secondary" onClick={addStop}><Icon name="plus" size={16} /> Adicionar etapa</button></div>
     <div className="trip-settings">
       <label className="inline-field">Início <input type="date" value={state.trip.startDate} onChange={(event) => onStartDateChange(event.target.value)} /></label>
-      <label className="inline-field">Duração <input type="number" min="1" value={totalDaysDraft} onChange={(event) => setTotalDaysDraft(event.target.value)} onBlur={(event) => commitTotalDays(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()} /> dias</label>
+      <label className="inline-field">Duração <input type="number" min="1" value={totalDaysDraft} onChange={(event) => changeTotalDays(event.target.value)} onBlur={(event) => commitTotalDays(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()} /> dias</label>
       <label className="inline-field">Data final <input type="date" value={tripEnd} onChange={(event) => onEndDateChange(event.target.value)} /></label>
       <div className={`day-balance ${balance < 0 ? 'negative' : ''}`}>{balance > 0 ? `${balance} ${balance === 1 ? 'dia disponível' : 'dias disponíveis'}` : balance === 0 ? 'Distribuição completa' : `${Math.abs(balance)} dias a redistribuir`}</div>
     </div>

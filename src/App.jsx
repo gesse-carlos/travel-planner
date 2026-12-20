@@ -365,7 +365,10 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [state, cloudReady, cloudTripId, cloudVersion, authSession, syncConflict, syncRetry]);
 
-  useEffect(() => setTotalDaysDraft(String(state.trip.totalDays)), [state.trip.totalDays]);
+  const editingTotalDays = useRef(false);
+  useEffect(() => {
+    if (!editingTotalDays.current) setTotalDaysDraft(String(state.trip.totalDays));
+  }, [state.trip.totalDays]);
 
   const stopDates = useMemo(() => {
     return sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
@@ -700,16 +703,16 @@ function App() {
     ],
   });
   const saveNewStop = (values) => {
-    const days = Math.max(1, Number(values.days) || 1);
+    const days = Number(values.days);
+    if (!Number.isInteger(days) || days < 1) return addNotice('Informe pelo menos um dia alocado.');
     if (!isValidStopDateRange(values.startDate, values.endDate)) return addNotice('Informe datas válidas e uma data final igual ou posterior à inicial.');
     if (values.type === 'day-trip' && (days !== 1 || values.startDate !== values.endDate)) return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
+    if (days > balance) {
+      setAllocation({ pending: { ...values, days, id: newId() }, amount: days - balance, mode: 'add' });
+      return;
+    }
     if (days > getMaxAllocatedDays(values.startDate, values.endDate, values.type || 'destination')) {
       return addNotice('A alocação não pode exceder os dias visíveis entre as datas da etapa.');
-    }
-    if (days > balance) {
-      setAllocation({ pending: { ...values, days, id: newId() }, amount: days - Math.max(balance, 0), mode: 'add' });
-      setModal(null);
-      return;
     }
     setState((current) => ({
       ...current,
@@ -722,6 +725,11 @@ function App() {
     if (!Number.isInteger(days) || days < 1) return addNotice('Informe pelo menos um dia alocado.');
     if (!isValidStopDateRange(values.startDate, values.endDate)) return addNotice('Informe datas válidas e uma data final igual ou posterior à inicial.');
     if (values.type === 'day-trip' && (days !== 1 || values.startDate !== values.endDate)) return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
+    const increase = days - Number(modal.item.days);
+    if (increase > 0 && increase > balance) {
+      setAllocation({ stopId: modal.item.id, pending: { ...values, days }, amount: increase - balance, mode: 'edit' });
+      return;
+    }
     if (days > getMaxAllocatedDays(values.startDate, values.endDate, values.type || 'destination')) {
       return addNotice('A alocação não pode exceder os dias visíveis entre as datas da etapa.');
     }
@@ -746,17 +754,19 @@ function App() {
   const askAllocation = (stop, change) => {
     if (stop.type === 'day-trip') return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
     if (change < 0 && stop.days <= 1) return addNotice('Cada etapa precisa manter ao menos 1 dia.');
-    if (change > 0 && balance <= 0) return setAllocation({ stopId: stop.id, amount: 1, mode: 'transfer' });
+    if (change > 0 && balance <= 0) return setAllocation({ stopId: stop.id, amount: 1, required: 1 - balance, mode: 'transfer' });
     const requestedDays = Number(stop.days) + change;
     const daysByStop = { [stop.id]: requestedDays };
-    const totalDaysChange = change;
     setState((current) => ({
       ...current,
-      trip: { ...current.trip, totalDays: Math.max(1, current.trip.totalDays + totalDaysChange) },
       stops: resizeStopAllocations(current.stops, current.trip.startDate, daysByStop),
     }));
   };
   const applyAllocation = (transfers) => {
+    if ((allocation.mode === 'add' || allocation.mode === 'edit')
+      && allocation.pending.days > getMaxAllocatedDays(allocation.pending.startDate, allocation.pending.endDate, allocation.pending.type || 'destination')) {
+      return addNotice('A alocação não pode exceder os dias visíveis entre as datas da etapa.');
+    }
     setState((current) => {
       if (allocation.mode === 'add') {
         const pending = allocation.pending;
@@ -765,6 +775,13 @@ function App() {
           .filter((stop) => Number(transfers[stop.id]) > 0)
           .map((stop) => [stop.id, stop.days - Number(transfers[stop.id])]));
         return { ...current, stops: resizeStopAllocations(stages, current.trip.startDate, changes) };
+      }
+      if (allocation.mode === 'edit') {
+        const changes = Object.fromEntries(current.stops
+          .filter((stop) => Number(transfers[stop.id]) > 0)
+          .map((stop) => [stop.id, stop.days - Number(transfers[stop.id])]));
+        const stops = resizeStopAllocations(current.stops, current.trip.startDate, changes);
+        return { ...current, stops: stops.map((stop) => stop.id === allocation.stopId ? { ...stop, ...allocation.pending } : stop) };
       }
       const changes = Object.fromEntries(current.stops.map((stop) => {
         const moved = Number(transfers[stop.id]) || 0;
@@ -784,6 +801,7 @@ function App() {
         ...(allocation.mode === 'date' ? { trip: { ...current.trip, totalDays: allocation.requestedDays } } : {}),
       };
     });
+    if (allocation.mode === 'add' || allocation.mode === 'edit') setModal(null);
     setAllocation(null);
     setDesiredEnd('');
   };
@@ -801,6 +819,7 @@ function App() {
     }
   };
   const commitTotalDays = (value) => {
+    editingTotalDays.current = false;
     const requestedDays = Number(value);
     if (!Number.isInteger(requestedDays) || requestedDays < 1) {
       setTotalDaysDraft(String(state.trip.totalDays));
@@ -813,6 +832,14 @@ function App() {
     const delta = sumDays - requestedDays;
     setDesiredEnd(addDays(state.trip.startDate, requestedDays - 1));
     setAllocation({ mode: 'date', requestedDays, delta });
+  };
+  const changeTotalDays = (value) => {
+    editingTotalDays.current = true;
+    setTotalDaysDraft(value);
+    const requestedDays = Number(value);
+    if (Number.isInteger(requestedDays) && requestedDays >= Math.max(1, sumDays)) {
+      updateTrip({ totalDays: requestedDays });
+    }
   };
   const reorderStop = (stopId, direction) => {
     const index = stopDates.findIndex((stop) => stop.id === stopId);
@@ -847,7 +874,7 @@ function App() {
   const deleteTask = (group, id) => setState((current) => ({ ...current, [group]: current[group].filter((task) => task.id !== id) }));
   const exportPdf = () => window.print();
 
-  const renderSchedulePage = () => renderSchedule({ state, totalDaysDraft, setTotalDaysDraft, commitTotalDays, tripEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, updateTrip, askAllocation, reorderStop, openForm, removeStop });
+  const renderSchedulePage = () => renderSchedule({ state, totalDaysDraft, changeTotalDays, commitTotalDays, tripEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, updateTrip, askAllocation, reorderStop, openForm, removeStop });
   const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady });
   const renderPlacesPage = () => renderPlaces({ state, setState, openForm, removeItem });
   const renderStaysPage = () => renderStays({ state, stopDates, dateConflicts, openForm, removeItem, updateStayDates, destinationStops });
@@ -924,8 +951,8 @@ function App() {
         <footer className="app-footer"><span>{cloudReady ? 'Rota · viagem compartilhada via Supabase.' : 'Rota · seus planos ficam neste dispositivo.'}</span><button onClick={() => addNotice('Consulte o README para detalhes de armazenamento e configuração.')}>Sobre armazenamento e serviços externos</button></footer>
       </div>
     </main>
-    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} />}
-    {modal?.kind === 'newStop' && <FormModal modal={modal} onClose={() => setModal(null)} onSave={saveNewStop} />}
+    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} />}
+    {modal?.kind === 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={saveNewStop} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}
     {tripManagerOpen && <TripManagerDialog
