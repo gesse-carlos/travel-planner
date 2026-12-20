@@ -361,6 +361,7 @@ h2, h3, p { overflow-wrap: anywhere; }
 .app-footer { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-top: 22px; padding: 13px 2px 0; border-top: 1px solid light-dark(#e3e4dc, var(--dark-border)); color: light-dark(#89948a, var(--dark-muted)); font-size: 12px; }
 .app-footer button { padding: 0; border: 0; background: none; color: light-dark(#5b7660, var(--dark-muted)); font-size: 12px; cursor: pointer; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; overflow-y: auto; padding: 20px; background: rgba(23,39,30,.43); backdrop-filter: blur(3px); }
+.confirm-backdrop { z-index: 60; }
 .modal { width: min(100%, 590px); max-height: min(90vh, 820px); overflow-y: auto; padding: 22px; border: 1px solid light-dark(#e7e8de, var(--dark-border)); border-radius: 17px; background: light-dark(#fffefa, var(--dark-surface)); box-shadow: var(--shadow); }
 .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; margin-bottom: 19px; }
 .modal-head h2 { margin: 0; color: light-dark(#263e32, var(--dark-text)); font: 500 27px var(--font-stack); }

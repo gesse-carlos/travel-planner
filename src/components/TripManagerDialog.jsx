@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { ChosenIcon, tripIcons } from './IconPicker.jsx';
+import { useConfirm } from './ConfirmDialog.jsx';
+import { stableStringify } from '../lib/format.js';
 
 function TripManagerDialog({ trips, activeTripId, userId, inviteToken, blockedReason, onClose, onSelectTrip, onCreate, onAcceptInvite, onDeleteTrip }) {
   const [name, setName] = useState('Minha viagem');
@@ -10,6 +12,11 @@ function TripManagerDialog({ trips, activeTripId, userId, inviteToken, blockedRe
   const [deletingTripId, setDeletingTripId] = useState(null);
   const [actionError, setActionError] = useState('');
   const [message, setMessage] = useState('');
+  const confirm = useConfirm();
+  const latestDelete = useRef(onDeleteTrip);
+  latestDelete.current = onDeleteTrip;
+  const latestTrips = useRef(trips);
+  latestTrips.current = trips;
 
   const createTrip = async (event) => {
     event.preventDefault();
@@ -40,14 +47,18 @@ function TripManagerDialog({ trips, activeTripId, userId, inviteToken, blockedRe
     if (error) setActionError(error);
   };
   const deleteTrip = async (trip) => {
-    const confirmed = window.confirm(`Excluir permanentemente "${trip.name}"? Todos os dados, membros e convites serão removidos. Esta ação não pode ser desfeita.`);
+    const confirmed = await confirm({ title: 'Excluir viagem', confirmLabel: 'Excluir', message: `Excluir permanentemente "${trip.name}"? Todos os dados, membros e convites serão removidos. Esta ação não pode ser desfeita.` });
     if (!confirmed) return;
+    if (stableStringify(latestTrips.current.find((item) => item.id === trip.id)) !== stableStringify(trip)) {
+      setActionError('A viagem mudou. Revise antes de excluir.');
+      return;
+    }
     setDeletingTripId(trip.id);
     setActionError('');
     setMessage('');
     let activeTripDeleted = false;
     try {
-      activeTripDeleted = await onDeleteTrip(trip.id);
+      activeTripDeleted = await latestDelete.current(trip.id);
       if (!activeTripDeleted) setMessage(`A viagem “${trip.name}” foi excluída.`);
     } catch (error) {
       setActionError(error.message || 'Não foi possível excluir a viagem.');

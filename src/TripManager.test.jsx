@@ -62,7 +62,6 @@ describe('gestão de várias viagens', () => {
     Object.defineProperty(window, 'localStorage', { configurable: true, value: storage });
     vi.stubGlobal('localStorage', storage);
     window.history.replaceState({}, '', '/');
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.clearAllMocks();
 
     supabaseMock.auth.onAuthStateChange.mockReturnValue({
@@ -212,16 +211,23 @@ describe('gestão de várias viagens', () => {
     expect(screen.getByRole('button', { name: 'Gerenciar viagens. Atual: Alpha' })).toBeTruthy();
   });
 
-  it('AC-GESTAO-04: requires confirmation before deleting a trip', async () => {
+  it('AC-GESTAO-04 AC-DIALOGO-01: requires confirmation before deleting a trip', async () => {
     const user = userEvent.setup();
     render(<App />);
     const dialog = await openTripManager(user);
     const betaTrip = within(dialog).getByText('Beta').closest('article');
     const deleteButton = within(betaTrip).getByRole('button', { name: 'Excluir' });
 
-    window.confirm.mockReturnValue(false);
     await user.click(deleteButton);
+    const confirmDialog = screen.getByRole('dialog', { name: 'Excluir viagem' });
+    expect(confirmDialog.textContent).toContain('Todos os dados, membros e convites serão removidos.');
+    await user.click(within(confirmDialog).getByRole('button', { name: 'Cancelar' }));
     expect(supabaseMock.rpc.mock.calls.some(([name]) => name === 'delete_shared_trip')).toBe(false);
     expect(within(dialog).getByText('Beta')).toBeTruthy();
+    supabaseMock.rpc.mockResolvedValueOnce({ data: { id: 'trip-beta', deleted: true }, error: null });
+    await user.click(deleteButton);
+    await user.click(within(screen.getByRole('dialog', { name: 'Excluir viagem' })).getByRole('button', { name: 'Excluir' }));
+    await waitFor(() => expect(supabaseMock.rpc).toHaveBeenCalledWith('delete_shared_trip', { p_trip_id: 'trip-beta' }));
+    expect(await within(dialog).findByText('A viagem “Beta” foi excluída.')).toBeTruthy();
   });
 });
