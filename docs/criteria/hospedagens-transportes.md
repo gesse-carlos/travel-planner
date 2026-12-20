@@ -1,7 +1,7 @@
 # Hospedagens e transportes — critérios de aceite
 
 <!-- criteria-area: hospedagens-transportes -->
-<!-- criteria-scope: src/App.jsx, src/components/Field.jsx, src/components/FormModal.jsx, src/components/FlagIcon.jsx, src/components/DirectionsDetails.jsx, src/components/MovementMap.jsx, src/components/RoutePointInput.jsx, src/pages/Stays.jsx, src/pages/Transport.jsx, src/pages/Itinerary.jsx, src/pages/Places.jsx, src/lib/stayDates.js, src/lib/movements.js, src/lib/routeService.js, src/data/countries.js, src/data/locationData.js -->
+<!-- criteria-scope: src/App.jsx, src/components/Field.jsx, src/components/FormModal.jsx, src/components/FlagIcon.jsx, src/components/DirectionsDetails.jsx, src/components/MovementMap.jsx, src/components/RoutePointInput.jsx, src/pages/Stays.jsx, src/pages/Transport.jsx, src/pages/Itinerary.jsx, src/pages/Places.jsx, src/lib/stayDates.js, src/lib/movements.js, src/lib/routeService.js, src/data/countries.js, src/data/locationData.js, src/data/placeAliases.js -->
 
 ## Critérios
 
@@ -20,7 +20,7 @@ Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor
 - **AC-TRANSPORTE-04 — Alternativas e custo:** selecionar uma alternativa preferencial por trajeto, calcular total por viajante apenas com valores informados e vincular despesas ao orçamento sem contar rotas alternativas ou despesas vinculadas novamente. **Automatizado:** `src/lib/movements.test.js`.
 - **AC-TRANSPORTE-05 — Chegada e saída:** sugerir trechos entre o ponto de desembarque/embarque de um transporte cadastrado e a hospedagem correspondente, sem inferir modalidade a partir do nome da estação. **Automatizado:** `src/App.test.jsx`; `src/lib/movements.test.js`.
 - **AC-TRANSPORTE-06 — Rotas externas:** abrir uma busca/rota no Google Maps com os locais fornecidos; o link não fornece estimativas ao aplicativo. **Automatizado:** `src/lib/movements.test.js`.
-- **AC-TRANSPORTE-07 — Mapa de caminhada:** escolher origem, destino e paradas no formulário, guardar as coordenadas confirmadas e calcular automaticamente o percurso ordenado ao abrir o mapa; registros antigos podem ser editados, erros são informados e não há traçado fictício. **Automatizado:** `src/App.test.jsx`; `src/components/FormModal.test.jsx`; `src/components/MovementMap.test.jsx`; `src/components/RoutePointInput.test.jsx`; `src/lib/routeService.test.js`.
+- **AC-TRANSPORTE-07 — Mapa de caminhada:** escolher origem, destino e paradas no formulário, guardar as coordenadas confirmadas e calcular automaticamente o percurso ordenado ao abrir o mapa; a busca reconhece aliases exatos sem diferenciar caixa ou acentos, preserva a consulta original e considera a cidade selecionada para consultas sem alias, sem remover palavras. O formulário oferece seletores de localização e campos pertinentes à modalidade sem apagar dados ocultos. Registros antigos podem ser editados, erros são informados e não há traçado fictício. **Automatizado:** `src/App.test.jsx`; `src/components/FormModal.test.jsx`; `src/components/MovementMap.test.jsx`; `src/components/RoutePointInput.test.jsx`; `src/lib/routeService.test.js`.
 - **AC-TRANSPORTE-08 — Identificação das ações:** os botões de ícones dos cartões de transporte apresentam a função ao passar o mouse ou receber foco pelo teclado e mantêm nomes acessíveis. **Automatizado:** `src/App.test.jsx`.
 
 ## Matriz de rastreabilidade

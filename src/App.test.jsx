@@ -505,6 +505,62 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByRole('button', { name: 'Editar e selecionar lugares' })).toBeTruthy();
   });
 
+  it('AC-TRANSPORTE-07: adapta campos à modalidade e preserva dados ocultos ao editar', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      localMovements: [{ id: 'legacy', name: 'Trajeto', from: 'Hotel', to: 'Museu', country: 'França', city: 'Paris', mode: 'Metrô', boardingPoint: 'Estação A', transfers: 'Linha 2' }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    await user.click(screen.getByRole('button', { name: 'Editar Trajeto' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByLabelText('País').tagName).toBe('SELECT');
+    expect(dialog.getByLabelText('Cidade').value).toBe('Paris');
+    expect(dialog.getByLabelText('Ponto de embarque').value).toBe('Estação A');
+    await user.selectOptions(dialog.getByLabelText('Modalidade'), 'A pé');
+    expect(dialog.queryByLabelText('Ponto de embarque')).toBeNull();
+    expect(dialog.queryByLabelText('Baldeações')).toBeNull();
+    await user.selectOptions(dialog.getByLabelText('Modalidade'), 'Metrô');
+    expect(dialog.getByLabelText('Baldeações').value).toBe('Linha 2');
+    await user.selectOptions(dialog.getByLabelText('Modalidade'), 'A pé');
+    await user.click(dialog.getByRole('button', { name: 'Salvar alterações' }));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements[0]).toEqual(expect.objectContaining({
+      country: 'França', city: 'Paris', mode: 'A pé', boardingPoint: 'Estação A', transfers: 'Linha 2',
+    })));
+  });
+
+  it('AC-TRANSPORTE-07: oferece locais personalizados fora das listas', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar deslocamento local' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.selectOptions(dialog.getByLabelText('País'), '__custom__');
+    await user.type(dialog.getByLabelText('Outro país'), 'Japão');
+    await user.selectOptions(dialog.getByLabelText('Cidade'), '__custom__');
+    await user.type(dialog.getByLabelText('Outra cidade'), 'Tóquio');
+    await user.type(dialog.getByRole('combobox', { name: 'Origem / endereço' }), 'Hotel');
+    await user.type(dialog.getByRole('combobox', { name: 'Destino / endereço' }), 'Museu');
+    await user.click(dialog.getByRole('button', { name: 'Adicionar' }));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements.at(-1)).toEqual(expect.objectContaining({ country: 'Japão', city: 'Tóquio' })));
+  });
+
+  it('AC-TRANSPORTE-07: oferece cidades do país selecionado e limpa cidade ao mudar país', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar deslocamento local' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.selectOptions(dialog.getByLabelText('País'), 'França');
+    await user.selectOptions(dialog.getByLabelText('Cidade'), 'Paris');
+    await user.selectOptions(dialog.getByLabelText('País'), 'Itália');
+    expect(dialog.getByLabelText('Cidade').value).toBe('');
+    expect(within(dialog.getByLabelText('Cidade')).getByRole('option', { name: 'Roma' })).toBeTruthy();
+  });
+
   it('AC-TRANSPORTE-02: sugere hospedagem pela cidade e data ao cadastrar atividade', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       trip: { startDate: '2027-11-26', totalDays: 5 },

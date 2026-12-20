@@ -6,7 +6,7 @@ import { TRIP_ICON_MAX_SIZE } from '../lib/tripIcon.js';
 import { getRoutePoints } from '../lib/routeService.js';
 import RoutePointInput from './RoutePointInput.jsx';
 
-function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon = false, tripIconPath = null, tripIconUrl = null, routeToken }) {
+function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon = false, tripIconPath = null, tripIconUrl = null, routeToken, locations }) {
   const [values, setValues] = useState(modal.item || modal.initialValues || {});
   const [tripIconFile, setTripIconFile] = useState(null);
   const [removeTripIcon, setRemoveTripIcon] = useState(false);
@@ -14,6 +14,7 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [placeSearchEnabled, setPlaceSearchEnabled] = useState(false);
+  const [customLocation, setCustomLocation] = useState({ country: false, city: false });
   const tripIconFileRef = useRef(null);
   const updatePoints = (transform) => setValues((current) => {
     const points = transform(getRoutePoints(current));
@@ -69,7 +70,7 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
       <form onSubmit={submit}>
         {modal.kind === 'localMovement' && <div className="route-search-consent">
           <label><input type="checkbox" checked={placeSearchEnabled} onChange={(event) => setPlaceSearchEnabled(event.target.checked)} /> Buscar lugares no openrouteservice</label>
-          <p className="muted">Ao ativar, o texto digitado será enviado ao openrouteservice. Não pesquise locais confidenciais. Selecione cada resultado para registrar suas coordenadas e desenhar o percurso.</p>
+          <p className="muted">Ao ativar, o texto digitado e a cidade selecionada serão enviados ao openrouteservice. Não pesquise locais confidenciais. Selecione cada resultado para registrar suas coordenadas e desenhar o percurso.</p>
         </div>}
         <div className="form-grid">{modal.fields
           .filter((field) => !field.visible || field.visible(values))
@@ -79,16 +80,28 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
               const points = getRoutePoints(values);
               const index = field.name === 'from' ? 0 : points.length - 1;
               return <RoutePointInput key={field.name} label={field.label} point={points[index]} onChange={(point) => setPoint(index, point)}
-                token={routeToken} enabled={placeSearchEnabled} suggestions={modal.locationSuggestions} />;
+                token={routeToken} enabled={placeSearchEnabled} city={values.city} suggestions={modal.locationSuggestions} />;
             }
             const resolvedField = {
               ...field,
-              ...(typeof field.options === 'function' ? { options: field.options(values) } : {}),
+              ...(typeof field.options === 'function' ? { options: field.options(values, locations) } : {}),
               ...(typeof field.suggestions === 'function' ? { suggestions: field.suggestions(values) } : {}),
             };
             const legacyOption = value => resolvedField.type === 'select' && value && !resolvedField.options?.some(option => (option.value || option) === value)
               ? [{ value, label: value }, ...resolvedField.options]
               : resolvedField.options;
+            if (modal.kind === 'localMovement' && ['country', 'city'].includes(field.name)) {
+              const name = field.name;
+              const options = [...legacyOption(values[name]), { value: '__custom__', label: name === 'country' ? 'Outro país...' : 'Outra cidade...' }];
+              return <React.Fragment key={name}>
+                <Field field={{ ...resolvedField, options }} value={customLocation[name] ? '__custom__' : values[name]} onChange={(_, value) => {
+                  setCustomLocation((current) => ({ ...current, [name]: value === '__custom__', ...(name === 'country' ? { city: false } : {}) }));
+                  setValue(name, value === '__custom__' ? '' : value);
+                }} />
+                {customLocation[name] && <Field field={{ name: `${name}Custom`, label: name === 'country' ? 'Outro país' : 'Outra cidade' }}
+                  value={values[name]} onChange={(_, value) => setValue(name, value)} />}
+              </React.Fragment>;
+            }
             return <Field key={field.name} field={{ ...resolvedField, options: legacyOption(values[field.name]) }} value={values[field.name]} onChange={setValue} />;
           })}</div>
         {modal.kind === 'localMovement' && <fieldset className="route-waypoints">
@@ -96,7 +109,7 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
           <p className="muted">Origem e destino são os pontos inicial e final. Escolha um resultado para cada parada.</p>
           {(values.waypoints || []).map((point, index) => <div className="waypoint-row" key={index}>
             <RoutePointInput label={`Parada ${index + 1}`} point={getRoutePoints(values)[index + 1]} onChange={(selected) => setPoint(index + 1, selected)}
-              token={routeToken} enabled={placeSearchEnabled} suggestions={modal.locationSuggestions} />
+              token={routeToken} enabled={placeSearchEnabled} city={values.city} suggestions={modal.locationSuggestions} />
             <button type="button" className="tiny-btn" aria-label={`Subir parada ${index + 1}`} disabled={index === 0} onClick={() => {
               updatePoints((points) => { [points[index], points[index + 1]] = [points[index + 1], points[index]]; return points; });
             }}>↑</button>
