@@ -189,11 +189,19 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText(/Hotel desconhecido: cidade/)).toBeTruthy();
     await openPage(user, 'Hospedagens');
     const card = screen.getByRole('heading', { name: 'Hotel atrasado' }).closest('article');
-    await user.click(within(card).getByRole('button', { name: /Usar período do destino/ }));
+    const action = within(card).getByRole('button', { name: /Usar período do destino · 27 de nov–30 de nov/ });
+    action.focus();
+    expect(document.activeElement).toBe(action);
+    window.confirm.mockReturnValueOnce(false);
+    await user.keyboard('{Enter}');
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stays.find((stay) => stay.id === 'late').checkOut).toBe('2027-12-01');
+    expect(within(card).getByRole('button', { name: /Usar período do destino/ })).toBe(action);
+    await user.keyboard('{Enter}');
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
-    expect(saved.stays.find((stay) => stay.id === 'late')).toMatchObject({ checkOut: '2027-11-30', nights: 3 });
+    expect(saved.stays.find((stay) => stay.id === 'late')).toMatchObject({ checkIn: '2027-11-27', checkOut: '2027-11-30', nights: 3 });
     expect(saved.stops.map((stop) => stop.days)).toEqual([3, 4]);
     expect(screen.queryByText(/Hotel atrasado: estadia/)).toBeNull();
+    expect(within(card).queryByRole('button', { name: /Usar período do destino/ })).toBeNull();
   });
 
   it('AC-NAV-01: abre uma rota direta e mantém a navegação entre seções', async () => {

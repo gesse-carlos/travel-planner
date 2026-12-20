@@ -288,6 +288,8 @@ h2, h3, p { overflow-wrap: anywhere; }
 .record-tools { display: flex; align-items: center; gap: 2px; }
 .record-content { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 13px; margin: 12px 0 0 39px; color: light-dark(#69776d, var(--dark-muted)); font-size: 12px; }
 .record-content > span { display: inline-flex; align-items: center; }
+.inline-action { max-width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid light-dark(#b6cebb, #8bb49b); border-radius: 9px; background: light-dark(#edf4ed, #233f37); color: light-dark(#214b39, #e5f4e8); font-size: 12px; font-weight: 700; line-height: 1.4; text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: background .16s, border-color .16s; }
+.inline-action:hover { border-color: light-dark(#83a88a, #a9cdb4); background: light-dark(#dcebdd, #315345); }
 .record-content p { width: 100%; margin: 0; color: light-dark(#758177, var(--dark-muted)); font-size: 12px; line-height: 1.5; }
 .record-content a { font-size: 12px; }
 .favorite-btn { width: 27px; height: 27px; display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: light-dark(#819087, var(--dark-muted)); cursor: pointer; }
