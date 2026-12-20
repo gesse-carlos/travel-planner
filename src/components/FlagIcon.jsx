@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import { countryNames } from '../data/countries.js';
+import { countryNames, countryFlags } from '../data/countries.js';
 
 function FlagIcon({ country, size = 16 }) {
   const clip = useId().replace(/:/g, '');
@@ -11,6 +11,9 @@ function FlagIcon({ country, size = 16 }) {
     it: <><rect width="20" height="40" fill="#198b61" /><rect x="20" width="20" height="40" fill="#fff" /><rect x="40" width="20" height="40" fill="#df4350" /></>,
     uk: <><rect width="60" height="40" fill="#23406f" /><path d="M0 0l60 40M60 0 0 40" stroke="#fff" strokeWidth="9" /><path d="M0 0l60 40M60 0 0 40" stroke="#d9414a" strokeWidth="4" /><path d="M30 0v40M0 20h60" stroke="#fff" strokeWidth="13" /><path d="M30 0v40M0 20h60" stroke="#d9414a" strokeWidth="6" /></>,
   };
+  if (!flags[country] && countryFlags[country]) {
+    return <span className="flag-graphic" role="img" aria-label={`Bandeira de ${countryNames[country] || 'destino'}`} style={{ fontSize: size * 0.9, lineHeight: 1 }}>{countryFlags[country]}</span>;
+  }
   return <svg {...common} className="flag-graphic" focusable="false"><defs><clipPath id={clip}><rect width="60" height="40" rx="5" /></clipPath></defs><g clipPath={`url(#${clip})`}>{flags[country] || flags.it}</g></svg>;
 }
 
