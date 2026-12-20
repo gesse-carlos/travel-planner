@@ -176,7 +176,7 @@ describe('gestão de várias viagens', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Criar viagem compartilhada' }));
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Gerenciar viagens. Atual: Nova viagem' })).toBeTruthy());
-    const [, args] = supabaseMock.rpc.mock.calls[0];
+    const [, args] = supabaseMock.rpc.mock.calls.find(([name]) => name === 'create_shared_trip');
     expect(args.p_name).toBe('Nova viagem');
     expect(args.p_state.activities).toEqual([]);
     expect(args.p_state.stops).toEqual([]);
@@ -205,7 +205,7 @@ describe('gestão de várias viagens', () => {
 
     window.confirm.mockReturnValue(false);
     await user.click(deleteButton);
-    expect(supabaseMock.rpc).not.toHaveBeenCalled();
+    expect(supabaseMock.rpc.mock.calls.some(([name]) => name === 'delete_shared_trip')).toBe(false);
     expect(within(dialog).getByText('Beta')).toBeTruthy();
   });
 });

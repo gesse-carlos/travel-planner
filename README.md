@@ -54,6 +54,9 @@ Em uma instância local nova, `npx supabase start` aplica as migrations de `supa
 4. `20261219230000_profile_icons.sql`: `user_profiles`; depende de membros.
 5. `20261220000000_profile_photos.sql`: `photo_path`, bucket e políticas; depende de `user_profiles`.
 6. `20261220010000_profile_display_names.sql`: nome de exibição e autoria no histórico; depende de perfis e histórico.
+7. `20261220020000_trip_participants.sql`: consulta autorizada aos participantes e seus nomes/ícones; depende das migrations anteriores.
+
+Caso uma versão anterior da função de participantes tenha sido aplicada manualmente, a versão 7 a substitui e passa a usar o nome salvo no perfil. Antes de aplicar, confira e reconcilie o histórico de migrations com o schema existente; a versão `20261220010000` pertence ao nome de perfil.
 
 Para recriar um banco **local descartável** depois de alterações, use `npx supabase db reset --local`: isso apaga todos os dados locais e reaplica todas as migrations, em ordem. Nunca use esse procedimento em dados que precisa preservar.
 
@@ -102,6 +105,7 @@ O arquivo `supabase/config.toml` desativa a confirmação de email apenas na ins
 - O proprietário e os membros leem e editam a mesma viagem. Alterações são salvas com atraso curto, e a tabela `trips` transmite atualizações pelo Supabase Realtime.
 - Cada gravação usa uma versão esperada. Se outra pessoa salvou primeiro, o app preserva a edição local, oferece baixar uma cópia JSON e pede uma escolha explícita antes de recarregar a versão compartilhada. Falhas de rede também mantêm uma cópia pendente neste navegador.
 - O indicador da última alteração abre um histórico paginado com nome, horário e áreas alteradas. Registros só passam a existir após a migration de histórico; não há preenchimento retroativo.
+- O contador de viajantes compartilhados lista os membros efetivos (não convites pendentes), com nome de perfil disponível e ícone ou foto. A lista é restrita a membros; perfis ou nomes ausentes usam fallback.
 - A viagem selecionada no navegador é lembrada localmente. A cópia local anterior permanece separada e não é substituída ao usar a nuvem.
 - “Minhas viagens” permite listar e alternar viagens acessíveis, criar outra, aceitar um convite por token e excluir uma viagem própria após confirmação.
 
