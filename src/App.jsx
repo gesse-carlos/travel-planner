@@ -11,7 +11,7 @@ import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement
 import { PROFILE_PHOTO_BUCKET, profilePhotoUrl, uploadProfilePhoto } from './lib/profilePhoto.js';
 import { describeSchemaError } from './lib/schemaError.js';
 import { initialState, normalizeTripState, createEmptyTripState } from './data/trip.js';
-import { countryMatches } from './data/countries.js';
+import { countryMatches, sameCity } from './data/countries.js';
 import { getPageTitle, navItems } from './data/navigation.js';
 import { addDays, dayDiff, fmtDate, stableStringify, newId } from './lib/format.js';
 import Icon from './components/Icon.jsx';
@@ -452,17 +452,17 @@ function AppContent() {
       else if (stop && !stayFitsStop(stay, stop)) conflicts.push(`${stay.name}: estadia ${fmtDate(stay.checkIn)}–${fmtDate(stay.checkOut)} fora das datas de ${stop.city} (check-out ${fmtDate(getStopCheckout(stop))}).`);
     }
     for (const activity of state.activities) {
-      const candidates = stopDates.filter((item) => item.type !== 'flight' && ([item.city, item.name].some((place) => place?.toLowerCase() === activity.city?.toLowerCase()) || countryMatches(item, activity.country)));
-      const stop = candidates.find((item) => [item.city, item.name].some((place) => place?.toLowerCase() === activity.city?.toLowerCase())) || candidates[0];
+      const candidates = stopDates.filter((item) => item.type !== 'flight' && ([item.city, item.name].some((place) => sameCity(place, activity.city)) || countryMatches(item, activity.country)));
+      const stop = candidates.find((item) => [item.city, item.name].some((place) => sameCity(place, activity.city))) || candidates[0];
       if (activity.date && (activity.date < state.trip.startDate || activity.date > tripEnd || (stop && (activity.date < stop.start || activity.date > stop.end)))) conflicts.push(`${activity.name}: atividade em ${fmtDate(activity.date)} fora do período do destino/viagem.`);
       else if (activity.city && !stop) conflicts.push(`${activity.name}: cidade ${activity.city} não corresponde a uma etapa atual do cronograma.`);
     }
     for (const transport of state.transports) {
-      const linkedStops = stopDates.filter((item) => item.type !== 'flight' && [transport.from, transport.to].some((place) => [item.city, item.name].some((stopName) => stopName?.toLowerCase() === place?.toLowerCase())));
+      const linkedStops = stopDates.filter((item) => item.type !== 'flight' && [transport.from, transport.to].some((place) => [item.city, item.name].some((stopName) => sameCity(stopName, place))));
       if (transport.date && (transport.date < state.trip.startDate || transport.date > tripEnd || (linkedStops.length && !linkedStops.some((item) => transport.date >= item.start && transport.date <= item.end)))) conflicts.push(`${transport.from} → ${transport.to}: trecho em ${fmtDate(transport.date)} fora das datas dos destinos/viagem.`);
     }
     for (const reservation of state.reservations) {
-      const linkedStop = stopDates.find((item) => item.type !== 'flight' && [item.city, item.name].some((place) => place?.toLowerCase() === reservation.destination?.toLowerCase()));
+      const linkedStop = stopDates.find((item) => item.type !== 'flight' && [item.city, item.name].some((place) => sameCity(place, reservation.destination)));
       if (reservation.date && (reservation.date < state.trip.startDate || reservation.date > tripEnd || (linkedStop && (reservation.date < linkedStop.start || reservation.date > linkedStop.end)))) conflicts.push(`${reservation.name}: reserva em ${fmtDate(reservation.date)} fora das datas do destino/viagem.`);
     }
     return conflicts;
@@ -814,9 +814,9 @@ function AppContent() {
   };
   const removeStop = (stop) => {
     const related = [
-      ...state.activities.filter((item) => item.city?.toLowerCase() === stop.city?.toLowerCase()),
-      ...state.stays.filter((item) => item.city?.toLowerCase() === stop.city?.toLowerCase()),
-      ...state.reservations.filter((item) => item.destination?.toLowerCase() === stop.city?.toLowerCase()),
+      ...state.activities.filter((item) => sameCity(item.city, stop.city)),
+      ...state.stays.filter((item) => sameCity(item.city, stop.city)),
+      ...state.reservations.filter((item) => sameCity(item.destination, stop.city)),
     ];
     const suffix = related.length ? ` ${related.length} registro(s) relacionado(s) serão mantidos e poderão ficar sem etapa correspondente.` : '';
     if (!window.confirm(`Remover “${stop.name}” do cronograma? Os demais dados não serão apagados.${suffix}`)) return;
