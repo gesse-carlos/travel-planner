@@ -60,7 +60,7 @@ próprios; atualizar este arquivo na mesma camada. O estado inicial abaixo é
 | 1 | Corrigir participantes: a interface indica 0 apesar do relato de 2 usuários. Investigar dados e permissões antes de corrigir. | Pendente; relato não reproduzido aqui |
 | 2 | Ícones de país nas hospedagens no lugar da cama. | Implementado nesta camada; integração pendente |
 | 3 | Favicon com o R do dashboard e título da aba refletindo a rota. | Implementado nesta camada; integração pendente |
-| 4 | Ícones de perfil e de viagem. | Pendente |
+| 4 | Ícones de perfil e de viagem. | Implementado nesta camada; integração pendente |
 | 5 | PDF com layout de documento, sem inputs de edição. | Implementado nesta camada; integração pendente |
 | 6 | Arquitetura e pastas acessíveis a desenvolvedores: components, pages, assets etc. | Em revisão nesta camada |
 | 7 | Dark mode. | Pendente |
@@ -145,6 +145,22 @@ registre data, resultado e estado de integração, branch/PR, validação realiz
 e limitações, além do próximo passo. Reconfirme estados antes de registrá-los;
 identifique dúvidas como não verificadas. Não inclua segredos, credenciais,
 chaves ou valores sensíveis de configuração.
+
+## Camada de ícones de perfil e viagem — 19/12/2026
+
+Branch `gesse-carlos-icones-perfis-viagens`, sobre
+`gesse-carlos-historico-autoria-viagem` (PR #18); integração pendente.
+Ícones integrados com prévia são escolhidos por conta ou viagem; dados antigos
+mantêm fallback. Perfis aparecem também nas novas notas de seus autores.
+Critérios **AC-ICONES-01** e **AC-ICONES-02** são rastreados em testes de
+interface e integração local. As escolhas de outros perfis são atualizadas ao
+reabrir a viagem ou ao atualizar sua versão.
+
+Validação: `npm test` (82 testes) e `npm run build` aprovados. A migration e
+suas políticas RLS foram exercitadas em PostgreSQL local isolado via PGlite;
+a suíte completa Supabase não foi executada por ausência de Docker e da CLI.
+Nenhum serviço ou dado de produção foi utilizado. Próximo passo: executar a
+integração Supabase local e revisar esta camada antes da integração do stack.
 
 ## Camada de autoria e histórico — 19/12/2026
 

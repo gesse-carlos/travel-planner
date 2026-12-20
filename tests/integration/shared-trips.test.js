@@ -39,6 +39,38 @@ const createTrip = async (client, name = 'Viagem de teste') => {
   return data;
 };
 
+test('AC-ICONES-01, AC-ICONES-02: perfis pertencem à conta, são visíveis a membros e ícones de viagem são compartilhados', async () => {
+  const owner = await createTestUser('icon-owner');
+  const member = await createTestUser('icon-member');
+  const outsider = await createTestUser('icon-outsider');
+  const { data: { user: ownerUser }, error: ownerUserError } = await owner.client.auth.getUser();
+  assert.ifError(ownerUserError);
+  const trip = await createTrip(owner.client);
+  const { data: invite, error: inviteError } = await owner.client.rpc('create_trip_invite', { p_trip_id: trip.id, p_email: member.email });
+  assert.ifError(inviteError);
+  const { error: acceptError } = await member.client.rpc('accept_trip_invite', { p_token: invite.token });
+  assert.ifError(acceptError);
+  const { error: profileError } = await owner.client.from('user_profiles').upsert({ user_id: ownerUser.id, icon: 'heart' });
+  assert.ifError(profileError);
+  const { data: visible, error: visibleError } = await member.client.from('user_profiles').select('user_id, icon').eq('user_id', ownerUser.id);
+  assert.ifError(visibleError);
+  assert.deepEqual(visible, [{ user_id: ownerUser.id, icon: 'heart' }]);
+  const { data: hidden, error: hiddenError } = await outsider.client.from('user_profiles').select('user_id').eq('user_id', ownerUser.id);
+  assert.ifError(hiddenError);
+  assert.deepEqual(hidden, []);
+  const { error: spoofError } = await outsider.client.from('user_profiles').upsert({ user_id: ownerUser.id, icon: 'pin' });
+  assert.ok(spoofError);
+  const { error: invalidError } = await owner.client.from('user_profiles').upsert({ user_id: ownerUser.id, icon: 'invalid' });
+  assert.ok(invalidError);
+  const { error: saveError } = await owner.client.rpc('save_shared_trip', {
+    p_trip_id: trip.id, p_expected_version: trip.version, p_state: { trip: { name: trip.name, icon: 'train' } },
+  });
+  assert.ifError(saveError);
+  const { data: shared, error: sharedError } = await member.client.from('trips').select('state').eq('id', trip.id).single();
+  assert.ifError(sharedError);
+  assert.equal(shared.state.trip.icon, 'train');
+});
+
 test('AC-BD-01, AC-GESTAO-03: cria viagem, associa proprietário e aplica RLS a leituras', async () => {
   const owner = await createTestUser('owner');
   const outsider = await createTestUser('outsider');

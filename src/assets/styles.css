@@ -68,6 +68,15 @@ button.trip-switcher:hover { background: light-dark(#e9eee5, var(--dark-raised))
 .local-save small { margin-top: 3px; color: light-dark(#89948c, var(--dark-muted)); font-size: 12px; }
 .profile { display: flex; align-items: center; gap: 9px; padding: 11px 5px 0; border-top: 1px solid var(--line); }
 .profile-avatar { border-radius: 50%; background: light-dark(#e9e4d7, var(--dark-raised)); }
+.icon-picker { border: 0; padding: 0; margin: 18px 0; min-width: 0; }
+.icon-picker legend { font-weight: 600; margin-bottom: 8px; }
+.icon-picker-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.icon-choice { cursor: pointer; }
+.icon-choice input { position: absolute; opacity: 0; }
+.icon-choice > span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 70px; min-height: 64px; border: 1px solid var(--line); border-radius: 9px; padding: 6px; }
+.icon-choice input:checked + span { border: 2px solid var(--green); background: light-dark(#e5efe4, var(--dark-raised)); }
+.icon-choice input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 3px; }
+.icon-preview { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .profile strong, .profile small { display: block; }
 .profile strong { font-size: 13px; }
 .profile small { margin-top: 3px; color: var(--muted); font-size: 12px; }
