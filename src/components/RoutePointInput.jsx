@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { isCoordinate, requestRouteService } from '../lib/routeService.js';
 
-export default function RoutePointInput({ label, point, onChange, token, enabled, suggestions = [] }) {
+export default function RoutePointInput({ label, point, onChange, token, enabled, city = '', suggestions = [] }) {
   const id = useId();
   const listId = `${id}-list`;
   const [focused, setFocused] = useState(false);
@@ -21,7 +21,7 @@ export default function RoutePointInput({ label, point, onChange, token, enabled
     const timer = setTimeout(async () => {
       setStatus('Buscando lugares...');
       try {
-        const data = await requestRouteService(token, { operation: 'autocomplete', query }, controller.signal);
+        const data = await requestRouteService(token, { operation: 'autocomplete', query, city }, controller.signal);
         if (controller.signal.aborted) return;
         const choices = (Array.isArray(data.features) ? data.features : [])
           .filter((item) => typeof item.properties?.label === 'string' && isCoordinate(item.geometry?.coordinates))
@@ -33,7 +33,7 @@ export default function RoutePointInput({ label, point, onChange, token, enabled
       }
     }, 600);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [enabled, focused, point.coordinates, query, token]);
+  }, [city, enabled, focused, point.coordinates, query, token]);
 
   const local = focused && query.length >= 2 && !point.coordinates
     ? suggestions.filter((item) => item.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))).slice(0, 5)

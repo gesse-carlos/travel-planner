@@ -5,9 +5,9 @@ import RoutePointInput from './RoutePointInput.jsx';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function Example({ enabled }) {
+function Example({ enabled, city }) {
   const [point, setPoint] = useState({ label: '', coordinates: null });
-  return <><RoutePointInput label="Origem" point={point} onChange={setPoint} enabled={enabled} token="token" /><output>{JSON.stringify(point.coordinates)}</output></>;
+  return <><RoutePointInput label="Origem" point={point} onChange={setPoint} enabled={enabled} token="token" city={city} /><output>{JSON.stringify(point.coordinates)}</output></>;
 }
 
 describe('AC-TRANSPORTE-07: busca de pontos no formulário', () => {
@@ -42,5 +42,16 @@ describe('AC-TRANSPORTE-07: busca de pontos no formulário', () => {
     await act(async () => resolveFirst({ ok: true, json: async () => ({ features: [{ properties: { label: 'Torre, Paris' }, geometry: { coordinates: [2.29, 48.85] } }] }) }));
     expect(screen.queryByRole('option', { name: 'Torre, Paris' })).toBeNull();
     expect(screen.getByRole('option', { name: 'Louvre, Paris' })).toBeTruthy();
+  });
+
+  it('envia a cidade selecionada somente após o consentimento', async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [] }) });
+    vi.stubGlobal('fetch', fetch);
+    render(<Example enabled city="Paris" />);
+    const input = screen.getByRole('combobox', { name: /Origem/ });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'notre-dame' } });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ operation: 'autocomplete', query: 'notre-dame', city: 'Paris' });
   });
 });

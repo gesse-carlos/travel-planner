@@ -1,7 +1,17 @@
 import { createClient } from '@supabase/supabase-js';
+import { getCanonicalPlaceQuery } from '../src/data/placeAliases.js';
 
 const validCoordinate = (point) => Array.isArray(point) && point.length === 2
   && point.every(Number.isFinite) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90;
+
+const normalize = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const contextualSearch = (query, city) => {
+  const adapted = query.trim();
+  const context = typeof city === 'string' && city.trim().length <= 100 ? city.trim() : '';
+  return context && !normalize(adapted).includes(normalize(context))
+    ? `${adapted} ${context}`
+    : adapted;
+};
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -18,10 +28,35 @@ export default async function handler(req, res) {
     const client = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await client.auth.getUser(token);
     if (error || !data.user) return res.status(401).json({ error: 'Sessão inválida. Entre novamente.' });
-    const { operation, query, coordinates } = req.body || {};
+    const { operation, query, coordinates, city } = req.body || {};
     let url;
     let options;
     if (['geocode', 'autocomplete'].includes(operation) && typeof query === 'string' && query.trim().length >= 3 && query.length <= 200) {
+      if (operation === 'autocomplete') {
+        const adapted = getCanonicalPlaceQuery(query) || contextualSearch(query, city);
+        const changed = adapted !== query.trim();
+        const endpoint = changed && adapted.split(/\s+/).length > 1 ? 'search' : 'autocomplete';
+        const searches = [{ endpoint, text: adapted }];
+        if (changed) searches.push({ endpoint: 'autocomplete', text: query.trim() });
+        const responses = await Promise.all(searches.map(({ endpoint: path, text }) =>
+          fetch(`https://api.heigit.org/pelias/v1/${path}?${new URLSearchParams({ text, size: '5' })}`, {
+            headers: { Authorization: key }, signal: AbortSignal.timeout(15000),
+          })));
+        const failed = responses.find((response) => !response.ok);
+        if (failed) return res.status(failed.status === 429 ? 429 : 502).json({
+          error: failed.status === 429 ? 'Limite do serviço de rotas atingido. Tente novamente mais tarde.' : 'O serviço de rotas não conseguiu atender à solicitação.',
+        });
+        const results = await Promise.all(responses.map((response) => response.json()));
+        const seen = new Set();
+        const features = results.flatMap((result) => Array.isArray(result.features) ? result.features : [])
+          .filter((feature) => {
+            const id = `${feature.properties?.label}|${JSON.stringify(feature.geometry?.coordinates)}`;
+            if (seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          }).slice(0, 5);
+        return res.status(200).json({ ...results[0], features });
+      }
       const endpoint = operation === 'autocomplete' ? 'autocomplete' : 'search';
       url = `https://api.heigit.org/pelias/v1/${endpoint}?${new URLSearchParams({ text: query.trim(), size: '5' })}`;
       options = { headers: { Authorization: key } };
