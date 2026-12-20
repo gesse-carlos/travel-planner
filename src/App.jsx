@@ -13,6 +13,7 @@ import {
   getSuggestedStay,
   locationsMatch,
 } from './lib/movements.js';
+import { getRoutePoints } from './components/MovementMap.jsx';
 import { cloudConfigured, supabase } from './lib/supabase.js';
 import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement.js';
 import { PROFILE_PHOTO_BUCKET, profilePhotoUrl, uploadProfilePhoto } from './lib/profilePhoto.js';
@@ -849,6 +850,7 @@ function AppContent() {
       kind,
       item: formItem,
       initialValues: nextInitialValues,
+      locationSuggestions,
       suggestOrigin: kind === 'activity' ? suggestedOrigin : undefined,
       title: item ? (config.title.startsWith('Editar') ? config.title : `Editar ${config.title.toLowerCase().replace(/^adicionar /, '')}`) : config.title,
     });
@@ -1242,6 +1244,8 @@ function AppContent() {
     routeKey: newId(),
     from: movement.to,
     to: movement.from,
+    waypoints: [...(movement.waypoints || [])].reverse(),
+    routePoints: [...(movement.routePoints || [])].reverse(),
     category: ({
       'Aeroporto → hospedagem': 'Hospedagem → aeroporto',
       'Estação → hospedagem': 'Hospedagem → estação',
@@ -1291,6 +1295,19 @@ function AppContent() {
     duplicateTransport={duplicateTransport}
     invertTransport={invertTransport}
     planTransfer={planTransfer}
+    token={authSession?.access_token}
+    onUpdatePoints={(id, points) => setState((current) => ({
+      ...current,
+      localMovements: current.localMovements.map((item) => item.id === id
+        && JSON.stringify([item.from, ...(item.waypoints || []), item.to]) === JSON.stringify(points.map((point) => point.label))
+        ? { ...item, routePoints: points } : item),
+    }))}
+    onSaveRoute={(id, route) => setState((current) => ({
+      ...current,
+      localMovements: current.localMovements.map((item) => item.id === id && item.mode === 'A pé'
+        && JSON.stringify(getRoutePoints(item).map((point) => point.coordinates)) === route.pointKey
+        ? { ...item, walkingRoute: route } : item),
+    }))}
     travelers={state.trip.travelers?.length || 1}
   />;
   const renderBudgetPage = () => renderBudget({ state, updateTrip, openForm, removeItem, travelers: state.trip.travelers?.length || 1 });
