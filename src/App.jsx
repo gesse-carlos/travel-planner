@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import AuthPanel from './components/AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
-import { getMaxAllocatedDays, getStopDateRanges, insertStopBeforeReturn, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate } from './lib/stops.js';
+import { getMaxAllocatedDays, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate } from './lib/stops.js';
+import { findStayStop, stayFitsStop } from './lib/stayDates.js';
 import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { setTimeoutAsync } from './lib/asyncTimer.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
@@ -446,10 +447,9 @@ function AppContent() {
     const conflicts = [];
     for (const stay of state.stays) {
       if (!stay.checkIn || !stay.checkOut) continue;
-      const candidates = stopDates.filter((item) => item.type !== 'flight' && item.type !== 'day-trip' && ([item.city, item.name].some((place) => sameCity(place, stay.city)) || countryMatches(item, stay.country)));
-      const stop = candidates.find((item) => [item.city, item.name].some((place) => sameCity(place, stay.city))) || candidates[0];
+      const stop = findStayStop(stopDates, stay);
       if (!stop && stay.city) conflicts.push(`${stay.name}: cidade ${stay.city} não corresponde a uma etapa atual do cronograma.`);
-      else if (stop && (stay.checkIn < stop.start || stay.checkOut > addDays(stop.end, 1))) conflicts.push(`${stay.name}: estadia ${fmtDate(stay.checkIn)}–${fmtDate(stay.checkOut)} fora das datas de ${stop.city}.`);
+      else if (stop && !stayFitsStop(stay, stop)) conflicts.push(`${stay.name}: estadia ${fmtDate(stay.checkIn)}–${fmtDate(stay.checkOut)} fora das datas de ${stop.city} (check-out ${fmtDate(getStopCheckout(stop))}).`);
     }
     for (const activity of state.activities) {
       const candidates = stopDates.filter((item) => item.type !== 'flight' && ([item.city, item.name].some((place) => sameCity(place, activity.city)) || countryMatches(item, activity.country)));
@@ -689,6 +689,7 @@ function AppContent() {
         { name: 'country', label: 'País', type: 'select', options: [{ value: 'uk', label: 'Reino Unido' }, { value: 'fr', label: 'França' }, { value: 'nl', label: 'Países Baixos' }, { value: 'ch', label: 'Suíça' }, { value: 'it', label: 'Itália' }, { value: 'flight', label: 'Transporte / voo' }] },
         { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }, { value: 'day-trip', label: 'Bate-volta' }] },
         { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
+        { name: 'checkOut', label: 'Check-out do destino (opcional)', type: 'date' },
         { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true },
       ],
     },
@@ -754,6 +755,7 @@ function AppContent() {
       { name: 'name', label: 'Nome da etapa', required: true }, { name: 'city', label: 'Cidade ou trecho' }, { name: 'country', label: 'País', type: 'select', options: [{ value: 'uk', label: 'Reino Unido' }, { value: 'fr', label: 'França' }, { value: 'nl', label: 'Países Baixos' }, { value: 'ch', label: 'Suíça' }, { value: 'it', label: 'Itália' }, { value: 'flight', label: 'Transporte / voo' }] },
       { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }, { value: 'day-trip', label: 'Bate-volta' }] },
       { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
+      { name: 'checkOut', label: 'Check-out do destino (opcional)', type: 'date' },
     ],
   });
   const saveNewStop = (values) => {
@@ -762,6 +764,7 @@ function AppContent() {
     const available = Number(current.trip.totalDays) - current.stops.reduce((sum, stop) => sum + Number(stop.days), 0);
     if (!Number.isSafeInteger(days) || days < 1) return addNotice('Informe um número válido de dias alocados.');
     if (!isValidStopDateRange(values.startDate, values.endDate)) return addNotice('Informe datas válidas e uma data final igual ou posterior à inicial.');
+    if ((!values.type || values.type === 'destination') && !isValidStopCheckout(values.endDate, values.checkOut)) return addNotice('O check-out deve ser uma data válida igual ou posterior ao fim do destino.');
     if (values.type === 'day-trip' && (days !== 1 || values.startDate !== values.endDate)) return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
     if (days > available) {
       setAllocation({ pending: { ...values, days, id: newId() }, amount: days - available, mode: 'add' });
@@ -788,6 +791,7 @@ function AppContent() {
     const available = Number(current.trip.totalDays) - current.stops.reduce((sum, stop) => sum + Number(stop.days), 0);
     if (!Number.isSafeInteger(days) || days < 1) return addNotice('Informe um número válido de dias alocados.');
     if (!isValidStopDateRange(values.startDate, values.endDate)) return addNotice('Informe datas válidas e uma data final igual ou posterior à inicial.');
+    if ((!values.type || values.type === 'destination') && !isValidStopCheckout(values.endDate, values.checkOut)) return addNotice('O check-out deve ser uma data válida igual ou posterior ao fim do destino.');
     if (values.type === 'day-trip' && (days !== 1 || values.startDate !== values.endDate)) return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
     const increase = days - Number(target.days);
     if (increase > 0 && increase > available) {
@@ -819,9 +823,9 @@ function AppContent() {
     setState((current) => ({ ...current, stops: current.stops.filter((item) => item.id !== stop.id) }));
   };
   const updateStayDates = (stay, stop) => {
-    const checkOut = addDays(stop.end, 1);
+    const checkOut = getStopCheckout(stop);
     if (!window.confirm(`Atualizar check-in e check-out de ${stay.name} para ${fmtDate(stop.start)}–${fmtDate(checkOut)}?`)) return;
-    setState((current) => ({ ...current, stays: current.stays.map((item) => item.id === stay.id ? { ...item, checkIn: stop.start, checkOut, nights: stop.days } : item) }));
+    setState((current) => ({ ...current, stays: current.stays.map((item) => item.id === stay.id ? { ...item, checkIn: stop.start, checkOut, nights: dayDiff(stop.start, checkOut) - 1 } : item) }));
   };
   const askAllocation = (stop, change) => {
     const current = stateRef.current;
