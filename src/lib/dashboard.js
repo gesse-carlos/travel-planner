@@ -1,10 +1,8 @@
-const normalizePlace = (value) => String(value || '').trim().toLowerCase();
+import { sameCity } from '../data/countries.js';
 
 export const findStayForDestination = (destination, stays) =>
   stays.find((stay) => {
-    const stayCity = normalizePlace(stay.city);
-    if (!stayCity) return false;
-    return [destination.city, destination.name].some((place) => normalizePlace(place) === stayCity);
+    return [destination.city, destination.name].some((place) => sameCity(place, stay.city));
   });
 
 export const getDashboardStaySummaries = (destinationStops, stays, limit = 6) => {
