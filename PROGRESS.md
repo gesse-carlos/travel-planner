@@ -1,5 +1,14 @@
 # Progresso do Rota
 
+## Check-out por destino — 20/12/2026
+
+Destinos podem ter check-out independente da contagem de dias; sem valor salvo,
+o dia seguinte ao fim continua sendo usado. A comparação de hospedagens usa o
+check-out e o local da etapa correspondente, sem alterar reservas automaticamente.
+Reprogramações deslocam o check-out explícito junto ao fim da etapa
+(**AC-CRONO-08**). Validação: `npm test` (112 testes) e `npm run build`
+aprovados; nenhum serviço de produção foi acessado.
+
 ## Comparação de cidades no cronograma — 20/12/2026
 
 A associação entre a cidade da hospedagem e a etapa agora ignora espaços em branco Unicode nas extremidades, preserva a comparação sem distinção de caixa e se aplica a dados legados sem regravá-los. A lógica compartilhada mantém consistentes os conflitos, os vínculos de hospedagem, o resumo e os registros relacionados; cidades distintas e conflitos reais de datas continuam sendo apontados (**AC-HOSPEDAGEM-03**). Validação local: `npm test` (112 testes em 17 arquivos) e `npm run build` aprovados. Nenhum dado de produção foi consultado ou alterado; a mudança segue para revisão em PR independente para `main`, sem merge.

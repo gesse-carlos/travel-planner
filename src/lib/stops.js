@@ -53,6 +53,11 @@ const endDateForAllocation = (startDate, days, type) =>
 export const isValidStopDateRange = (startDate, endDate) =>
   isDate(startDate) && isDate(endDate) && startDate <= endDate;
 
+export const isValidStopCheckout = (endDate, checkOut) =>
+  !checkOut || isValidStopDateRange(endDate, checkOut);
+
+export const getStopCheckout = (stop) => stop.checkOut || (stop.end ? addCalendarDays(stop.end, 1) : '');
+
 export const getMaxAllocatedDays = (startDate, endDate, type) => {
   if (!isValidStopDateRange(startDate, endDate)) return 0;
   return Math.max(1, dayOffset(startDate, endDate) + (type === 'flight' ? 0 : 1));
@@ -79,6 +84,8 @@ export const resizeStopAllocations = (stops, tripStartDate, allocations) => {
     updated.set(range.id, {
       ...original,
       ...(changed ? { days } : {}),
+      ...(original.type !== 'flight' && original.type !== 'day-trip' && original.checkOut && isValidStopCheckout(range.endDate, original.checkOut)
+        ? { checkOut: addCalendarDays(original.checkOut, endShift) } : {}),
       ...(changed || startDate !== range.startDate || endDate !== range.endDate
         ? { startDate, endDate }
         : {}),
@@ -96,6 +103,8 @@ export const shiftStopDates = (stops, tripStartDate, days) => {
     ...stops.find((stop) => stop.id === range.id),
     startDate: addCalendarDays(range.startDate, days),
     endDate: addCalendarDays(range.endDate, days),
+    ...(range.type !== 'flight' && range.type !== 'day-trip' && range.checkOut && isValidStopCheckout(range.endDate, range.checkOut)
+      ? { checkOut: addCalendarDays(range.checkOut, days) } : {}),
   }]));
   return stops.map((stop) => shifted.get(stop.id) || stop);
 };
