@@ -1,19 +1,75 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import Field from './Field.jsx';
 import IconPicker, { tripIcons } from './IconPicker.jsx';
+import { TRIP_ICON_MAX_SIZE } from '../lib/tripIcon.js';
 
-function FormModal({ modal, onClose, onSave, hidden = false }) {
+function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon = false, tripIconPath = null, tripIconUrl = null }) {
   const [values, setValues] = useState(modal.item || modal.initialValues || {});
+  const [tripIconFile, setTripIconFile] = useState(null);
+  const [removeTripIcon, setRemoveTripIcon] = useState(false);
+  const [tripIconPreviewUrl, setTripIconPreviewUrl] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const tripIconFileRef = useRef(null);
   const setValue = (name, value) => setValues((current) => ({ ...current, [name]: value }));
-  return <div className="modal-backdrop" role="presentation" aria-hidden={hidden || undefined} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+  useEffect(() => {
+    if (!tripIconFile || typeof URL.createObjectURL !== 'function') {
+      setTripIconPreviewUrl(null);
+      return undefined;
+    }
+    const url = URL.createObjectURL(tripIconFile);
+    setTripIconPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [tripIconFile]);
+  const submit = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(modal.kind === 'trip' ? { ...values, tripIconFile, removeTripIcon } : values);
+    } catch (saveError) {
+      setError(saveError.message || 'Não foi possível salvar as alterações.');
+    } finally {
+      setSaving(false);
+    }
+  };
+  return <div className="modal-backdrop" role="presentation" aria-hidden={hidden || undefined} onMouseDown={(event) => !saving && event.target === event.currentTarget && onClose()}>
     <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <header className="modal-head"><div><p className="eyebrow">{modal.eyebrow || 'PLANEJAMENTO DA VIAGEM'}</p><h2 id="modal-title">{modal.title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
+      <header className="modal-head"><div><p className="eyebrow">{modal.eyebrow || 'PLANEJAMENTO DA VIAGEM'}</p><h2 id="modal-title">{modal.title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar" disabled={saving}><Icon name="close" /></button></header>
       {(modal.kind === 'stop' || modal.kind === 'newStop') && <p className="stop-date-help">Destinos incluem as datas inicial e final. O check-out é opcional, não conta como dia alocado e, se vazio, considera o dia seguinte ao fim. Em voos, informe partida e chegada: 26→27 pode durar 1 dia. Bate-volta ocupa 1 dia, com ida e retorno na mesma data, sem pernoite. Ao mudar dias, a data final e as etapas consecutivas seguintes são ajustadas.</p>}
-      <form onSubmit={(event) => { event.preventDefault(); onSave(values); }}>
+      <form onSubmit={submit}>
         <div className="form-grid">{modal.fields.filter((field) => !['stop', 'newStop'].includes(modal.kind) || field.name !== 'checkOut' || values.type === 'destination' || !values.type).map((field) => <Field key={field.name} field={field} value={values[field.name]} onChange={setValue} />)}</div>
-        {modal.kind === 'trip' && <IconPicker label="Ícone da viagem" value={values.icon} onChange={(value) => setValue('icon', value)} options={tripIcons} />}
-        <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose}>Cancelar</button><button type="submit" className="button primary">{modal.item ? 'Salvar alterações' : 'Adicionar'}</button></div>
+        {modal.kind === 'trip' && <>
+          <IconPicker
+            label="Ícone da viagem"
+            value={{ icon: values.icon, photoUrl: tripIconPreviewUrl || (!removeTripIcon ? tripIconUrl : null) }}
+            onChange={(value) => {
+              setValue('icon', value);
+              setTripIconFile(null);
+              setRemoveTripIcon(Boolean(tripIconPath) && canUploadTripIcon);
+              if (tripIconFileRef.current) tripIconFileRef.current.value = '';
+            }}
+            options={tripIcons}
+          />
+          {canUploadTripIcon && <div className="field profile-field">
+            <label htmlFor="trip-icon-photo">Ou escolha uma imagem (JPEG, PNG ou WebP, até {TRIP_ICON_MAX_SIZE / 1024 / 1024} MiB)</label>
+            <div className="profile-photo-control">
+              <span className="profile-photo-button"><span aria-hidden="true">Escolher imagem</span><input ref={tripIconFileRef} id="trip-icon-photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="trip-icon-photo-status" disabled={saving} onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) {
+                  setTripIconFile(file);
+                  setRemoveTripIcon(false);
+                }
+              }} /></span>
+              <span id="trip-icon-photo-status" className="profile-photo-status" aria-live="polite">
+                {tripIconFile ? `Imagem selecionada: ${tripIconFile.name}` : tripIconPath && !removeTripIcon ? 'Imagem atual selecionada' : 'Nenhum arquivo selecionado'}
+              </span>
+            </div>
+          </div>}
+        </>}
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose} disabled={saving}>Cancelar</button><button type="submit" className="button primary" disabled={saving}>{saving ? 'Salvando...' : modal.item ? 'Salvar alterações' : 'Adicionar'}</button></div>
       </form>
     </section>
   </div>;

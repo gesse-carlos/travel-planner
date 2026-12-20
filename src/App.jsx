@@ -9,6 +9,7 @@ import { setTimeoutAsync } from './lib/asyncTimer.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
 import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement.js';
 import { PROFILE_PHOTO_BUCKET, profilePhotoUrl, uploadProfilePhoto } from './lib/profilePhoto.js';
+import { createTripIconUrl, removeTripIcon, uploadTripIcon } from './lib/tripIcon.js';
 import { describeSchemaError } from './lib/schemaError.js';
 import { initialState, normalizeTripState, createEmptyTripState } from './data/trip.js';
 import { countryMatches, sameCity } from './data/countries.js';
@@ -75,6 +76,8 @@ function AppContent() {
   const [syncRetry, setSyncRetry] = useState(0);
   const [workspaceRetry, setWorkspaceRetry] = useState(0);
   const [cloudTrips, setCloudTrips] = useState([]);
+  const [tripIconUrlsByTrip, setTripIconUrlsByTrip] = useState({});
+  const [tripIconError, setTripIconError] = useState('');
   const [tripManagerOpen, setTripManagerOpen] = useState(false);
   const [inviteModal, setInviteModal] = useState(false);
   const [totalDaysDraft, setTotalDaysDraft] = useState(String(state.trip.totalDays));
@@ -156,6 +159,33 @@ function AppContent() {
     return () => { active = false; };
   }, [authSession?.user?.id, cloudReady, cloudTripId, cloudVersion, profileRetry]);
 
+  useEffect(() => {
+    if (!supabase || !authSession?.user?.id || !cloudReady) {
+      setTripIconUrlsByTrip({});
+      setTripIconError('');
+      return undefined;
+    }
+    let active = true;
+    const loadTripIcons = async () => {
+      const results = await Promise.all(cloudTrips
+        .filter((trip) => trip.icon_path)
+        .map(async (trip) => {
+          try { return { id: trip.id, url: await createTripIconUrl(supabase, trip.icon_path) }; }
+          catch (error) { return { id: trip.id, error }; }
+        }));
+      if (!active) return;
+      setTripIconUrlsByTrip(Object.fromEntries(results.filter((result) => result.url).map(({ id, url }) => [id, url])));
+      const failed = results.find((result) => result.error);
+      setTripIconError(failed
+        ? `Não foi possível carregar um ícone de viagem: ${describeSchemaError(failed.error)}`
+        : '');
+    };
+    loadTripIcons().catch((error) => {
+      if (active) setTripIconError(`Não foi possível carregar os ícones das viagens: ${describeSchemaError(error)}`);
+    });
+    return () => { active = false; };
+  }, [authSession?.user?.id, cloudReady, cloudTrips, cloudVersion]);
+
   const saveProfileIcon = async ({ icon, photo, useExistingPhoto, displayName }) => {
     const userId = authSession.user.id;
     const photoPath = photo ? await uploadProfilePhoto(supabase, userId, photo) : useExistingPhoto ? profileIconsByUser[userId]?.photoPath : null;
@@ -229,7 +259,7 @@ function AppContent() {
       const loadTrips = async () => {
         const { data, error } = await supabase
           .from('trips')
-          .select('id, name, state, version, updated_at, owner_id')
+          .select('id, name, state, version, updated_at, owner_id, icon_path')
           .order('updated_at', { ascending: false });
         if (error) throw error;
         return data || [];
@@ -311,6 +341,7 @@ function AppContent() {
       if (!incoming || incoming.id !== tripIdRef.current) return;
       const incomingVersion = Number(incoming.version);
       if (incomingVersion <= versionRef.current) return;
+      setCloudTrips((current) => current.map((trip) => trip.id === incoming.id ? { ...trip, ...incoming } : trip));
       const sameAsSubmitted = pendingWriteRef.current
         && Number(pendingWriteRef.current.version) === incomingVersion
         && stableStringify(pendingWriteRef.current.state) === stableStringify(incoming.state);
@@ -347,7 +378,7 @@ function AppContent() {
         } else if (status === 'SUBSCRIBED') {
           setCloudError('');
           supabase.from('trips')
-            .select('id, name, state, version, updated_at, owner_id')
+            .select('id, name, state, version, updated_at, owner_id, icon_path')
             .eq('id', cloudTripId)
             .maybeSingle()
             .then(({ data, error }) => {
@@ -728,8 +759,55 @@ function AppContent() {
       : config.fields;
     setModal({ ...config, fields, kind, item: formItem, initialValues, title: item ? (config.title.startsWith('Editar') ? config.title : `Editar ${config.title.toLowerCase().replace(/^adicionar /, '')}`) : config.title });
   };
-  const saveForm = (values) => {
+  const saveForm = async (values) => {
     if (modal.kind === 'trip') {
+      const currentIconPath = activeCloudTrip?.icon_path || null;
+      let nextIconPath = currentIconPath;
+      let uploadedIconPath = null;
+      if (values.tripIconFile || values.removeTripIcon) {
+        if (!cloudReady || activeCloudTrip?.owner_id !== authSession?.user?.id) {
+          throw new Error('Somente o proprietário da viagem compartilhada pode alterar a imagem.');
+        }
+        try {
+          if (values.tripIconFile) {
+            uploadedIconPath = await uploadTripIcon(supabase, cloudTripId, values.tripIconFile);
+            nextIconPath = uploadedIconPath;
+          } else {
+            nextIconPath = null;
+          }
+          if (nextIconPath !== currentIconPath) {
+            const { data, error } = await supabase.rpc('set_shared_trip_icon', {
+              p_trip_id: cloudTripId,
+              p_expected_version: versionRef.current,
+              p_icon_path: nextIconPath,
+            });
+            if (error) throw error;
+            if (data?.conflict) throw new Error('A viagem mudou. Recarregue a versão compartilhada antes de alterar o ícone.');
+            versionRef.current = Number(data.version);
+            setCloudVersion(Number(data.version));
+            setCloudTrips((current) => current.map((trip) => trip.id === cloudTripId ? { ...trip, ...data } : trip));
+            setTripIconUrlsByTrip((current) => {
+              const next = { ...current };
+              delete next[cloudTripId];
+              return next;
+            });
+            if (currentIconPath) {
+              try { await removeTripIcon(supabase, currentIconPath); }
+              catch (cleanupError) {
+                setNotice(`Ícone atualizado, mas o arquivo anterior não foi removido: ${describeSchemaError(cleanupError)}`);
+              }
+            }
+          }
+        } catch (saveError) {
+          if (uploadedIconPath) {
+            try { await removeTripIcon(supabase, uploadedIconPath); }
+            catch (cleanupError) {
+              throw new Error(`${describeSchemaError(saveError)} Não foi possível remover a nova imagem enviada: ${describeSchemaError(cleanupError)}`);
+            }
+          }
+          throw saveError;
+        }
+      }
       updateTrip({ name: values.name, icon: values.icon || '' });
       setModal(null);
       return;
@@ -1001,7 +1079,7 @@ function AppContent() {
   const exportPdf = () => window.print();
 
   const renderSchedulePage = () => renderSchedule({ state, totalDaysDraft, changeTotalDays, commitTotalDays, tripEnd: scheduleEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, updateTrip, askAllocation, reorderStop, openForm, removeStop });
-  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId: authSession?.user?.id, profileIconsByUser, supabase, cloudTripId, cloudVersion });
+  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId: authSession?.user?.id, profileIconsByUser, supabase, cloudTripId, cloudVersion, tripIconUrl: tripIconUrlsByTrip[cloudTripId] });
   const renderPlacesPage = () => renderPlaces({ state, setState, openForm, removeItem });
   const renderStaysPage = () => renderStays({ state, stopDates, dateConflicts, openForm, removeItem, updateStayDates, destinationStops });
   const renderTransportPage = () => renderTransport({ state, openForm, removeItem });
@@ -1062,9 +1140,9 @@ function AppContent() {
       </div>
       {cloudReady && authSession
         ? <button className="trip-switcher" type="button" onClick={() => setTripManagerOpen(true)} aria-label={`Gerenciar viagens. Atual: ${state.trip.name}`}>
-          <ChosenIcon value={state.trip.icon} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span>
+          <ChosenIcon value={{ icon: state.trip.icon, photoUrl: tripIconUrlsByTrip[cloudTripId] }} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span>
         </button>
-        : <div className="trip-switcher"><ChosenIcon value={state.trip.icon} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div></div>}
+        : <div className="trip-switcher"><ChosenIcon value={{ icon: state.trip.icon, photoUrl: tripIconUrlsByTrip[cloudTripId] }} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div></div>}
       <p className="nav-caption">PLANEJAMENTO</p><NavContent page={page} onSelect={(nextPage) => { setPage(nextPage); setMobileNav(false); }} />
       <div className="sidebar-bottom">
         <div className="local-save"><span className="save-dot" /><div><strong>{cloudReady ? 'Salvo na viagem compartilhada' : 'Salvo neste dispositivo'}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
@@ -1082,17 +1160,18 @@ function AppContent() {
       </div>
     </main>
     {taskGroup && <ChecklistTaskModal onClose={() => setTaskGroup(null)} onSave={addTask} />}
-    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} />}
+    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} />}
     {modal?.kind === 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={saveNewStop} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}
     {profileDialogOpen && <ProfileIconDialog value={profileIconsByUser[authSession.user.id]} loadError={profileError} onRetry={() => setProfileRetry((value) => value + 1)} onSave={saveProfileIcon} onClose={() => setProfileDialogOpen(false)} />}
     {tripManagerOpen && <TripManagerDialog
-      trips={cloudTrips.map((trip) => trip.id === cloudTripId ? { ...trip, name: state.trip.name, state } : trip)}
+      trips={cloudTrips.map((trip) => trip.id === cloudTripId ? { ...trip, name: state.trip.name, state } : trip).map((trip) => ({ ...trip, iconUrl: tripIconUrlsByTrip[trip.id] }))}
       activeTripId={cloudTripId}
       userId={authSession?.user?.id}
       inviteToken={inviteTokenInUrl}
       blockedReason={tripChangeBlockReason()}
+      tripIconError={tripIconError}
       onClose={() => setTripManagerOpen(false)}
       onSelectTrip={switchSharedTrip}
       onCreate={createSharedTrip}

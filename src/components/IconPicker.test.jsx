@@ -60,7 +60,42 @@ describe('ícones de perfil e viagem', () => {
     await user.click(screen.getByRole('radio', { name: 'Trem' }));
     expect(screen.getByText('Prévia:').querySelector('svg')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
-    expect(onSave).toHaveBeenCalledWith({ name: 'Teste', icon: 'train' });
+    expect(onSave).toHaveBeenCalledWith({ name: 'Teste', icon: 'train', tripIconFile: null, removeTripIcon: false });
+  });
+
+  it('AC-ICONES-02: permite ao proprietário pré-visualizar, trocar e remover a imagem da viagem', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(
+      <FormModal
+        modal={{ kind: 'trip', title: 'Editar viagem', item: { name: 'Teste', icon: 'plane' }, fields: [{ name: 'name', label: 'Nome da viagem' }] }}
+        canUploadTripIcon
+        tripIconPath="trip-id/anterior.png"
+        tripIconUrl="https://example.test/atual.png"
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+    expect(screen.getByText('Prévia:').querySelector('img').src).toBe('https://example.test/atual.png');
+    const image = new File(['image'], 'nova.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText(/Ou escolha uma imagem/), image);
+    expect(screen.getByText('Imagem selecionada: nova.png')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(onSave).toHaveBeenCalledWith({ name: 'Teste', icon: 'plane', tripIconFile: image, removeTripIcon: false });
+
+    await user.click(screen.getByRole('radio', { name: 'Aa Padrão' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(onSave).toHaveBeenLastCalledWith({ name: 'Teste', icon: '', tripIconFile: null, removeTripIcon: true });
+  });
+
+  it('AC-ICONES-02: membro não recebe upload nem remove a imagem ao mudar o ícone vetorial', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<FormModal modal={{ kind: 'trip', title: 'Editar viagem', item: { name: 'Teste' }, fields: [{ name: 'name', label: 'Nome da viagem' }] }} tripIconPath="trip-id/icon.png" onClose={vi.fn()} onSave={onSave} />);
+    expect(screen.queryByLabelText(/Ou escolha uma imagem/)).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Trem' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(onSave).toHaveBeenCalledWith({ name: 'Teste', icon: 'train', tripIconFile: null, removeTripIcon: false });
   });
 
   it('AC-ICONES-01: valores antigos ou desconhecidos mantêm fallback', () => {

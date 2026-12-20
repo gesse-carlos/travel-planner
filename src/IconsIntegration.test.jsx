@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
 
 const client = vi.hoisted(() => ({ auth: { getSession: vi.fn(), onAuthStateChange: vi.fn() }, from: vi.fn(), channel: vi.fn(), removeChannel: vi.fn(), rpc: vi.fn(), storage: { from: vi.fn() } }));
-const storage = vi.hoisted(() => ({ upload: vi.fn(), remove: vi.fn(), getPublicUrl: vi.fn() }));
+const storage = vi.hoisted(() => ({ upload: vi.fn(), remove: vi.fn(), getPublicUrl: vi.fn(), createSignedUrl: vi.fn() }));
 vi.mock('./lib/supabase.js', () => ({ supabase: client, cloudConfigured: true }));
 const session = { user: { id: 'me', email: 'me@example.test' } };
 const trip = { id: 'trip', name: 'Praia', owner_id: 'me', version: 1, state: { trip: { name: 'Praia', icon: 'plane' }, comments: [{ id: 'c', text: 'Olá', authorId: 'other', createdAt: '2027-01-01' }] } };
@@ -13,11 +13,15 @@ const trip = { id: 'trip', name: 'Praia', owner_id: 'me', version: 1, state: { t
 beforeEach(() => {
   localStorage.clear();
   window.history.replaceState({}, '', '/');
+  trip.owner_id = 'me';
+  delete trip.icon_path;
+  client.rpc.mockReset().mockResolvedValue({ data: null, error: null });
   client.auth.getSession.mockResolvedValue({ data: { session }, error: null });
   client.auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
   client.storage.from.mockReturnValue(storage);
   storage.upload.mockResolvedValue({ error: null });
   storage.remove.mockResolvedValue({ error: null });
+  storage.createSignedUrl.mockImplementation(async (path) => ({ data: { signedUrl: `https://example.test/signed/${path}` }, error: null }));
   storage.getPublicUrl.mockImplementation((path) => ({ data: { publicUrl: `https://example.test/${path}` } }));
   client.from.mockImplementation((table) => {
     if (table === 'user_profiles') return {
@@ -215,4 +219,44 @@ it('AC-ICONES-02: mostra ícone compartilhado na seleção e persiste edição n
   await user.click(screen.getByRole('radio', { name: 'Trem' }));
   await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
   await waitFor(() => expect(client.rpc).toHaveBeenCalledWith('save_shared_trip', expect.objectContaining({ p_state: expect.objectContaining({ trip: expect.objectContaining({ icon: 'train' }) }) })), { timeout: 3000 });
+});
+
+it('AC-ICONES-02: proprietário envia a imagem da viagem, substitui a anterior e sincroniza o caminho', async () => {
+  const user = userEvent.setup();
+  trip.icon_path = 'trip/old.png';
+  client.rpc.mockImplementation(async (name, args) => {
+    if (name === 'set_shared_trip_icon') {
+      return { data: { conflict: false, id: 'trip', name: 'Praia', state: trip.state, icon_path: args.p_icon_path, version: 2 }, error: null };
+    }
+    if (name === 'save_shared_trip') return { data: { conflict: false, state: args.p_state, version: 3 }, error: null };
+    return { data: null, error: null };
+  });
+  render(<App />);
+  const switcher = await screen.findByRole('button', { name: 'Gerenciar viagens. Atual: Praia' });
+  await waitFor(() => expect(switcher.querySelector('.trip-avatar img')?.src).toBe('https://example.test/signed/trip/old.png'));
+  await user.click(screen.getByRole('button', { name: 'Editar viagem' }));
+  const dialog = screen.getByRole('dialog', { name: 'Editar viagem' });
+  const image = new File(['image'], 'nova.png', { type: 'image/png' });
+  await user.upload(within(dialog).getByLabelText(/Ou escolha uma imagem/), image);
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+  await waitFor(() => expect(client.rpc).toHaveBeenCalledWith('set_shared_trip_icon', expect.objectContaining({
+    p_trip_id: 'trip',
+    p_expected_version: 1,
+    p_icon_path: expect.stringMatching(/^trip\/[0-9a-f-]+\.png$/),
+  })));
+  const path = storage.upload.mock.calls[0][0];
+  expect(storage.upload).toHaveBeenCalledWith(path, image, { contentType: 'image/png', upsert: false });
+  expect(storage.remove).toHaveBeenCalledWith(['trip/old.png']);
+  await waitFor(() => expect(switcher.querySelector('.trip-avatar img')?.src).toBe(`https://example.test/signed/${path}`));
+  delete trip.icon_path;
+});
+
+it('AC-ICONES-02: membro não recebe o controle para enviar ícone da viagem', async () => {
+  const ownerId = trip.owner_id;
+  trip.owner_id = 'another-user';
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Editar viagem' }));
+  expect(screen.queryByLabelText(/Ou escolha uma imagem/)).toBeNull();
+  trip.owner_id = ownerId;
 });
