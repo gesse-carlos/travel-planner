@@ -17,6 +17,9 @@ O aplicativo oferece visão geral, cronograma, roteiro diário, lugares e ativid
 - **AC-NAV-01 — Rotas das seções:** cada seção abre na sua rota, inclusive por acesso direto; barra final, query e fragmento não impedem identificar a página; caminho desconhecido retorna à visão geral. **Automatizado:** `src/lib/routes.test.js` e `src/App.test.jsx`.
 - **AC-NAV-02 — Histórico e menu móvel:** voltar/avançar atualiza a seção; selecionar uma opção fecha o menu móvel. **Verificação manual:** requer navegador em larguras desktop e móvel.
 - **AC-NAV-03 — Identidade da aba:** o favicon usa o mesmo símbolo da marca do painel; o título identifica a seção em acesso direto, navegação interna e histórico, com visão geral como fallback para rota desconhecida. **Automatizado:** `src/App.test.jsx` e `src/lib/routes.test.js`.
+- **AC-TEMA-01 — Tema da interface:** alternância acessível entre claro e escuro, disponível também nas telas de acesso; escolha salva neste navegador separadamente da viagem. Sem escolha válida, usa e acompanha a preferência do sistema; falha ao salvar é informada. O PDF conserva a apresentação clara. **Automatizado:** `src/components/ThemeControl.test.jsx`; **verificação visual manual:** contraste e impressão nas telas e larguras suportadas.
+- **AC-ICONES-01 — Ícone da conta:** usuário autenticado escolhe com prévia um ícone integrado ou padrão; escolha pertence à conta e é exibida no perfil e nas novas notas compartilhadas do autor. Perfis antigos, notas sem autor e ícones desconhecidos usam fallback; alterações de outros perfis são carregadas ao reabrir a viagem ou atualizar sua versão. Somente a própria conta escreve e integrantes de viagem comum podem ler. **Automatizado:** `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
+- **AC-ICONES-02 — Ícone da viagem:** edição acessível com prévia e escolha padrão; ícone integra o estado local ou compartilhado e aparece na identificação e seleção da viagem, preservando fallback para dados antigos. **Automatizado:** `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
 
 ### Dados locais e visão geral
 
@@ -35,6 +38,7 @@ O usuário pode alterar nome, data inicial e duração, adicionar/editar/remover
 - **AC-CRONO-04 — Ordem cronológica e compatibilidade:** etapas são exibidas pela data inicial, mantendo ordem salva em datas iguais; adicionar destino após o único voo de ida mantém a sequência, e estado legado com voo de ida salvo depois do destino é apresentado com o voo primeiro. **Automatizado:** `src/lib/stops.test.js` e `src/App.test.jsx`.
 - **AC-CRONO-05 — Consistência entre alocação e viagem:** os botões de alocação ajustam datas da etapa e deslocam apenas etapas consecutivas; o início move as etapas preservando a duração, e duração/data final mantêm o intervalo geral inclusivo. Lacunas explícitas são preservadas, e datas de voos continuam permitindo chegada no dia seguinte para uma alocação de um dia. **Automatizado:** `src/App.test.jsx` e `src/lib/stops.test.js`.
 - **AC-CRONO-06 — Bate-volta:** criar e editar o tipo bate-volta exige um dia alocado e datas de ida e retorno iguais; ele é identificado no cronograma, persiste no estado e acompanha deslocamentos consecutivos sem mudar sua duração. Não gera sugestão de hospedagem. A alocação conta como um dia, como as demais etapas; datas podem coincidir com outra etapa. **Automatizado:** `src/App.test.jsx` e `src/lib/stops.test.js`.
+- **AC-CRONO-07 — Atualização imediata e saldo:** cada duração numérica válida atualiza a data final durante a digitação, sem perder foco ou o valor parcial. Se for menor que os dias alocados, a data é identificada como provisória e a redução só é salva após redistribuição explícita ao sair do campo. Início e fim atualizam os demais campos. Alocar ou liberar dias atualiza imediatamente o saldo sem alterar a duração da viagem; cliques repetidos não ultrapassam o saldo. Exceder o saldo ao adicionar, editar ou usar o botão de alocação exige redistribuição explícita; valores numéricos inseguros ou datas fora do intervalo suportado são recusados. Cancelar preserva a edição e nenhuma etapa é reduzida automaticamente. **Automatizado:** `src/App.test.jsx`.
 
 ### Roteiro diário e lugares/atividades
 
@@ -67,9 +71,11 @@ Há listas separadas de pré-viagem e bagagem. Tarefas podem ser adicionadas por
 
 ### Exportação
 
-“Exportar PDF” chama a impressão do navegador; o usuário escolhe imprimir ou salvar como PDF. Não há geração de PDF no servidor.
+“Exportar PDF” abre a impressão do navegador com um documento próprio da viagem, independentemente da seção aberta; o usuário escolhe imprimir ou salvar como PDF. O documento reúne o cronograma e os registros preenchidos, sem controles de edição. Não há geração de PDF no servidor.
 
 - **AC-PDF-01 — Impressão:** acionar exportação abre o fluxo de impressão do navegador. **Automatizado:** `src/App.test.jsx` verifica a chamada a `window.print`.
+- **AC-PDF-02 — Cronograma de leitura:** apresentar nome, período, duração e etapas com datas, dias e tipo (destino, voo/transporte ou bate-volta), sem controles editáveis, em qualquer seção. **Automatizado:** `src/components/TripPrintDocument.test.jsx` e `src/App.test.jsx`.
+- **AC-PDF-03 — Conteúdo da viagem:** incluir registros e notas preenchidos, tarefas e seus estados, sem controles editáveis, com quebras e texto adaptados à impressão. **Automatizado:** `src/components/TripPrintDocument.test.jsx`; paginação visual depende do navegador de impressão.
 
 ### Conta e viagem compartilhada
 
@@ -89,6 +95,8 @@ O proprietário pode criar convite para um email; o link é copiado (ou pode ser
 - **AC-BD-03 — Convites e associação:** apenas proprietário convida; aceite associa conta confirmada do email convidado; token usado não pode ser reutilizado. **Integração automatizada:** `tests/integration/shared-trips.test.js`.
 - **AC-BD-04 — Validação no banco:** nomes, estado JSON e email do convite inválidos são rejeitados pelas RPCs. **Integração automatizada:** `tests/integration/shared-trips.test.js`.
 - **AC-CLOUD-02 — Recuperação e tempo real na interface:** edição pendente permanece local após erro; conflito requer escolha explícita; atualizações de outro membro são recebidas após assinatura Realtime. **Dependente de Supabase/Auth/Realtime:** verificação ponta a ponta ainda manual.
+- **AC-HIST-01 — Autoria e histórico na interface:** a última alteração registrada identifica seu autor; clicar abre histórico ancorado com horário e áreas alteradas, paginação, fallback para nome ausente e erro de leitura recuperável. Viagens anteriores à migration não possuem histórico retroativo. **Automatizado:** `src/components/TripChangeHistory.test.jsx`; fluxo visual e Realtime real dependem de validação local integrada.
+- **AC-HIST-02 — Registro e acesso ao histórico:** cada salvamento aceito gera, na mesma transação e versão, um registro com autor autenticado, horário e áreas alteradas, sem copiar valores do conteúdo; conflitos não geram eventos. Somente membros leem o histórico e clientes não o escrevem diretamente. **Integração automatizada:** `tests/integration/shared-trips.test.js`; requer Supabase local descartável.
 
 ### Gestão de várias viagens
 
@@ -115,13 +123,21 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 |---|---|
 | AC-NAV-01 | `src/lib/routes.test.js` |
 | AC-NAV-03 | `src/App.test.jsx`; `src/lib/routes.test.js` |
+| AC-TEMA-01 | `src/components/ThemeControl.test.jsx` |
 | AC-LOCAL-01, AC-VISAO-01, AC-ROTEIRO-01, AC-LUGARES-01, AC-HOSPEDAGEM-01, AC-TRANSPORTE-01, AC-ORCAMENTO-01, AC-RESERVA-01, AC-CHECKLIST-01, AC-DOCUMENTOS-01, AC-PDF-01 | `src/App.test.jsx` |
+| AC-PDF-02 | `src/App.test.jsx`; `src/components/TripPrintDocument.test.jsx` |
+| AC-PDF-03 | `src/components/TripPrintDocument.test.jsx` |
 | AC-VISAO-01, AC-HOSPEDAGEM-01 | `src/lib/dashboard.test.js` |
 | AC-HOSPEDAGEM-02 | `src/pages/Stays.test.jsx`; `src/App.test.jsx` |
 | AC-CRONO-01, AC-CRONO-04, AC-CRONO-05 | `src/lib/stops.test.js`; `src/App.test.jsx` |
 | AC-CRONO-06 | `src/lib/stops.test.js`; `src/App.test.jsx` |
+| AC-CRONO-07 | `src/App.test.jsx` |
 | AC-CRONO-03 | `src/lib/stops.test.js` |
 | AC-CLOUD-04 | `src/lib/asyncTimer.test.js` |
+| AC-HIST-01 | `src/components/TripChangeHistory.test.jsx` |
+| AC-HIST-02 | `tests/integration/shared-trips.test.js` |
+| AC-ICONES-01 | `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `tests/integration/shared-trips.test.js` |
+| AC-ICONES-02 | `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `tests/integration/shared-trips.test.js` |
 | AC-AUTH-01 | `src/AuthPanel.test.jsx` |
 | AC-BD-01, AC-BD-02, AC-BD-03, AC-BD-04 | `tests/integration/shared-trips.test.js` |
 | AC-GESTAO-01, AC-GESTAO-02, AC-GESTAO-04 | `src/TripManager.test.jsx`; `src/lib/tripManagement.test.js`; `supabase/tests/shared_trip_deletion.test.sql` |

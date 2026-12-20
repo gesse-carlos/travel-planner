@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import AuthPanel from './components/AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
 import { getMaxAllocatedDays, getStopDateRanges, insertStopBeforeReturn, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate } from './lib/stops.js';
@@ -18,6 +19,11 @@ import TripManagerDialog from './components/TripManagerDialog.jsx';
 import InviteDialog from './components/InviteDialog.jsx';
 import NavContent from './components/NavContent.jsx';
 import AllocationModal from './components/AllocationModal.jsx';
+import TripPrintDocument from './components/TripPrintDocument.jsx';
+import ThemeControl from './components/ThemeControl.jsx';
+import TripChangeHistory from './components/TripChangeHistory.jsx';
+import ProfileIconDialog from './components/ProfileIconDialog.jsx';
+import { ChosenIcon, profileIcons, tripIcons } from './components/IconPicker.jsx';
 import Itinerary from './pages/Itinerary.jsx';
 import { renderSchedule } from './pages/Schedule.jsx';
 import { renderOverview } from './pages/Overview.jsx';
@@ -34,7 +40,7 @@ const STORAGE_KEY = 'rota-trip-planner-v1';
 const PENDING_SYNC_KEY = 'rota-trip-planner-pending-sync-v1';
 const ACTIVE_TRIP_KEY = 'rota-trip-planner-active-trip-v1';
 
-function App() {
+function AppContent() {
   const [state, setLocalState] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -70,6 +76,22 @@ function App() {
   const [allocation, setAllocation] = useState(null);
   const [desiredEnd, setDesiredEnd] = useState('');
   const [mobileNav, setMobileNav] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
+  const [profileIconsByUser, setProfileIconsByUser] = useState({});
+  const [profileError, setProfileError] = useState('');
+  const [profileRetry, setProfileRetry] = useState(0);
+
+  useEffect(() => {
+    const preparePrint = () => flushSync(() => setPrinting(true));
+    const finishPrint = () => setPrinting(false);
+    window.addEventListener('beforeprint', preparePrint);
+    window.addEventListener('afterprint', finishPrint);
+    return () => {
+      window.removeEventListener('beforeprint', preparePrint);
+      window.removeEventListener('afterprint', finishPrint);
+    };
+  }, []);
 
   const setState = (updater) => {
     if (cloudReady && authSession && !guestMode) dirtyRef.current = true;
@@ -102,6 +124,32 @@ function App() {
   useEffect(() => { document.title = getPageTitle(page); }, [page]);
 
   useEffect(() => { stateRef.current = state; }, [state]);
+
+  useEffect(() => {
+    if (!supabase || !authSession?.user?.id || !cloudReady) {
+      setProfileIconsByUser({});
+      return undefined;
+    }
+    let active = true;
+    const loadProfiles = async () => {
+      const { data, error } = await supabase.from('user_profiles').select('user_id, icon');
+      if (error) throw error;
+      if (active) {
+        setProfileIconsByUser(Object.fromEntries((data || []).map((profile) => [profile.user_id, profile.icon])));
+        setProfileError('');
+      }
+    };
+    loadProfiles().catch((error) => { if (active) setProfileError(`Não foi possível carregar os ícones de perfil: ${error.message}`); });
+    return () => { active = false; };
+  }, [authSession?.user?.id, cloudReady, cloudTripId, cloudVersion, profileRetry]);
+
+  const saveProfileIcon = async (icon) => {
+    const userId = authSession.user.id;
+    const { error } = await supabase.from('user_profiles').upsert({ user_id: userId, icon: icon || null });
+    if (error) throw error;
+    setProfileIconsByUser((current) => ({ ...current, [userId]: icon }));
+    setProfileError('');
+  };
 
   useEffect(() => {
     if (authSession && !guestMode) return;
@@ -261,7 +309,7 @@ function App() {
       setCloudVersion(incomingVersion);
       setLocalState(normalizeTripState(incoming.state));
       localStorage.removeItem(PENDING_SYNC_KEY);
-      setNotice('Viagem atualizada pela outra pessoa');
+      setNotice('Viagem atualizada');
     };
     const channel = supabase.channel(`shared-trip-${cloudTripId}`)
       .on('postgres_changes', {
@@ -351,7 +399,10 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [state, cloudReady, cloudTripId, cloudVersion, authSession, syncConflict, syncRetry]);
 
-  useEffect(() => setTotalDaysDraft(String(state.trip.totalDays)), [state.trip.totalDays]);
+  const editingTotalDays = useRef(false);
+  useEffect(() => {
+    if (!editingTotalDays.current) setTotalDaysDraft(String(state.trip.totalDays));
+  }, [state.trip.totalDays]);
 
   const stopDates = useMemo(() => {
     return sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
@@ -359,6 +410,11 @@ function App() {
   const sumDays = state.stops.reduce((sum, stop) => sum + Number(stop.days || 0), 0);
   const balance = state.trip.totalDays - sumDays;
   const tripEnd = addDays(state.trip.startDate, state.trip.totalDays - 1);
+  const draftDays = Number(totalDaysDraft);
+  const validDraftDays = Number.isSafeInteger(draftDays) && draftDays >= 1
+    && draftDays <= dayDiff(state.trip.startDate, '9999-12-31');
+  const scheduleEnd = editingTotalDays.current && validDraftDays
+    ? addDays(state.trip.startDate, draftDays - 1) : tripEnd;
   const destinationStops = stopDates.filter((stop) => stop.type !== 'flight');
   const toBudgetCurrency = (item, value) => {
     const amount = Number(value) || 0;
@@ -645,7 +701,7 @@ function App() {
   };
   const saveForm = (values) => {
     if (modal.kind === 'trip') {
-      updateTrip({ name: values.name });
+      updateTrip({ name: values.name, icon: values.icon || '' });
       setModal(null);
       return;
     }
@@ -686,32 +742,55 @@ function App() {
     ],
   });
   const saveNewStop = (values) => {
-    const days = Math.max(1, Number(values.days) || 1);
+    const days = Number(values.days);
+    const current = stateRef.current;
+    const available = Number(current.trip.totalDays) - current.stops.reduce((sum, stop) => sum + Number(stop.days), 0);
+    if (!Number.isSafeInteger(days) || days < 1) return addNotice('Informe um número válido de dias alocados.');
     if (!isValidStopDateRange(values.startDate, values.endDate)) return addNotice('Informe datas válidas e uma data final igual ou posterior à inicial.');
     if (values.type === 'day-trip' && (days !== 1 || values.startDate !== values.endDate)) return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
+    if (days > available) {
+      setAllocation({ pending: { ...values, days, id: newId() }, amount: days - available, mode: 'add' });
+      return;
+    }
     if (days > getMaxAllocatedDays(values.startDate, values.endDate, values.type || 'destination')) {
       return addNotice('A alocação não pode exceder os dias visíveis entre as datas da etapa.');
     }
-    if (days > balance) {
-      setAllocation({ pending: { ...values, days, id: newId() }, amount: days - Math.max(balance, 0), mode: 'add' });
-      setModal(null);
-      return;
-    }
-    setState((current) => ({
-      ...current,
-      stops: insertStopBeforeReturn(current.stops, { ...values, days, id: newId(), country: values.country || 'it', type: values.type || 'destination' }),
+    let applied = false;
+    flushSync(() => setState((latest) => {
+      const availableNow = Number(latest.trip.totalDays) - latest.stops.reduce((sum, stop) => sum + Number(stop.days), 0);
+      if (days > availableNow) return latest;
+      applied = true;
+      return { ...latest, stops: insertStopBeforeReturn(latest.stops, { ...values, days, id: newId(), country: values.country || 'it', type: values.type || 'destination' }) };
     }));
+    if (!applied) return addNotice('O saldo mudou. Revise a alocação antes de salvar.');
     setModal(null);
   };
   const saveStop = (values) => {
     const days = Number(values.days);
-    if (!Number.isInteger(days) || days < 1) return addNotice('Informe pelo menos um dia alocado.');
+    const current = stateRef.current;
+    const target = current.stops.find((stop) => stop.id === modal.item.id);
+    if (!target) return addNotice('A etapa não está mais disponível.');
+    const available = Number(current.trip.totalDays) - current.stops.reduce((sum, stop) => sum + Number(stop.days), 0);
+    if (!Number.isSafeInteger(days) || days < 1) return addNotice('Informe um número válido de dias alocados.');
     if (!isValidStopDateRange(values.startDate, values.endDate)) return addNotice('Informe datas válidas e uma data final igual ou posterior à inicial.');
     if (values.type === 'day-trip' && (days !== 1 || values.startDate !== values.endDate)) return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
+    const increase = days - Number(target.days);
+    if (increase > 0 && increase > available) {
+      setAllocation({ stopId: target.id, pending: { ...values, days }, amount: increase - available, mode: 'edit' });
+      return;
+    }
     if (days > getMaxAllocatedDays(values.startDate, values.endDate, values.type || 'destination')) {
       return addNotice('A alocação não pode exceder os dias visíveis entre as datas da etapa.');
     }
-    setState((current) => ({ ...current, stops: current.stops.map((stop) => stop.id === modal.item.id ? { ...stop, ...values, days } : stop) }));
+    let applied = false;
+    flushSync(() => setState((latest) => {
+      const actual = latest.stops.find((stop) => stop.id === target.id);
+      const availableNow = Number(latest.trip.totalDays) - latest.stops.reduce((sum, stop) => sum + Number(stop.days), 0);
+      if (!actual || (days > Number(actual.days) && days - Number(actual.days) > availableNow)) return latest;
+      applied = true;
+      return { ...latest, stops: latest.stops.map((stop) => stop.id === target.id ? { ...stop, ...values, days } : stop) };
+    }));
+    if (!applied) return addNotice('O saldo mudou. Revise a alocação antes de salvar.');
     setModal(null);
   };
   const removeStop = (stop) => {
@@ -730,20 +809,50 @@ function App() {
     setState((current) => ({ ...current, stays: current.stays.map((item) => item.id === stay.id ? { ...item, checkIn: stop.start, checkOut, nights: stop.days } : item) }));
   };
   const askAllocation = (stop, change) => {
-    if (stop.type === 'day-trip') return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
-    if (change < 0 && stop.days <= 1) return addNotice('Cada etapa precisa manter ao menos 1 dia.');
-    if (change > 0 && balance <= 0) return setAllocation({ stopId: stop.id, amount: 1, mode: 'transfer' });
-    const requestedDays = Number(stop.days) + change;
-    const daysByStop = { [stop.id]: requestedDays };
-    const totalDaysChange = change;
-    setState((current) => ({
-      ...current,
-      trip: { ...current.trip, totalDays: Math.max(1, current.trip.totalDays + totalDaysChange) },
-      stops: resizeStopAllocations(current.stops, current.trip.startDate, daysByStop),
+    const current = stateRef.current;
+    const target = current.stops.find((item) => item.id === stop.id);
+    if (!target || ![-1, 1].includes(change)) return addNotice('Não foi possível alterar a etapa.');
+    if (target.type === 'day-trip') return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
+    if (change < 0 && Number(target.days) <= 1) return addNotice('Cada etapa precisa manter ao menos 1 dia.');
+    const currentBalance = Number(current.trip.totalDays) - current.stops.reduce((sum, item) => sum + Number(item.days), 0);
+    if (change > 0 && currentBalance <= 0) return setAllocation({ stopId: target.id, amount: 1, required: 1 - currentBalance, mode: 'transfer' });
+    const requestedDays = Number(target.days) + change;
+    if (!Number.isSafeInteger(requestedDays)) return addNotice('Não foi possível alterar a etapa.');
+    let applied = false;
+    flushSync(() => setState((latest) => {
+      const actual = latest.stops.find((item) => item.id === target.id);
+      const available = Number(latest.trip.totalDays) - latest.stops.reduce((sum, item) => sum + Number(item.days), 0);
+      if (!actual || Number(actual.days) !== Number(target.days) || (change > 0 && available < change)) return latest;
+      applied = true;
+      return { ...latest, stops: resizeStopAllocations(latest.stops, latest.trip.startDate, { [target.id]: requestedDays }) };
     }));
+    if (!applied) addNotice('O saldo mudou. Tente alterar a etapa novamente.');
   };
   const applyAllocation = (transfers) => {
-    setState((current) => {
+    const current = stateRef.current;
+    const target = current.stops.find((stop) => stop.id === allocation.stopId);
+    const currentBalance = Number(current.trip.totalDays) - current.stops.reduce((sum, stop) => sum + Number(stop.days), 0);
+    const needed = allocation.mode === 'date' ? -currentBalance + Number(current.trip.totalDays) - allocation.requestedDays
+      : allocation.mode === 'add' ? allocation.pending.days - currentBalance
+        : allocation.mode === 'edit' ? allocation.pending.days - Number(target?.days) - currentBalance
+          : allocation.amount - currentBalance;
+    const entries = Object.entries(transfers);
+    if (!Number.isSafeInteger(needed) || needed < 1 || (allocation.mode !== 'date' && allocation.mode !== 'add' && !target)
+      || entries.some(([id, value]) => {
+        const donor = current.stops.find((stop) => stop.id === id);
+        const amount = Number(value);
+        return !donor || id === allocation.stopId || !Number.isSafeInteger(amount) || amount < 0 || amount > Number(donor.days) - 1;
+      }) || entries.reduce((sum, [, value]) => sum + Number(value), 0) !== needed) {
+      return addNotice('A distribuição mudou ou é inválida. Revise os dias selecionados.');
+    }
+    if ((allocation.mode === 'add' || allocation.mode === 'edit')
+      && allocation.pending.days > getMaxAllocatedDays(allocation.pending.startDate, allocation.pending.endDate, allocation.pending.type || 'destination')) {
+      return addNotice('A alocação não pode exceder os dias visíveis entre as datas da etapa.');
+    }
+    let applied = false;
+    flushSync(() => setState((latest) => {
+      if (latest !== current) return latest;
+      applied = true;
       if (allocation.mode === 'add') {
         const pending = allocation.pending;
         const stages = insertStopBeforeReturn(current.stops, pending);
@@ -751,6 +860,13 @@ function App() {
           .filter((stop) => Number(transfers[stop.id]) > 0)
           .map((stop) => [stop.id, stop.days - Number(transfers[stop.id])]));
         return { ...current, stops: resizeStopAllocations(stages, current.trip.startDate, changes) };
+      }
+      if (allocation.mode === 'edit') {
+        const changes = Object.fromEntries(current.stops
+          .filter((stop) => Number(transfers[stop.id]) > 0)
+          .map((stop) => [stop.id, stop.days - Number(transfers[stop.id])]));
+        const stops = resizeStopAllocations(current.stops, current.trip.startDate, changes);
+        return { ...current, stops: stops.map((stop) => stop.id === allocation.stopId ? { ...stop, ...allocation.pending } : stop) };
       }
       const changes = Object.fromEntries(current.stops.map((stop) => {
         const moved = Number(transfers[stop.id]) || 0;
@@ -769,7 +885,9 @@ function App() {
         stops: resizeStopAllocations(current.stops, current.trip.startDate, changes),
         ...(allocation.mode === 'date' ? { trip: { ...current.trip, totalDays: allocation.requestedDays } } : {}),
       };
-    });
+    }));
+    if (!applied) return addNotice('A distribuição mudou. Revise os dias selecionados.');
+    if (allocation.mode === 'add' || allocation.mode === 'edit') setModal(null);
     setAllocation(null);
     setDesiredEnd('');
   };
@@ -787,8 +905,9 @@ function App() {
     }
   };
   const commitTotalDays = (value) => {
+    editingTotalDays.current = false;
     const requestedDays = Number(value);
-    if (!Number.isInteger(requestedDays) || requestedDays < 1) {
+    if (!Number.isSafeInteger(requestedDays) || requestedDays < 1 || requestedDays > dayDiff(state.trip.startDate, '9999-12-31')) {
       setTotalDaysDraft(String(state.trip.totalDays));
       return addNotice('Informe uma duração válida de pelo menos um dia.');
     }
@@ -799,6 +918,14 @@ function App() {
     const delta = sumDays - requestedDays;
     setDesiredEnd(addDays(state.trip.startDate, requestedDays - 1));
     setAllocation({ mode: 'date', requestedDays, delta });
+  };
+  const changeTotalDays = (value) => {
+    editingTotalDays.current = true;
+    setTotalDaysDraft(value);
+    const requestedDays = Number(value);
+    if (Number.isSafeInteger(requestedDays) && requestedDays >= Math.max(1, sumDays) && requestedDays <= dayDiff(state.trip.startDate, '9999-12-31')) {
+      updateTrip({ totalDays: requestedDays });
+    }
   };
   const reorderStop = (stopId, direction) => {
     const index = stopDates.findIndex((stop) => stop.id === stopId);
@@ -833,8 +960,8 @@ function App() {
   const deleteTask = (group, id) => setState((current) => ({ ...current, [group]: current[group].filter((task) => task.id !== id) }));
   const exportPdf = () => window.print();
 
-  const renderSchedulePage = () => renderSchedule({ state, totalDaysDraft, setTotalDaysDraft, commitTotalDays, tripEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, updateTrip, askAllocation, reorderStop, openForm, removeStop });
-  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady });
+  const renderSchedulePage = () => renderSchedule({ state, totalDaysDraft, changeTotalDays, commitTotalDays, tripEnd: scheduleEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, updateTrip, askAllocation, reorderStop, openForm, removeStop });
+  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId: authSession?.user?.id, profileIconsByUser });
   const renderPlacesPage = () => renderPlaces({ state, setState, openForm, removeItem });
   const renderStaysPage = () => renderStays({ state, stopDates, dateConflicts, openForm, removeItem, updateStayDates, destinationStops });
   const renderTransportPage = () => renderTransport({ state, openForm, removeItem });
@@ -881,17 +1008,19 @@ function App() {
   />;
 
   return <div className="app-shell">
+    {printing && <TripPrintDocument state={state} stopDates={stopDates} tripEnd={tripEnd} />}
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <div className="brand"><img className="brand-mark" src="/rota-mark.svg" alt="" /><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
       {cloudReady && authSession
         ? <button className="trip-switcher" type="button" onClick={() => setTripManagerOpen(true)} aria-label={`Gerenciar viagens. Atual: ${state.trip.name}`}>
-          <span className="trip-avatar">{state.trip.name.slice(0, 1).toUpperCase()}</span><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span>
+          <ChosenIcon value={state.trip.icon} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span>
         </button>
-        : <div className="trip-switcher"><span className="trip-avatar">{state.trip.name.slice(0, 1).toUpperCase()}</span><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div></div>}
+        : <div className="trip-switcher"><ChosenIcon value={state.trip.icon} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div></div>}
       <p className="nav-caption">PLANEJAMENTO</p><NavContent page={page} onSelect={(nextPage) => { setPage(nextPage); setMobileNav(false); }} />
       <div className="sidebar-bottom">
         <div className="local-save"><span className="save-dot" /><div><strong>{cloudReady ? 'Salvo na viagem compartilhada' : 'Salvo neste dispositivo'}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
-        <div className="profile"><span className="profile-avatar">{authSession?.user?.email?.slice(0, 1).toUpperCase() || 'V'}</span><div><strong>{authSession?.user?.email || 'Viajante'}</strong><small>{cloudReady ? (isTripOwner ? 'Proprietário da viagem' : 'Membro da viagem') : 'Planejamento local'}</small></div>
+        <div className="profile"><ChosenIcon value={profileIconsByUser[authSession?.user?.id]} options={profileIcons} fallback={authSession?.user?.email?.slice(0, 1).toUpperCase() || 'V'} className="profile-avatar" /><div><strong>{authSession?.user?.email || 'Viajante'}</strong><small>{cloudReady ? (isTripOwner ? 'Proprietário da viagem' : 'Membro da viagem') : 'Planejamento local'}</small></div>
+          {authSession && cloudReady && <button className="icon-btn" title="Alterar ícone do perfil" aria-label="Alterar ícone do perfil" onClick={() => setProfileDialogOpen(true)}><Icon name="edit" size={17} /></button>}
           {cloudReady && isTripOwner && <button className="icon-btn" title="Convidar colaborador" aria-label="Convidar colaborador" onClick={() => setInviteModal(true)}><Icon name="users" size={17} /></button>}
           {authSession && <button className="icon-btn" title="Sair da conta" aria-label="Sair da conta" onClick={signOut}><Icon name="logout" size={17} /></button>}
           {!authSession && cloudConfigured && guestMode && <button className="small-primary" onClick={() => setGuestMode(false)}>Entrar</button>}
@@ -900,8 +1029,9 @@ function App() {
     </aside>
     {mobileNav && <button className="mobile-backdrop" aria-label="Fechar menu" onClick={() => setMobileNav(false)} />}
     <main className="main-area">
-      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><div className="breadcrumbs">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span>›</span><strong>{state.trip.name}</strong><span>›</span><b>{activeNav?.label}</b></div><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : notice || 'Salvo neste dispositivo'}</span><button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
+      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><div className="breadcrumbs">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span>›</span><strong>{state.trip.name}</strong><span>›</span><b>{activeNav?.label}</b></div><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : notice || 'Salvo neste dispositivo'}</span>{cloudReady && <TripChangeHistory key={cloudTripId} supabase={supabase} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
       <div className="page-content">
+        {profileError && <div className="alert warning" role="status">{profileError} <button type="button" onClick={() => setProfileRetry((value) => value + 1)}>Tentar novamente</button></div>}
         {cloudError && <div className="alert warning cloud-alert" role="status"><Icon name="info" /><div><strong>Sincronização indisponível</strong><p>{cloudError}</p><button className="button secondary" onClick={retryCloudSave}>Tentar sincronizar novamente</button></div></div>}
         {syncConflict && <div className="alert warning cloud-alert conflict-banner" role="alert"><Icon name="info" /><div><strong>Outra pessoa salvou alterações nesta viagem.</strong><p>Para evitar sobrescrever os dados, suas mudanças ficaram preservadas neste navegador. Baixe uma cópia antes de recarregar a versão compartilhada.</p><div className="conflict-actions"><button className="button secondary" onClick={downloadConflictCopy}>Baixar minha cópia</button><button className="button primary" onClick={reloadSharedTrip}>Recarregar versão compartilhada</button></div></div></div>}
         {page !== 'overview' && <div className="page-heading"><div><p className="eyebrow">{page === 'schedule' ? 'DATAS E DESTINOS' : 'SUA VIAGEM'}</p><h1>{activeNav?.label}</h1></div><div className="heading-date"><Icon name="calendar" size={16} /> {fmtDate(state.trip.startDate, { day: '2-digit', month: 'short', year: 'numeric' })} – {fmtDate(tripEnd, { day: '2-digit', month: 'short', year: 'numeric' })}</div></div>}
@@ -909,12 +1039,13 @@ function App() {
         <footer className="app-footer"><span>{cloudReady ? 'Rota · viagem compartilhada via Supabase.' : 'Rota · seus planos ficam neste dispositivo.'}</span><button onClick={() => addNotice('Consulte o README para detalhes de armazenamento e configuração.')}>Sobre armazenamento e serviços externos</button></footer>
       </div>
     </main>
-    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} />}
-    {modal?.kind === 'newStop' && <FormModal modal={modal} onClose={() => setModal(null)} onSave={saveNewStop} />}
+    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} />}
+    {modal?.kind === 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={saveNewStop} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}
+    {profileDialogOpen && <ProfileIconDialog value={profileIconsByUser[authSession.user.id]} onSave={saveProfileIcon} onClose={() => setProfileDialogOpen(false)} />}
     {tripManagerOpen && <TripManagerDialog
-      trips={cloudTrips}
+      trips={cloudTrips.map((trip) => trip.id === cloudTripId ? { ...trip, name: state.trip.name, state } : trip)}
       activeTripId={cloudTripId}
       userId={authSession?.user?.id}
       inviteToken={inviteTokenInUrl}
@@ -928,4 +1059,6 @@ function App() {
   </div>;
 }
 
-export default App;
+export default function App() {
+  return <><ThemeControl /><AppContent /></>;
+}

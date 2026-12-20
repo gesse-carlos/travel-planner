@@ -39,6 +39,38 @@ const createTrip = async (client, name = 'Viagem de teste') => {
   return data;
 };
 
+test('AC-ICONES-01, AC-ICONES-02: perfis pertencem à conta, são visíveis a membros e ícones de viagem são compartilhados', async () => {
+  const owner = await createTestUser('icon-owner');
+  const member = await createTestUser('icon-member');
+  const outsider = await createTestUser('icon-outsider');
+  const { data: { user: ownerUser }, error: ownerUserError } = await owner.client.auth.getUser();
+  assert.ifError(ownerUserError);
+  const trip = await createTrip(owner.client);
+  const { data: invite, error: inviteError } = await owner.client.rpc('create_trip_invite', { p_trip_id: trip.id, p_email: member.email });
+  assert.ifError(inviteError);
+  const { error: acceptError } = await member.client.rpc('accept_trip_invite', { p_token: invite.token });
+  assert.ifError(acceptError);
+  const { error: profileError } = await owner.client.from('user_profiles').upsert({ user_id: ownerUser.id, icon: 'heart' });
+  assert.ifError(profileError);
+  const { data: visible, error: visibleError } = await member.client.from('user_profiles').select('user_id, icon').eq('user_id', ownerUser.id);
+  assert.ifError(visibleError);
+  assert.deepEqual(visible, [{ user_id: ownerUser.id, icon: 'heart' }]);
+  const { data: hidden, error: hiddenError } = await outsider.client.from('user_profiles').select('user_id').eq('user_id', ownerUser.id);
+  assert.ifError(hiddenError);
+  assert.deepEqual(hidden, []);
+  const { error: spoofError } = await outsider.client.from('user_profiles').upsert({ user_id: ownerUser.id, icon: 'pin' });
+  assert.ok(spoofError);
+  const { error: invalidError } = await owner.client.from('user_profiles').upsert({ user_id: ownerUser.id, icon: 'invalid' });
+  assert.ok(invalidError);
+  const { error: saveError } = await owner.client.rpc('save_shared_trip', {
+    p_trip_id: trip.id, p_expected_version: trip.version, p_state: { trip: { name: trip.name, icon: 'train' } },
+  });
+  assert.ifError(saveError);
+  const { data: shared, error: sharedError } = await member.client.from('trips').select('state').eq('id', trip.id).single();
+  assert.ifError(sharedError);
+  assert.equal(shared.state.trip.icon, 'train');
+});
+
 test('AC-BD-01, AC-GESTAO-03: cria viagem, associa proprietário e aplica RLS a leituras', async () => {
   const owner = await createTestUser('owner');
   const outsider = await createTestUser('outsider');
@@ -173,6 +205,67 @@ test('AC-GESTAO-02: keeps each trip state isolated when switching between saved 
     p_trip_id: firstTrip.id,
     p_expected_version: 1,
     p_state: makeState('Estado da primeira viagem'),
+  });
+
+  test('AC-HIST-02: histórico é transacional, autenticado e legível apenas por membros', async () => {
+    const owner = await createTestUser('history-owner');
+    const member = await createTestUser('history-member');
+    const outsider = await createTestUser('history-outsider');
+    const { error: metadataError } = await member.client.auth.updateUser({ data: { display_name: 'Marina' } });
+    assert.ifError(metadataError);
+    const trip = await createTrip(owner.client);
+    const { data: invitation, error: inviteError } = await owner.client.rpc('create_trip_invite', {
+      p_trip_id: trip.id, p_email: member.email,
+    });
+    assert.ifError(inviteError);
+    const { error: acceptError } = await member.client.rpc('accept_trip_invite', { p_token: invitation.token });
+    assert.ifError(acceptError);
+
+    const save = (client, state, expected = 1) => client.rpc('save_shared_trip', {
+      p_trip_id: trip.id, p_expected_version: expected, p_state: state,
+    });
+    const concurrent = await Promise.all([
+      save(owner.client, { ...makeState('Primeira'), documents: [{ notes: 'segredo de teste' }] }),
+      save(member.client, { ...makeState('Segunda'), stays: [{ notes: 'segredo de teste' }] }),
+    ]);
+    concurrent.forEach(({ error }) => assert.ifError(error));
+    assert.equal(concurrent.filter(({ data }) => !data.conflict).length, 1);
+    assert.equal(concurrent.filter(({ data }) => data.conflict).length, 1);
+    const { data: secondSave, error: secondError } = await save(member.client, {
+      ...makeState('Terceira'), stays: [{ notes: 'outro segredo de teste' }],
+    }, 2);
+    assert.ifError(secondError);
+    assert.equal(secondSave.version, 3);
+
+    const { data: history, error: historyError } = await member.client.from('trip_change_history')
+      .select('*').eq('trip_id', trip.id).order('version');
+    assert.ifError(historyError);
+    assert.deepEqual(history.map((entry) => entry.version), [2, 3]);
+    assert.equal(history[1].author_name, 'Marina');
+    assert.ok(history[1].changes.includes('Hospedagens'));
+    assert.ok(!JSON.stringify(history).includes('segredo de teste'));
+    assert.ok(history.every((entry) => entry.changed_at && entry.author_id));
+
+    const { data: hidden, error: hiddenError } = await outsider.client.from('trip_change_history').select('*').eq('trip_id', trip.id);
+    assert.ifError(hiddenError);
+    assert.deepEqual(hidden, []);
+    const { error: outsiderSave } = await save(outsider.client, makeState('Sem acesso'), 3);
+    assert.ok(outsiderSave);
+    const { error: directWrite } = await member.client.from('trip_change_history').insert({
+      trip_id: trip.id, version: 4, author_name: 'Forjado', changes: ['Falso'],
+    });
+    assert.ok(directWrite);
+
+    const { data: thirdSave, error: thirdError } = await save(owner.client, makeState('Sem nome'), 3);
+    assert.ifError(thirdError);
+    assert.equal(thirdSave.version, 4);
+    const { data: latest, error: latestError } = await owner.client.from('trip_change_history')
+      .select('author_name, author_id').eq('trip_id', trip.id).eq('version', 4).single();
+    assert.ifError(latestError);
+    assert.equal(latest.author_name, 'Usuário sem nome');
+    const { data: ownerAuth, error: ownerAuthError } = await owner.client.auth.getUser();
+    assert.ifError(ownerAuthError);
+    assert.equal(latest.author_id, ownerAuth.user.id);
   });
   assert.ifError(firstError);
   assert.equal(firstSaved.conflict, false);
