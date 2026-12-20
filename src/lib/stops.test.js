@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getStopDateRanges, insertStopBeforeReturn, isValidStopDateRange, normalizeStops, sortStopsByDate } from './stops.js';
+import { getMaxAllocatedDays, getStopDateRanges, insertStopBeforeReturn, isValidStopDateRange, normalizeStops, resizeStopAllocations, sortStopsByDate } from './stops.js';
 
 describe('etapas do cronograma', () => {
   it('AC-CRONO-01: adding a stage to an empty schedule does not create an undefined entry', () => {
@@ -81,5 +81,36 @@ describe('etapas do cronograma', () => {
     expect(isValidStopDateRange('2027-11-27', '2027-11-26')).toBe(false);
     expect(isValidStopDateRange('', '2027-11-26')).toBe(false);
     expect(isValidStopDateRange('2027-02-31', '2027-03-01')).toBe(false);
+  });
+
+  it('AC-CRONO-05: allocation changes resize the stage and shift only its consecutive successors', () => {
+    const stages = [
+      { id: 'london', type: 'destination', days: 4, startDate: '2027-11-26', endDate: '2027-11-29' },
+      { id: 'france', type: 'destination', days: 3, startDate: '2027-11-30', endDate: '2027-12-02' },
+      { id: 'rome', type: 'destination', days: 2, startDate: '2027-12-10', endDate: '2027-12-11' },
+    ];
+
+    const increased = resizeStopAllocations(stages, '2027-11-26', { london: 5 });
+
+    expect(increased).not.toBe(stages);
+    expect(stages[0].endDate).toBe('2027-11-29');
+    expect(increased).toMatchObject([
+      { id: 'london', days: 5, endDate: '2027-11-30' },
+      { id: 'france', startDate: '2027-12-01', endDate: '2027-12-03' },
+      { id: 'rome', startDate: '2027-12-10', endDate: '2027-12-11' },
+    ]);
+  });
+
+  it('AC-CRONO-05: a one-day flight still arrives the following day when its allocation grows', () => {
+    const stages = [
+      { id: 'out', type: 'flight', days: 1, startDate: '2027-11-26', endDate: '2027-11-27' },
+      { id: 'london', type: 'destination', days: 4, startDate: '2027-11-27', endDate: '2027-11-30' },
+    ];
+
+    expect(getMaxAllocatedDays('2027-11-26', '2027-11-27', 'flight')).toBe(1);
+    expect(resizeStopAllocations(stages, '2027-11-26', { out: 2 })).toMatchObject([
+      { id: 'out', days: 2, startDate: '2027-11-26', endDate: '2027-11-28' },
+      { id: 'london', startDate: '2027-11-28', endDate: '2027-12-01' },
+    ]);
   });
 });

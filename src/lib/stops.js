@@ -9,7 +9,7 @@ const isReturnFlight = (stop) => stop.type === 'flight'
   && /\b(?:volta|retorno|return|back)\b/i.test(`${stop.name || ''} ${stop.city || ''}`);
 
 export const insertStopBeforeReturn = (stops, newStop) => {
-  const currentStops = normalizeStops(stops);
+  const currentStops = [...normalizeStops(stops)];
   const flights = currentStops.filter((stop) => stop.type === 'flight');
   const outboundIndex = currentStops.findIndex((stop) =>
     stop.type === 'flight' && (isOutboundFlight(stop) || (flights.length === 1 && !isReturnFlight(stop))),
@@ -24,23 +24,84 @@ export const insertStopBeforeReturn = (stops, newStop) => {
 };
 
 export const addCalendarDays = (date, count) => {
-  const result = new Date(`${date}T12:00:00`);
-  result.setDate(result.getDate() + count);
-  return `${result.getFullYear()}-${String(result.getMonth() + 1).padStart(2, '0')}-${String(result.getDate()).padStart(2, '0')}`;
+  const [year, month, day] = date.split('-').map(Number);
+  const result = new Date(Date.UTC(year, month - 1, day + count));
+  return `${result.getUTCFullYear()}-${String(result.getUTCMonth() + 1).padStart(2, '0')}-${String(result.getUTCDate()).padStart(2, '0')}`;
 };
 
 const isDate = (value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
-  const date = new Date(`${value}T12:00:00`);
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
   return !Number.isNaN(date.getTime())
-    && `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` === value;
+    && `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}` === value;
 };
 const stageDays = (stop) => Math.max(1, Number(stop.days) || 1);
+const dayOffset = (first, last) => {
+  const [firstYear, firstMonth, firstDay] = first.split('-').map(Number);
+  const [lastYear, lastMonth, lastDay] = last.split('-').map(Number);
+  return (Date.UTC(lastYear, lastMonth - 1, lastDay) - Date.UTC(firstYear, firstMonth - 1, firstDay)) / 86400000;
+};
+const nextStageStart = (stop, nextStop) => addCalendarDays(
+  stop.endDate,
+  stop.type === 'flight' || nextStop.type === 'flight' ? 0 : 1,
+);
+const isContiguous = (stop, nextStop) => nextStop.startDate === nextStageStart(stop, nextStop);
+const endDateForAllocation = (startDate, days, type) =>
+  addCalendarDays(startDate, type === 'flight' ? days : days - 1);
+
 export const isValidStopDateRange = (startDate, endDate) =>
   isDate(startDate) && isDate(endDate) && startDate <= endDate;
 
+export const getMaxAllocatedDays = (startDate, endDate, type) => {
+  if (!isValidStopDateRange(startDate, endDate)) return 0;
+  return Math.max(1, dayOffset(startDate, endDate) + (type === 'flight' ? 0 : 1));
+};
+
+export const resizeStopAllocations = (stops, tripStartDate, allocations) => {
+  const ranges = sortStopsByDate(getStopDateRanges(stops, tripStartDate));
+  const updated = new Map();
+  let shiftedEndBy = 0;
+
+  ranges.forEach((range, index) => {
+    const previous = ranges[index - 1];
+    if (previous && !isContiguous(previous, range)) shiftedEndBy = 0;
+
+    const changed = Object.prototype.hasOwnProperty.call(allocations, range.id);
+    const days = changed ? allocations[range.id] : stageDays(range);
+    const startDate = addCalendarDays(range.startDate, shiftedEndBy);
+    const endDate = changed
+      ? endDateForAllocation(startDate, days, range.type)
+      : addCalendarDays(range.endDate, shiftedEndBy);
+    const endShift = dayOffset(range.endDate, endDate);
+    const original = stops.find((stop) => stop.id === range.id);
+
+    updated.set(range.id, {
+      ...original,
+      ...(changed ? { days } : {}),
+      ...(changed || startDate !== range.startDate || endDate !== range.endDate
+        ? { startDate, endDate }
+        : {}),
+    });
+    shiftedEndBy = endShift;
+  });
+
+  return stops.map((stop) => updated.get(stop.id) || stop);
+};
+
+export const shiftStopDates = (stops, tripStartDate, days) => {
+  if (!days) return stops;
+  const ranges = getStopDateRanges(stops, tripStartDate);
+  const shifted = new Map(ranges.map((range) => [range.id, {
+    ...stops.find((stop) => stop.id === range.id),
+    startDate: addCalendarDays(range.startDate, days),
+    endDate: addCalendarDays(range.endDate, days),
+  }]));
+  return stops.map((stop) => shifted.get(stop.id) || stop);
+};
+
 export const getStopDateRanges = (stops, tripStartDate) => {
-  const sequence = normalizeStops(stops);
+  const sequence = [...normalizeStops(stops)];
   const flights = sequence.filter((stop) => stop.type === 'flight');
   const outboundIndex = sequence.findIndex((stop) =>
     stop.type === 'flight'

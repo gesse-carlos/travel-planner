@@ -75,9 +75,8 @@ depois preparar dark mode em camada própria, sem antecipá-lo nesta refatoraç�
 
 Branch `gesse-carlos-refatorar-arquitetura-frontend`, baseada no PR
 [#9](https://github.com/gesse-carlos/travel-planner/pull/9)
-(`gesse-carlos-registro-progresso-rota`); PR
-[#10](https://github.com/gesse-carlos/travel-planner/pull/10) aberto, integração
-pendente. A interface foi
+(`gesse-carlos-registro-progresso-rota`); PR #10 foi integrado ao #9 e o #9 à
+`main`. A interface foi
 separada em telas e componentes, preservando o estado central e os fluxos de
 sincronização. Dados iniciais, utilitários e estilos têm locais identificáveis;
 o README explica onde continuar o desenvolvimento.
@@ -89,10 +88,8 @@ disponível neste ambiente; nenhum serviço de produção foi utilizado.
 
 ## Camada de bandeiras nas hospedagens — 19/12/2026
 
-Branch `gesse-carlos-bandeiras-hospedagens`, baseada na branch do PR
-[#10](https://github.com/gesse-carlos/travel-planner/pull/10); PR
-[#11](https://github.com/gesse-carlos/travel-planner/pull/11) aberto, integração
-pendente. Cartões e resumo de hospedagens exibem a
+Branch `gesse-carlos-bandeiras-hospedagens`, baseada na branch do PR #10; PR #11
+foi integrado ao #10 e à `main`. Cartões e resumo de hospedagens exibem a
 bandeira do país informado ou do destino inequívoco; localização desconhecida,
 ambígua ou sem bandeira suportada usa ícone neutro.
 
@@ -104,10 +101,8 @@ revisar e integrar as camadas na ordem do stack, sem merge automático.
 
 ## Camada de favicon e títulos — 19/12/2026
 
-Branch `gesse-carlos-favicon-titulos-por-rota`, baseada na branch do PR
-[#11](https://github.com/gesse-carlos/travel-planner/pull/11); PR
-[#12](https://github.com/gesse-carlos/travel-planner/pull/12) aberto, integração
-pendente. A marca e o favicon compartilham o mesmo
+Branch `gesse-carlos-favicon-titulos-por-rota`, baseada na branch do PR #11; PR
+#12 foi integrado ao #11 e à `main`. A marca e o favicon compartilham o mesmo
 símbolo, e o título da aba acompanha a seção inclusive no acesso direto e no
 histórico, com fallback para a visão geral.
 
@@ -115,6 +110,25 @@ Validação local: `npm test` (54 testes aprovados), `npm run build` e
 `npm run check:criteria -- origin/gesse-carlos-bandeiras-hospedagens` aprovados.
 Não houve alterações em serviços ou dados de produção. Próximo passo: revisar
 esta camada e integrar os PRs na ordem do stack, sem merge automático.
+
+## Camada de consistência de datas — 19/12/2026
+
+Branch `gesse-carlos-sincronizar-datas-cronograma`, criada como camada linear
+sobre o histórico do PR #12. A cadeia anterior foi integrada à `main`; PR #13
+está aberto contra `main`, sem merge. Alocação por etapa, datas e duração total
+estão alinhadas; a semântica de chegada de voo no dia seguinte para voo alocado
+por um dia foi preservada; etapas consecutivas são movidas ao redimensionar uma
+etapa e lacunas de datas explícitas são mantidas. Início move as datas sem mudar
+a duração; duração e data final seguem o intervalo geral inclusivo. Valores que
+excedem o intervalo visível são recusados.
+
+Critérios: **AC-CRONO-01** e **AC-CRONO-05**, rastreados em
+`src/lib/stops.test.js` e `src/App.test.jsx`; os testes cobrem botões +/−,
+início, duração, fim, alocação incompatível, etapas explicitamente separadas e
+voo de um dia com chegada no dia seguinte. Validação: `npm test` (61 testes),
+`npm run build` e `npm run check:criteria -- origin/main` aprovados; testes
+focados também aprovados sob `TZ=Pacific/Honolulu`. Nenhum
+serviço ou dado de produção foi usado. Integração permanece pendente.
 
 ## Atualização contínua
 

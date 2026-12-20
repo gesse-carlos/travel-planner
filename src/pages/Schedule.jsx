@@ -4,10 +4,10 @@ import FlagIcon from '../components/FlagIcon.jsx';
 import { countryStyles } from '../data/countries.js';
 import { fmtDate } from '../lib/format.js';
 
-export const renderSchedule = ({ state, totalDaysDraft, setTotalDaysDraft, commitTotalDays, tripEnd, onEndDateChange, balance, sumDays, stopDates, dateConflicts, addStop, updateTrip, askAllocation, reorderStop, openForm, removeStop }) => <section className="panel schedule-panel">
+export const renderSchedule = ({ state, totalDaysDraft, setTotalDaysDraft, commitTotalDays, tripEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, askAllocation, reorderStop, openForm, removeStop }) => <section className="panel schedule-panel">
     <div className="section-top"><div><p className="eyebrow">ITINERÁRIO DA VIAGEM</p><h2>Cronograma de destinos</h2><p className="muted">Defina as datas de cada etapa; a lista segue a data inicial.</p></div><button className="button secondary" onClick={addStop}><Icon name="plus" size={16} /> Adicionar etapa</button></div>
     <div className="trip-settings">
-      <label className="inline-field">Início <input type="date" value={state.trip.startDate} onChange={(event) => updateTrip({ startDate: event.target.value })} /></label>
+      <label className="inline-field">Início <input type="date" value={state.trip.startDate} onChange={(event) => onStartDateChange(event.target.value)} /></label>
       <label className="inline-field">Duração <input type="number" min="1" value={totalDaysDraft} onChange={(event) => setTotalDaysDraft(event.target.value)} onBlur={(event) => commitTotalDays(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()} /> dias</label>
       <label className="inline-field">Data final <input type="date" value={tripEnd} onChange={(event) => onEndDateChange(event.target.value)} /></label>
       <div className={`day-balance ${balance < 0 ? 'negative' : ''}`}>{balance > 0 ? `${balance} ${balance === 1 ? 'dia disponível' : 'dias disponíveis'}` : balance === 0 ? 'Distribuição completa' : `${Math.abs(balance)} dias a redistribuir`}</div>
@@ -23,7 +23,7 @@ export const renderSchedule = ({ state, totalDaysDraft, setTotalDaysDraft, commi
           </div>;
         })}
       </div>
-      <div className="legend-row"><span><i className="legend-dot flight-dot" /> Voos / deslocamentos</span><span>A alocação é independente das datas de calendário.</span></div>
+      <div className="legend-row"><span><i className="legend-dot flight-dot" /> Voos / deslocamentos</span><span>Alterar dias ajusta as datas da etapa e move etapas consecutivas.</span></div>
     </div>
     {balance < 0 && <div className="alert warning"><Icon name="info" /> A soma das etapas excede a duração da viagem. Ajuste as etapas para continuar.</div>}
     {dateConflicts.length > 0 && <div className="alert warning conflict-list"><Icon name="info" /><div><strong>Há registros fora das novas datas. Eles foram preservados:</strong><ul>{dateConflicts.map((conflict) => <li key={conflict}>{conflict}</li>)}</ul><span>Edite as datas na área correspondente para resolver cada conflito.</span></div></div>}
@@ -45,5 +45,5 @@ export const renderSchedule = ({ state, totalDaysDraft, setTotalDaysDraft, commi
         })}</tbody>
       </table>
     </div>
-    <p className="table-foot">As datas dos destinos incluem início e fim; em voos, o fim é a chegada e pode coincidir com o início do destino seguinte. Dias alocados não são recalculados ao editar datas.</p>
+    <p className="table-foot">As datas dos destinos incluem início e fim; em voos, 26→27 pode corresponder a 1 dia alocado. Ao alterar a alocação, etapas consecutivas posteriores são deslocadas para preservar sua duração e sequência; etapas com intervalo próprio são mantidas. Início move todas as etapas, e duração/data final usam intervalo geral inclusivo.</p>
   </section>;
