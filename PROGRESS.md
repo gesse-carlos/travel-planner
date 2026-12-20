@@ -1,5 +1,38 @@
 # Progresso do Rota
 
+## Consolidação para `main` — 20/12/2026
+
+Branch `gesse-carlos-persistent-dark-mode-main-pr` criada sobre `main`
+(`c287b2e`). O delta líquido desta branch reúne os PRs #15–19, até então
+integrados apenas à cadeia de branches de funcionalidades, e o delta completo
+do PR #20, integrado à `gesse-carlos-historico-autoria-viagem` (`ee12bcf`),
+não à `main`. PR #15 redesenha a impressão da viagem; #16 ajusta saldo e
+duração; #17 adiciona tema escuro persistente; #18 registra autoria e
+histórico; #19 adiciona ícones de perfil e viagem; #20 corrige a atualização
+imediata do cronograma. A comparação usou o estado atual das branches; esta
+branch foi criada a partir de `main`, sem reutilizar uma branch de
+funcionalidades como base do PR.
+
+O PR consolidado [#21](https://github.com/gesse-carlos/travel-planner/pull/21)
+está aberto para revisão contra `main`; não foi mesclado. A gravação descrita na
+investigação do PR #20 pode refletir comportamento anterior ao PR #16; a versão
+implantada não foi confirmada. Nenhuma migration, serviço ou dado de produção
+foi alterado ou consultado nesta tarefa.
+
+Validação local: `npm test` (86 testes aprovados) e `npm run build` aprovados.
+`npm run check:criteria -- origin/main` também aprovado.
+Os testes de integração Supabase e pgTAP não foram executados porque Docker e
+Supabase CLI não estão disponíveis neste ambiente; nenhum endpoint remoto foi
+usado.
+
+## Camada de modo escuro
+
+Alternância clara/escura acessível e persistida neste navegador, independente da
+viagem; sem escolha salva acompanha a preferência do sistema. O tema cobre a
+interface e mantém o documento de impressão claro. Critério rastreável:
+**AC-TEMA-01**, com testes em `src/components/ThemeControl.test.jsx`; o recurso
+está incluído nesta consolidação para `main`.
+
 Checkpoint para retomar o trabalho após uma pausa. Retrato verificado em
 19/12/2026 (horário de Brasília); estados de PRs e sessões podem mudar.
 Base definitiva: `main`. Confira o GitHub e o repositório novamente antes de continuar.
@@ -17,13 +50,13 @@ sincronização e composição, com telas em `src/pages`, componentes em
 `src/lib`. O compartilhamento usa Supabase
 Auth, Postgres/RLS e Realtime; o planejamento é um JSONB versionado por viagem,
 com membros e convites separados. Migrations e testes locais ficam em `supabase/`
-e `tests/`. O PDF atual é a impressão do navegador, não um documento dedicado.
+e `tests/`. A exportação abre a impressão do navegador com um documento próprio
+da viagem; não gera PDF no servidor.
 Consulte `README.md` para configuração e `FUNCIONALIDADES.md` para critérios.
 
 ## Trabalho integrado e pendente
 
-Na consulta, a base local coincidia com `origin/main` em `3b5e4ef`. PRs para
-`main` verificados no GitHub:
+Estado confirmado em 20/12/2026. PRs já integrados à `main`:
 
 | PR | Estado | Resultado |
 | --- | --- | --- |
@@ -35,28 +68,31 @@ Na consulta, a base local coincidia com `origin/main` em `3b5e4ef`. PRs para
 | [#6](https://github.com/gesse-carlos/travel-planner/pull/6) | Integrado | Gestão de viagens compartilhadas e exclusão pelo proprietário. |
 | [#7](https://github.com/gesse-carlos/travel-planner/pull/7) | Integrado | Critérios de aceite e verificação de qualidade. |
 | [#8](https://github.com/gesse-carlos/travel-planner/pull/8) | Integrado | Datas próprias e ordenação do cronograma, com datas de voos separadas. |
+| #9 | Integrado | Arquitetura frontend em telas e componentes. |
+| #10–12 | Sem delta pendente | Nenhuma diferença restante contra `main`. |
+| #13 | Integrado | Consistência de datas do cronograma. |
+| #14 | Integrado | Etapa de bate-volta. |
 
-Na listagem consultada, as demais sessões de implementação estavam vinculadas
-a PRs; esta camada de checkpoint ainda estava sendo preparada, sem PR naquele
-momento. Alterações não commitadas em outras sessões não foram verificadas.
-Não presumir que toda alteração local esteja integrada.
+Os PRs #15–19 foram integrados na cadeia de branches de funcionalidades, não na
+`main`; o PR #20 foi integrado a essa cadeia após o PR #19. O delta combinado
+está reunido no PR [#21](https://github.com/gesse-carlos/travel-planner/pull/21)
+contra `main`, ainda em revisão.
 
-## Próximas camadas
+## Camadas planejadas e estado atual
 
-Ordem sugerida, não dependência obrigatória. Cada item deve ter branch e PR
-próprios; atualizar este arquivo na mesma camada. O estado inicial abaixo é
-**pendente**, não uma afirmação de que não exista implementação parcial.
+Ordem sugerida, não dependência obrigatória. Os estados abaixo refletem a
+verificação de 20/12/2026.
 
-| Ordem | Item solicitado | Estado inicial |
+| Ordem | Item solicitado | Estado atual |
 | --- | --- | --- |
 | 1 | Corrigir participantes: a interface indica 0 apesar do relato de 2 usuários. Investigar dados e permissões antes de corrigir. | Pendente; relato não reproduzido aqui |
-| 2 | Ícones de país nas hospedagens no lugar da cama. | Implementado nesta camada; integração pendente |
-| 3 | Favicon com o R do dashboard e título da aba refletindo a rota. | Implementado nesta camada; integração pendente |
-| 4 | Ícones de perfil e de viagem. | Pendente |
-| 5 | PDF com layout de documento, sem inputs de edição. | Pendente |
-| 6 | Arquitetura e pastas acessíveis a desenvolvedores: components, pages, assets etc. | Em revisão nesta camada |
-| 7 | Dark mode. | Pendente |
-| 8 | Último usuário que alterou, clicável para resumo em popup e histórico consultável. | Pendente; modelo e escopo a definir |
+| 2 | Ícones de país nas hospedagens no lugar da cama. | Integrado à `main` via PR #11 |
+| 3 | Favicon com o R do dashboard e título da aba refletindo a rota. | Integrado à `main` via PR #12 |
+| 4 | Ícones de perfil e de viagem. | Incluído na consolidação para `main` |
+| 5 | PDF com layout de documento, sem inputs de edição. | Incluído na consolidação para `main` |
+| 6 | Arquitetura e pastas acessíveis a desenvolvedores: components, pages, assets etc. | Integrado à `main` via PR #9 |
+| 7 | Dark mode. | Incluído na consolidação para `main` |
+| 8 | Último usuário que alterou, clicável para resumo em popup e histórico consultável. | Incluído na consolidação para `main` |
 
 ## Validação e retomada
 
@@ -68,8 +104,8 @@ aponte a suíte de integração para produção. Nesta camada documental não fo
 exercitados fluxos reais com duas contas nem serviços externos; a configuração e
 o estado atuais desses serviços não foram verificados.
 
-Próximo passo desta sequência: revisar as camadas de checkpoint e arquitetura;
-depois preparar dark mode em camada própria, sem antecipá-lo nesta refatoração.
+Próximo passo desta sequência: revisar a consolidação de PRs #15–20 contra
+`main`; não confirmar implantação nem aplicar migrations em serviços remotos.
 
 ## Camada de arquitetura — 19/12/2026
 
@@ -138,6 +174,84 @@ e limitações, além do próximo passo. Reconfirme estados antes de registrá-l
 identifique dúvidas como não verificadas. Não inclua segredos, credenciais,
 chaves ou valores sensíveis de configuração.
 
+## Camada de ícones de perfil e viagem — 19/12/2026
+
+Branch `gesse-carlos-icones-perfis-viagens`, sobre
+`gesse-carlos-historico-autoria-viagem` (PR #18); integração pendente.
+Ícones integrados com prévia são escolhidos por conta ou viagem; dados antigos
+mantêm fallback. Perfis aparecem também nas novas notas de seus autores.
+Critérios **AC-ICONES-01** e **AC-ICONES-02** são rastreados em testes de
+interface e integração local. As escolhas de outros perfis são atualizadas ao
+reabrir a viagem ou ao atualizar sua versão.
+
+Validação: `npm test` (82 testes) e `npm run build` aprovados. A migration e
+suas políticas RLS foram exercitadas em PostgreSQL local isolado via PGlite;
+a suíte completa Supabase não foi executada por ausência de Docker e da CLI.
+Nenhum serviço ou dado de produção foi utilizado. Próximo passo: executar a
+integração Supabase local e revisar esta camada antes da integração do stack.
+
+## Correção de saldo e digitação — 20/12/2026
+
+Branch `gesse-carlos-corrigir-saldo-atualizacao-imediata`, sobre
+`gesse-carlos-historico-autoria-viagem` (PR #18 integrado); esta correção está
+pendente de revisão. A data
+final acompanha a duração em edição, inclusive valores intermediários menores
+que os dias já alocados, identificados como provisórios até a redistribuição.
+Cliques rápidos verificam o saldo do estado atual; confirmações validam novamente
+os doadores e o total. Valores numéricos inseguros e datas fora do intervalo
+suportado são recusados.
+
+Na gravação, duração e alocação aumentam juntas e o saldo não diminui: o
+comportamento coincide com o código anterior ao PR #16. A revisão não permite
+identificar com certeza a versão implantada na gravação. Os testes do PR #16
+teriam detectado o saldo antigo no código testado, mas usavam ambiente local
+simulado e não verificavam qual versão estava implantada; na digitação usavam
+viagem sem etapas e, na alocação, eventos separados. Não exercitavam valor
+parcial abaixo da soma nem cliques agrupados. As três novas regressões específicas
+falharam na base anterior à correção desta camada.
+Reprodução visual local com dados fictícios: 21→29 dias mostra 24/12 sem
+blur, os oito incrementos consomem o saldo e o nono exige realocação.
+O ambiente compartilhado da gravação não foi alterado nem reproduzido.
+
+Critério **AC-CRONO-07** em `src/App.test.jsx`. Sobre a base atual:
+`npm test` (86 testes), `npm run build` e
+`npm run check:criteria -- origin/gesse-carlos-historico-autoria-viagem` aprovados. Nenhum dado ou serviço
+de produção foi usado. Próximo passo: revisar o PR e a versão efetivamente
+implantada, sem merge automático.
+
+## Camada de autoria e histórico — 19/12/2026
+
+Branch `gesse-carlos-historico-autoria-viagem`, sobre
+`gesse-carlos-implementar-modo-escuro` (PR #17); integração pendente. Salvamentos
+compartilhados aceitos registram autor, horário e áreas alteradas na mesma
+transação, sem copiar valores do planejamento; membros podem consultar o
+histórico paginado pelo indicador. Não há histórico retroativo.
+
+Critérios **AC-HIST-01** e **AC-HIST-02**: testes em
+`src/components/TripChangeHistory.test.jsx` e
+`tests/integration/shared-trips.test.js`. `npm test` aprovou 77 testes e
+`npm run build` aprovou. A integração de banco exige Docker e Supabase local
+descartável; não foi executada neste ambiente sem essas ferramentas.
+Nenhum dado ou serviço de produção foi usado. Próximo passo:
+executar a integração local antes de integrar a cadeia, sem merge automático.
+
+## Camada de saldo e atualização do cronograma — 19/12/2026
+
+Branch `gesse-carlos-corrigir-atualizacao-limite-dias`, baseada em
+`gesse-carlos-redesenhar-exportacao-pdf` (PR #15); PR #16 aberto, integração pendente.
+Alocações agora consomem ou liberam saldo sem alterar a duração da viagem;
+excesso exige redistribuição escolhida pelo usuário. A duração válida atualiza
+a data final durante a edição, mantendo o foco. Voos e bate-voltas mantêm as
+regras existentes.
+
+Critério **AC-CRONO-07**, rastreado em `src/App.test.jsx`: edição sem blur,
+saldo, excesso de 300 dias, cancelamento e redistribuição explícita.
+Validação local: `npm test` (69 testes), `npm run build` e
+`npm run check:criteria -- origin/gesse-carlos-redesenhar-exportacao-pdf`
+aprovados. Nenhum
+serviço ou dado de produção foi usado. Próximo passo: revisar e integrar esta
+camada após o PR #15, sem merge automático.
+
 ## Camada de bate-volta — 19/12/2026
 
 Branch `gesse-carlos-adicionar-etapa-bate-volta`, baseada na branch do PR #13,
@@ -151,3 +265,18 @@ Critério **AC-CRONO-06**: `src/App.test.jsx` e `src/lib/stops.test.js`.
 Validação local: `npm test` (63 testes) e `npm run build` aprovados. Não houve
 acesso ou alteração de serviços ou dados de produção. Próximo passo: revisar
 o PR desta camada e integrar a cadeia na ordem, sem merge automático.
+
+## Camada de exportação PDF — 19/12/2026
+
+Branch `gesse-carlos-redesenhar-exportacao-pdf`, sobre
+`gesse-carlos-adicionar-etapa-bate-volta`; integração pendente. A impressão
+gera um documento próprio da viagem, com etapas e registros em leitura, sem
+controles de edição, em qualquer seção. A exportação continua usando o navegador.
+
+Critérios **AC-PDF-01**, **AC-PDF-02** e **AC-PDF-03**: testes em
+`src/App.test.jsx` e `src/components/TripPrintDocument.test.jsx`. Validação:
+`npm test` (66 testes), `npm run build` e `npm run check:criteria -- origin/main`
+aprovados; PDF demonstrativo local gerado pelo Edge e texto extraído conferido.
+A paginação final depende do navegador e de suas configurações. Nenhum dado ou
+serviço de produção foi usado. Próximo passo: revisar esta camada e integrar a
+cadeia na ordem, sem merge automático.

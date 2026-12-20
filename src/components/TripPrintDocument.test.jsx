@@ -1,0 +1,47 @@
+import React from 'react';
+import { describe, expect, it } from 'vitest';
+import { render, within } from '@testing-library/react';
+import TripPrintDocument from './TripPrintDocument.jsx';
+import { createEmptyTripState } from '../data/trip.js';
+import { getStopDateRanges, sortStopsByDate } from '../lib/stops.js';
+
+describe('documento de impressão', () => {
+  it('AC-PDF-02: apresenta etapas, datas e duração sem controles editáveis', () => {
+    const state = createEmptyTripState('Viagem de teste');
+    state.trip = { ...state.trip, startDate: '2027-05-01', totalDays: 4, travelers: ['Ana'] };
+    state.stops = [
+      { id: 'a', name: 'Voo de ida', city: 'Brasil a Lisboa', type: 'flight', days: 1, startDate: '2027-05-01', endDate: '2027-05-02' },
+      { id: 'b', name: 'Lisboa', city: 'Lisboa', country: 'it', type: 'destination', days: 3, startDate: '2027-05-02', endDate: '2027-05-04' },
+      { id: 'c', name: 'Sintra', city: 'Sintra', type: 'day-trip', days: 1, startDate: '2027-05-03', endDate: '2027-05-03' },
+    ];
+    const stopDates = sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
+    const { container } = render(<TripPrintDocument state={state} stopDates={stopDates} tripEnd="2027-05-04" />);
+    const doc = within(container);
+    expect(doc.getByText('Viagem de teste')).toBeTruthy();
+    expect(doc.getByText('Voo / transporte')).toBeTruthy();
+    expect(doc.getByText('Destino')).toBeTruthy();
+    expect(doc.getByText('Bate-volta')).toBeTruthy();
+    expect(doc.getByText('Itália')).toBeTruthy();
+    expect(doc.getByText(/01 de mai de 2027.*02 de mai de 2027/)).toBeTruthy();
+    expect(doc.getByText(/sem pernoite/).textContent).toContain('1 dia');
+    expect(container.querySelector('input, textarea, select, button, [contenteditable="true"]')).toBeNull();
+  });
+
+  it('AC-PDF-03: inclui registros, notas e tarefas sem perder informações preenchidas', () => {
+    const state = createEmptyTripState('Viagem de teste');
+    state.activities = [{ id: 'a', name: 'Museu', date: '2027-05-02', notes: 'Levar ingresso', link: 'https://example.com/ingresso', price: 20, currency: 'EUR' }];
+    state.stays = [{ id: 's', name: 'Hotel', checkIn: '2027-05-02', checkOut: '2027-05-04' }];
+    state.transports = [{ id: 't', from: 'Lisboa', to: 'Sintra', mode: 'Trem' }];
+    state.reservations = [{ id: 'r', name: 'Jantar', status: 'Reservado' }];
+    state.budgets = [{ id: 'b', name: 'Alimentação', estimated: 50, actual: 0, currency: 'EUR' }];
+    state.prepTasks = [{ id: 'p', text: 'Passaporte', done: true }];
+    state.documents = [{ id: 'd', name: 'Seguro', notes: 'Apólice' }];
+    state.dayNotes = { '2027-05-03': 'Encontrar na estação' };
+    const { container } = render(<TripPrintDocument state={state} stopDates={[]} tripEnd={state.trip.startDate} />);
+    const doc = within(container);
+    for (const text of ['Museu', 'Levar ingresso', 'https://example.com/ingresso', 'Hotel', 'Trem', 'Jantar', 'Alimentação', 'Passaporte', 'Concluído', 'Seguro', 'Apólice', 'Encontrar na estação']) {
+      expect(doc.getByText(text, { exact: false })).toBeTruthy();
+    }
+    expect(container.querySelector('input, textarea, select, button')).toBeNull();
+  });
+});
