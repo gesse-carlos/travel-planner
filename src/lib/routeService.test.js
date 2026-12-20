@@ -43,6 +43,19 @@ describe('AC-TRANSPORTE-07: acesso ao serviço de rotas', () => {
     expect(res.status).toHaveBeenCalledWith(200);
   });
 
+  it('encaminha autocomplete ao endpoint próprio sem divulgar chave ao navegador', async () => {
+    vi.stubEnv('ORS_API_KEY', 'private');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://example.test');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'public');
+    getUser.mockResolvedValue({ data: { user: { id: 'user' } }, error: null });
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [] }) });
+    vi.stubGlobal('fetch', fetch);
+    const res = response();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer session' }, body: { operation: 'autocomplete', query: 'Torre' } }, res);
+    expect(fetch.mock.calls[0][0]).toContain('https://api.heigit.org/pelias/v1/autocomplete?');
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
   it('consulta perfil a pé com chave apenas no servidor e informa limite do provedor', async () => {
     vi.stubEnv('ORS_API_KEY', 'private');
     vi.stubEnv('VITE_SUPABASE_URL', 'https://example.test');

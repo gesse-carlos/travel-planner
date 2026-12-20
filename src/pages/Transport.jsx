@@ -80,7 +80,6 @@ function Transport({
   duplicateTransport,
   invertTransport,
   planTransfer,
-  onUpdatePoints,
   onSaveRoute,
   token,
   travelers = 1,
@@ -153,7 +152,7 @@ function Transport({
       <div className="alert info-alert"><Icon name="info" /><span>Para transportes entre destinos, distâncias, horários, duração e custos devem ser informados manualmente.</span></div>
       <div className="map-placeholder"><span className="map-icon"><Icon name="pin" size={24} /></span><strong>Mapa não configurado</strong><p>O mapa de percursos a pé está disponível em Deslocamentos locais.</p></div>
     </> : (filteredItems.find((item) => item.id === selectedId)
-      ? <MovementMap key={selectedId} movement={filteredItems.find((item) => item.id === selectedId)} token={token} enabled={mapEnabled} onEnable={() => setMapEnabled(true)} onUpdatePoints={(points) => onUpdatePoints(selectedId, points)} onSaveRoute={(route) => onSaveRoute(selectedId, route)} />
+      ? <MovementMap key={selectedId} movement={filteredItems.find((item) => item.id === selectedId)} token={token} enabled={mapEnabled} onEnable={() => setMapEnabled(true)} onEdit={() => openForm('localMovement', filteredItems.find((item) => item.id === selectedId))} onSaveRoute={(route) => onSaveRoute(selectedId, route)} />
       : <div className="map-placeholder"><strong>Selecione um deslocamento local</strong><p>Localize os pontos e visualize o percurso de caminhada no mapa.</p></div>)}
     {filtersContent}
     {tab === 'between' ? <>
@@ -163,8 +162,8 @@ function Transport({
         const mapUrl = buildGoogleMapsUrl(item.departurePoint || item.from, item.arrivalPoint || item.to);
         const transfer = transferSuggestions.find((suggestion) => suggestion.transportId === item.id && suggestion.type === 'arrival');
         return <RecordCard key={item.id} item={{ ...item, name: title }} icon={modeIcon(item.mode)} onEdit={() => openForm('transport', item)} onDelete={() => removeItem('transports', item.id)} extra={<div className="movement-actions">
-          <button className="tiny-btn" aria-label={`Duplicar ${title}`} onClick={() => duplicateTransport(item)}>⧉</button>
-          <button className="tiny-btn" aria-label={`Inverter ${title}`} onClick={() => invertTransport(item)}>⇄</button>
+          <button className="tiny-btn" data-action-tooltip="Duplicar" aria-label={`Duplicar ${title}`} onClick={() => duplicateTransport(item)}>⧉</button>
+          <button className="tiny-btn" data-action-tooltip="Inverter trajeto" aria-label={`Inverter ${title}`} onClick={() => invertTransport(item)}>⇄</button>
         </div>}>
           <div className="route-pair"><strong>{item.departurePoint || item.from}</strong><Icon name="arrow" size={15} /><strong>{item.arrivalPoint || item.to}</strong></div>
           <span>{item.routeType || 'Transporte entre destinos'} · {item.mode || 'Meio não informado'} · {fmtDate(item.date)} {item.time || ''}</span>
@@ -189,14 +188,15 @@ function Transport({
         <button className="button secondary" onClick={() => planTransfer(suggestion)}>Planejar trecho</button>
       </article>)}</div> : <Empty icon="pin" title="Sem sugestões de chegada ou saída" text="Cadastre hospedagens e transportes com cidades de origem/destino correspondentes." />}
       <h3 className="subheading">Trajetos locais</h3>
+      <p className="muted">Ao abrir o mapa, a área visualizada e seu IP são enviados ao OpenStreetMap; para calcular uma caminhada, as coordenadas são enviadas ao openrouteservice.</p>
       <MovementSummary movements={filteredItems} travelers={travelers} />
       {filteredItems.length ? <div className="record-grid">{filteredItems.map((item) => {
         const title = item.name || `${item.from} → ${item.to}`;
         const mapUrl = buildGoogleMapsUrl(item.from, item.to);
         return <RecordCard key={item.id} item={{ ...item, name: title }} icon={modeIcon(item.mode)} onEdit={() => openForm('localMovement', item)} onDelete={() => removeItem('localMovements', item.id)} extra={<div className="movement-actions">
-          {!item.preferred && <button className="tiny-btn" aria-label={`Preferir ${title}`} onClick={() => preferMovement(item.id)}>☆</button>}
-          <button className="tiny-btn" aria-label={`Duplicar ${title}`} onClick={() => duplicateMovement(item)}>⧉</button>
-          <button className="tiny-btn" aria-label={`Inverter ${title}`} onClick={() => invertMovement(item)}>⇄</button>
+          {!item.preferred && <button className="tiny-btn" data-action-tooltip="Definir como preferencial" aria-label={`Preferir ${title}`} onClick={() => preferMovement(item.id)}>☆</button>}
+          <button className="tiny-btn" data-action-tooltip="Duplicar" aria-label={`Duplicar ${title}`} onClick={() => duplicateMovement(item)}>⧉</button>
+          <button className="tiny-btn" data-action-tooltip="Inverter trajeto" aria-label={`Inverter ${title}`} onClick={() => invertMovement(item)}>⇄</button>
         </div>}>
           <div className="route-pair"><strong>{item.from}</strong><Icon name="arrow" size={15} /><strong>{item.to}</strong></div>
           <span>{item.category || 'Personalizado'} · {item.mode || 'Meio não informado'} · {fmtDate(item.date)}</span>
@@ -210,7 +210,7 @@ function Transport({
           {item.payment && <span>Pagamento: {item.payment}</span>}{item.instructions && <p>{item.instructions}</p>}{item.notes && <p>{item.notes}</p>}
           {item.link && <a href={item.link} target="_blank" rel="noreferrer">Abrir link / reserva</a>}
           {mapUrl && <a href={mapUrl} target="_blank" rel="noreferrer">Ver rota no Google Maps</a>}
-          <button type="button" className="inline-action" aria-pressed={selectedId === item.id} onClick={() => setSelectedId(item.id)}>Ver {title} no mapa</button>
+          <button type="button" className="inline-action" aria-pressed={selectedId === item.id} onClick={() => { setSelectedId(item.id); setMapEnabled(true); }}>Ver {title} no mapa</button>
           <div className="directions-alternatives"><strong>Outras alternativas deste trajeto</strong>
             {(state.localMovements || []).filter((alternative) => (alternative.routeKey || alternative.id) === (item.routeKey || item.id) && alternative.id !== item.id).map((alternative) => (
               <span key={alternative.id}>{alternative.mode || 'Meio não informado'} · {alternative.duration || 'Duração não informada'} · {alternative.preferred ? 'Preferencial' : 'Alternativa'}</span>

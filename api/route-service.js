@@ -21,8 +21,9 @@ export default async function handler(req, res) {
     const { operation, query, coordinates } = req.body || {};
     let url;
     let options;
-    if (operation === 'geocode' && typeof query === 'string' && query.trim().length >= 3 && query.length <= 200) {
-      url = `https://api.heigit.org/pelias/v1/search?${new URLSearchParams({ text: query.trim(), size: '5' })}`;
+    if (['geocode', 'autocomplete'].includes(operation) && typeof query === 'string' && query.trim().length >= 3 && query.length <= 200) {
+      const endpoint = operation === 'autocomplete' ? 'autocomplete' : 'search';
+      url = `https://api.heigit.org/pelias/v1/${endpoint}?${new URLSearchParams({ text: query.trim(), size: '5' })}`;
       options = { headers: { Authorization: key } };
     } else if (operation === 'walking' && Array.isArray(coordinates) && coordinates.length >= 2 && coordinates.length <= 50 && coordinates.every(validCoordinate)) {
       url = 'https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson';

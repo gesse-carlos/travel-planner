@@ -569,12 +569,21 @@ h2, h3, p { overflow-wrap: anywhere; }
 .route-point-list li span, .waypoint-row .field { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .route-search-results { display: grid; gap: 6px; margin: 12px 0; }
 .route-search-results button { text-align: left; }
+.route-search-consent { margin-bottom: 14px; }
+.route-search-consent label { display: flex; align-items: center; gap: 8px; }
+.route-point-input { position: relative; }
+.route-point-results { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; max-height: 220px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; border: 1px solid light-dark(#cbdacb, var(--dark-border)); border-radius: 8px; background: light-dark(#fffefa, var(--dark-surface)); box-shadow: var(--shadow); }
+.route-point-results li { padding: 9px; border-radius: 5px; cursor: pointer; overflow-wrap: anywhere; }
+.route-point-results li:hover, .route-point-results li[aria-selected="true"] { background: light-dark(#eaf2e9, var(--dark-border)); }
 .route-waypoints { margin: 18px 0 0; border: 1px solid light-dark(#dce5da, var(--dark-border)); border-radius: 10px; padding: 12px; }
 .route-waypoints legend { font-weight: 700; }
 .transport-filters { display: grid; grid-template-columns: repeat(5, minmax(110px, 1fr)) auto; align-items: end; gap: 8px; margin: 13px 0 16px; }
 .transport-filters label { display: grid; gap: 5px; color: light-dark(#68766c, var(--dark-muted)); font-size: 12px; }
 .transport-filters select, .transport-filters input { width: 100%; min-width: 0; height: 36px; padding: 0 8px; border: 1px solid light-dark(#dce2d8, var(--dark-border)); border-radius: 7px; background: light-dark(#fffefa, var(--dark-surface)); color: light-dark(#35493d, var(--dark-text)); font: inherit; font-size: 12px; }
 .movement-actions { display: flex; gap: 2px; }
+.record-tools [data-action-tooltip] { position: relative; }
+.record-tools [data-action-tooltip]::after { content: attr(data-action-tooltip); position: absolute; z-index: 10; top: calc(100% + 4px); right: 0; width: max-content; max-width: 180px; padding: 5px 8px; border-radius: 5px; background: #243f31; color: #fff; font: 12px/1.3 var(--font-stack); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
+.record-tools [data-action-tooltip]:hover::after, .record-tools [data-action-tooltip]:focus::after { opacity: 1; visibility: visible; }
 .transfer-suggestion { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 14px; border: 1px solid light-dark(#e8e8df, var(--dark-border)); border-radius: 12px; background: light-dark(#fffefa, var(--dark-surface)); }
 .transfer-suggestion > div { min-width: 0; flex: 1; }
 .transfer-suggestion strong, .transfer-suggestion small { display: block; overflow-wrap: anywhere; }

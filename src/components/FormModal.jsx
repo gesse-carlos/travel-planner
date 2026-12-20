@@ -3,15 +3,30 @@ import Icon from './Icon.jsx';
 import Field from './Field.jsx';
 import IconPicker, { tripIcons } from './IconPicker.jsx';
 import { TRIP_ICON_MAX_SIZE } from '../lib/tripIcon.js';
+import { getRoutePoints } from '../lib/routeService.js';
+import RoutePointInput from './RoutePointInput.jsx';
 
-function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon = false, tripIconPath = null, tripIconUrl = null }) {
+function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon = false, tripIconPath = null, tripIconUrl = null, routeToken }) {
   const [values, setValues] = useState(modal.item || modal.initialValues || {});
   const [tripIconFile, setTripIconFile] = useState(null);
   const [removeTripIcon, setRemoveTripIcon] = useState(false);
   const [tripIconPreviewUrl, setTripIconPreviewUrl] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [placeSearchEnabled, setPlaceSearchEnabled] = useState(false);
   const tripIconFileRef = useRef(null);
+  const updatePoints = (transform) => setValues((current) => {
+    const points = transform(getRoutePoints(current));
+    return {
+      ...current,
+      from: points[0].label,
+      to: points[points.length - 1].label,
+      waypoints: points.slice(1, -1).map((point) => point.label),
+      routePoints: points,
+      walkingRoute: null,
+    };
+  });
+  const setPoint = (index, point) => updatePoints((points) => points.map((current, position) => position === index ? point : current));
   const setValue = (name, value) => setValues((current) => {
     const next = {
       ...current,
@@ -52,10 +67,20 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
       <header className="modal-head"><div><p className="eyebrow">{modal.eyebrow || 'PLANEJAMENTO DA VIAGEM'}</p><h2 id="modal-title">{modal.title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar" disabled={saving}><Icon name="close" /></button></header>
       {(modal.kind === 'stop' || modal.kind === 'newStop') && <p className="stop-date-help">Destinos incluem as datas inicial e final. O check-out é opcional, não conta como dia alocado e, se vazio, considera o dia seguinte ao fim. Em voos, informe partida e chegada: 26→27 pode durar 1 dia. Bate-volta ocupa 1 dia, com ida e retorno na mesma data, sem pernoite. Ao mudar dias, a data final e as etapas consecutivas seguintes são ajustadas.</p>}
       <form onSubmit={submit}>
+        {modal.kind === 'localMovement' && <div className="route-search-consent">
+          <label><input type="checkbox" checked={placeSearchEnabled} onChange={(event) => setPlaceSearchEnabled(event.target.checked)} /> Buscar lugares no openrouteservice</label>
+          <p className="muted">Ao ativar, o texto digitado será enviado ao openrouteservice. Não pesquise locais confidenciais. Selecione cada resultado para registrar suas coordenadas e desenhar o percurso.</p>
+        </div>}
         <div className="form-grid">{modal.fields
           .filter((field) => !field.visible || field.visible(values))
           .filter((field) => !['stop', 'newStop'].includes(modal.kind) || field.name !== 'checkOut' || values.type === 'destination' || !values.type)
           .map((field) => {
+            if (modal.kind === 'localMovement' && ['from', 'to'].includes(field.name)) {
+              const points = getRoutePoints(values);
+              const index = field.name === 'from' ? 0 : points.length - 1;
+              return <RoutePointInput key={field.name} label={field.label} point={points[index]} onChange={(point) => setPoint(index, point)}
+                token={routeToken} enabled={placeSearchEnabled} suggestions={modal.locationSuggestions} />;
+            }
             const resolvedField = {
               ...field,
               ...(typeof field.options === 'function' ? { options: field.options(values) } : {}),
@@ -68,25 +93,19 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
           })}</div>
         {modal.kind === 'localMovement' && <fieldset className="route-waypoints">
           <legend>Paradas intermediárias (em ordem)</legend>
-          <p className="muted">Origem e destino são os pontos inicial e final. Você poderá localizar cada ponto no mapa depois de salvar.</p>
+          <p className="muted">Origem e destino são os pontos inicial e final. Escolha um resultado para cada parada.</p>
           {(values.waypoints || []).map((point, index) => <div className="waypoint-row" key={index}>
-            <label className="field">Parada {index + 1}
-              <input value={point} list="waypoint-suggestions" required onChange={(event) => {
-                const next = [...values.waypoints];
-                next[index] = event.target.value;
-                setValue('waypoints', next);
-              }} />
-            </label>
+            <RoutePointInput label={`Parada ${index + 1}`} point={getRoutePoints(values)[index + 1]} onChange={(selected) => setPoint(index + 1, selected)}
+              token={routeToken} enabled={placeSearchEnabled} suggestions={modal.locationSuggestions} />
             <button type="button" className="tiny-btn" aria-label={`Subir parada ${index + 1}`} disabled={index === 0} onClick={() => {
-              const next = [...values.waypoints]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; setValue('waypoints', next);
+              updatePoints((points) => { [points[index], points[index + 1]] = [points[index + 1], points[index]]; return points; });
             }}>↑</button>
             <button type="button" className="tiny-btn" aria-label={`Descer parada ${index + 1}`} disabled={index === values.waypoints.length - 1} onClick={() => {
-              const next = [...values.waypoints]; [next[index], next[index + 1]] = [next[index + 1], next[index]]; setValue('waypoints', next);
+              updatePoints((points) => { [points[index + 1], points[index + 2]] = [points[index + 2], points[index + 1]]; return points; });
             }}>↓</button>
-            <button type="button" className="tiny-btn" aria-label={`Remover parada ${index + 1}`} onClick={() => setValue('waypoints', values.waypoints.filter((_, position) => position !== index))}>×</button>
+            <button type="button" className="tiny-btn" aria-label={`Remover parada ${index + 1}`} onClick={() => updatePoints((points) => points.filter((_, position) => position !== index + 1))}>×</button>
           </div>)}
-          <datalist id="waypoint-suggestions">{(modal.locationSuggestions || []).map((suggestion) => <option key={suggestion} value={suggestion} />)}</datalist>
-          <button type="button" className="inline-action" disabled={(values.waypoints || []).length >= 48} onClick={() => setValue('waypoints', [...(values.waypoints || []), ''])}>Adicionar parada</button>
+          <button type="button" className="inline-action" disabled={(values.waypoints || []).length >= 48} onClick={() => updatePoints((points) => [...points.slice(0, -1), { label: '', coordinates: null }, points[points.length - 1]])}>Adicionar parada</button>
         </fieldset>}
         {modal.kind === 'trip' && <>
           <IconPicker
