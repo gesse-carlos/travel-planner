@@ -27,6 +27,8 @@ Testes unitários e build executados; a integração local não foi executada po
 
 O perfil permite salvar ou remover um nome, preservando foto e ícone. Novas alterações usam o nome salvo e registros antigos sem nome são preenchidos apenas quando o autor está identificado (**AC-NOME-01**). Os testes de integração e pgTAP exigem Supabase local descartável com Docker, indisponível neste ambiente; a migration precisa dessa validação antes do merge. Nenhuma alteração remota foi aplicada.
 
+O resumo na navegação usa o nome salvo, com fallback quando ausente, e o formulário de perfil apresenta campo de nome e seletor de foto acessível em português (**AC-PERFIL-01**).
+
 ## Upload de foto — 20/12/2026
 
 O erro `Bucket not found` agora orienta solicitar a um administrador a verificação

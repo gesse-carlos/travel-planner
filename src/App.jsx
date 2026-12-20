@@ -1001,6 +1001,7 @@ function AppContent() {
   const activeNav = navItems.find((item) => item.id === page);
   const activeCloudTrip = cloudTrips.find((trip) => trip.id === cloudTripId);
   const isTripOwner = activeCloudTrip?.owner_id === authSession?.user?.id;
+  const profileName = profileIconsByUser[authSession?.user?.id]?.displayName?.trim() || authSession?.user?.email || 'Viajante';
 
   if (supabase && !authReady) return <LoadingPage message="Verificando sua conta..." />;
   if (supabase && !authSession && !guestMode) return <AuthPanel supabase={supabase} inviteToken={inviteTokenInUrl} onGuest={() => setGuestMode(true)} />;
@@ -1026,7 +1027,7 @@ function AppContent() {
     {printing && <TripPrintDocument state={state} stopDates={stopDates} tripEnd={tripEnd} />}
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <div className="brand"><img className="brand-mark" src="/rota-mark.svg" alt="" /><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
-      <div className="profile"><ChosenIcon value={profileIconsByUser[authSession?.user?.id]} options={profileIcons} fallback={authSession?.user?.email?.slice(0, 1).toUpperCase() || 'V'} className="profile-avatar" /><div className="profile-details"><strong title={authSession?.user?.email || 'Viajante'}>{authSession?.user?.email || 'Viajante'}</strong><small>{cloudReady ? (isTripOwner ? 'Proprietário da viagem' : 'Membro da viagem') : 'Planejamento local'}</small></div>
+      <div className="profile"><ChosenIcon value={profileIconsByUser[authSession?.user?.id]} options={profileIcons} fallback={profileName.slice(0, 1).toUpperCase()} className="profile-avatar" /><div className="profile-details"><strong title={profileName}>{profileName}</strong><small>{cloudReady ? (isTripOwner ? 'Proprietário da viagem' : 'Membro da viagem') : 'Planejamento local'}</small></div>
         <div className="profile-actions">
         {authSession && cloudReady && <button className="icon-btn" title="Editar perfil" aria-label="Editar perfil" onClick={() => setProfileDialogOpen(true)}><Icon name="edit" size={17} /></button>}
         {cloudReady && isTripOwner && <button className="icon-btn" title="Convidar colaborador" aria-label="Convidar colaborador" onClick={() => setInviteModal(true)}><Icon name="users" size={17} /></button>}
