@@ -865,6 +865,9 @@ function AppContent() {
       item: formItem,
       initialValues: nextInitialValues,
       locationSuggestions,
+      tripCountries: kind === 'localMovement'
+        ? [...new Set(state.stops.filter((stop) => stop.type !== 'flight' && stop.country && stop.country !== 'flight').map((stop) => stop.country))]
+        : undefined,
       suggestOrigin: kind === 'activity' ? suggestedOrigin : undefined,
       title: item ? (config.title.startsWith('Editar') ? config.title : `Editar ${config.title.toLowerCase().replace(/^adicionar /, '')}`) : config.title,
     });

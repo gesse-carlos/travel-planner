@@ -7,7 +7,7 @@ const places = [
   { canonical: 'Buckingham Palace, London, United Kingdom', aliases: ['buckingham palace', 'palacio de buckingham'] },
 
   // Paris
-  { canonical: 'Eiffel Tower, Paris, France', aliases: ['torre eiffel', 'torre eiffel paris', 'tour eiffel', 'eiffel tower'] },
+  { canonical: 'Tour Eiffel Paris', city: 'Paris', aliases: ['torre eiffel', 'torre eiffel paris', 'tour eiffel', 'eiffel tower'] },
   { canonical: 'Notre-Dame Cathedral, Paris, France', aliases: ['notre dame', 'notre-dame', 'notre dame de paris', 'catedral notre dame'] },
   { canonical: 'Louvre Museum, Paris, France', aliases: ['museu do louvre', 'musee du louvre', 'louvre museum'] },
   { canonical: 'Arc de Triomphe, Paris, France', aliases: ['arco do triunfo de paris', 'arc de triomphe'] },
@@ -42,6 +42,18 @@ const places = [
 ];
 
 const normalize = (text) => text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const aliases = new Map(places.flatMap(({ canonical, aliases: names }) => names.map((name) => [normalize(name), canonical])));
+const aliases = new Map(places.flatMap(({ canonical, city, aliases: names }) => {
+  const parts = canonical.split(',').map((part) => part.trim());
+  const canonicalCity = city || (parts.length >= 3 ? parts[parts.length - 2] : '');
+  return names.flatMap((name) => [name, ...(canonicalCity ? [`${name} ${canonicalCity}`, `${name}, ${canonicalCity}`] : [])]
+    .map((alias) => [normalize(alias), canonical]));
+}));
 
-export const getCanonicalPlaceQuery = (query) => aliases.get(normalize(query));
+export const getCanonicalPlaceQuery = (query, city = '') => {
+  const text = normalize(query);
+  const exact = aliases.get(text);
+  if (exact || typeof city !== 'string' || !city.trim()) return exact;
+  const suffix = ` ${normalize(city)}`;
+  if (!text.endsWith(suffix)) return undefined;
+  return aliases.get(text.slice(0, -suffix.length).replace(/,\s*$/, ''));
+};

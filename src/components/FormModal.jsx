@@ -70,7 +70,7 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
       <form onSubmit={submit}>
         {modal.kind === 'localMovement' && <div className="route-search-consent">
           <label><input type="checkbox" checked={placeSearchEnabled} onChange={(event) => setPlaceSearchEnabled(event.target.checked)} /> Buscar lugares no openrouteservice</label>
-          <p className="muted">Ao ativar, o texto digitado e a cidade selecionada serão enviados ao openrouteservice. Não pesquise locais confidenciais. Selecione cada resultado para registrar suas coordenadas e desenhar o percurso.</p>
+          <p className="muted">Ao ativar, o texto digitado, a cidade e os países da viagem serão enviados ao openrouteservice. Não pesquise locais confidenciais. Selecione cada resultado para registrar suas coordenadas e desenhar o percurso.</p>
         </div>}
         <div className="form-grid">{modal.fields
           .filter((field) => !field.visible || field.visible(values))
@@ -80,7 +80,8 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
               const points = getRoutePoints(values);
               const index = field.name === 'from' ? 0 : points.length - 1;
               return <RoutePointInput key={field.name} label={field.label} point={points[index]} onChange={(point) => setPoint(index, point)}
-                token={routeToken} enabled={placeSearchEnabled} city={values.city} suggestions={modal.locationSuggestions} />;
+                token={routeToken} enabled={placeSearchEnabled} city={values.city} country={values.country}
+                countries={modal.tripCountries} suggestions={modal.locationSuggestions} />;
             }
             const resolvedField = {
               ...field,
@@ -109,7 +110,8 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
           <p className="muted">Origem e destino são os pontos inicial e final. Escolha um resultado para cada parada.</p>
           {(values.waypoints || []).map((point, index) => <div className="waypoint-row" key={index}>
             <RoutePointInput label={`Parada ${index + 1}`} point={getRoutePoints(values)[index + 1]} onChange={(selected) => setPoint(index + 1, selected)}
-              token={routeToken} enabled={placeSearchEnabled} city={values.city} suggestions={modal.locationSuggestions} />
+              token={routeToken} enabled={placeSearchEnabled} city={values.city} country={values.country}
+              countries={modal.tripCountries} suggestions={modal.locationSuggestions} />
             <button type="button" className="tiny-btn" aria-label={`Subir parada ${index + 1}`} disabled={index === 0} onClick={() => {
               updatePoints((points) => { [points[index], points[index + 1]] = [points[index + 1], points[index]]; return points; });
             }}>↑</button>

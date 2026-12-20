@@ -1,7 +1,9 @@
 import React, { useEffect, useId, useState } from 'react';
 import { isCoordinate, requestRouteService } from '../lib/routeService.js';
 
-export default function RoutePointInput({ label, point, onChange, token, enabled, city = '', suggestions = [] }) {
+const emptyCountries = [];
+
+export default function RoutePointInput({ label, point, onChange, token, enabled, city = '', country = '', countries = emptyCountries, suggestions = [] }) {
   const id = useId();
   const listId = `${id}-list`;
   const [focused, setFocused] = useState(false);
@@ -21,19 +23,20 @@ export default function RoutePointInput({ label, point, onChange, token, enabled
     const timer = setTimeout(async () => {
       setStatus('Buscando lugares...');
       try {
-        const data = await requestRouteService(token, { operation: 'autocomplete', query, city }, controller.signal);
+        const data = await requestRouteService(token, { operation: 'autocomplete', query, city, country, countries }, controller.signal);
         if (controller.signal.aborted) return;
         const choices = (Array.isArray(data.features) ? data.features : [])
           .filter((item) => typeof item.properties?.label === 'string' && isCoordinate(item.geometry?.coordinates))
           .map((item) => ({ label: item.properties.label, coordinates: item.geometry.coordinates }));
         setResults(choices);
-        setStatus(choices.length ? `${choices.length} sugestões encontradas.` : 'Nenhum lugar encontrado. Revise a busca.');
+        const summary = choices.length ? `${choices.length} sugestões encontradas.` : 'Nenhum lugar encontrado. Revise a busca.';
+        setStatus(data.unidentifiedCountries ? `${summary} Resultados sem país identificável foram omitidos.` : summary);
       } catch (failure) {
         if (!controller.signal.aborted) { setError(failure.message); setStatus(''); }
       }
     }, 600);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [city, enabled, focused, point.coordinates, query, token]);
+  }, [city, country, countries, enabled, focused, point.coordinates, query, token]);
 
   const local = focused && query.length >= 2 && !point.coordinates
     ? suggestions.filter((item) => item.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))).slice(0, 5)
