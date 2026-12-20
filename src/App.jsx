@@ -8,7 +8,7 @@ import { cloudConfigured, supabase } from './lib/supabase.js';
 import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement.js';
 import { initialState, normalizeTripState, createEmptyTripState } from './data/trip.js';
 import { countryMatches } from './data/countries.js';
-import { navItems } from './data/navigation.js';
+import { getPageTitle, navItems } from './data/navigation.js';
 import { addDays, dayDiff, fmtDate, stableStringify, newId } from './lib/format.js';
 import Icon from './components/Icon.jsx';
 import FormModal from './components/FormModal.jsx';
@@ -98,6 +98,8 @@ function App() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  useEffect(() => { document.title = getPageTitle(page); }, [page]);
 
   useEffect(() => { stateRef.current = state; }, [state]);
 
@@ -845,7 +847,7 @@ function App() {
 
   return <div className="app-shell">
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
-      <div className="brand"><div className="brand-mark">r</div><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
+      <div className="brand"><img className="brand-mark" src="/rota-mark.svg" alt="" /><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
       {cloudReady && authSession
         ? <button className="trip-switcher" type="button" onClick={() => setTripManagerOpen(true)} aria-label={`Gerenciar viagens. Atual: ${state.trip.name}`}>
           <span className="trip-avatar">{state.trip.name.slice(0, 1).toUpperCase()}</span><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div><span className="switch-chevron">⌄</span>
