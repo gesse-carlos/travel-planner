@@ -13,7 +13,8 @@ imediata do cronograma. A comparação usou o estado atual das branches; esta
 branch foi criada a partir de `main`, sem reutilizar uma branch de
 funcionalidades como base do PR.
 
-Esta consolidação prepara um único PR para `main`. A gravação descrita na
+O PR consolidado [#21](https://github.com/gesse-carlos/travel-planner/pull/21)
+está aberto para revisão contra `main`; não foi mesclado. A gravação descrita na
 investigação do PR #20 pode refletir comportamento anterior ao PR #16; a versão
 implantada não foi confirmada. Nenhuma migration, serviço ou dado de produção
 foi alterado ou consultado nesta tarefa.
@@ -74,7 +75,8 @@ Estado confirmado em 20/12/2026. PRs já integrados à `main`:
 
 Os PRs #15–19 foram integrados na cadeia de branches de funcionalidades, não na
 `main`; o PR #20 foi integrado a essa cadeia após o PR #19. O delta combinado
-está sendo preparado para revisão em um único PR contra `main`.
+está reunido no PR [#21](https://github.com/gesse-carlos/travel-planner/pull/21)
+contra `main`, ainda em revisão.
 
 ## Camadas planejadas e estado atual
 
