@@ -6,6 +6,26 @@ import FormModal from './FormModal.jsx';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('AC-TRANSPORTE-07: edição de pontos', () => {
+  it('AC-HOSPEDAGEM-04 / AC-TRANSPORTE-03: atualiza cidades do deslocamento sem perder seleção ou opção personalizada', () => {
+    const modal = {
+      kind: 'localMovement',
+      title: 'Adicionar',
+      initialValues: { country: 'Portugal', city: 'Lisboa' },
+      fields: [
+        { name: 'country', label: 'País', type: 'select', options: (_, locations) => locations.countries.map(({ name }) => name) },
+        { name: 'city', label: 'Cidade', type: 'select', options: (_, locations) => locations.cities.pt },
+      ],
+    };
+    const initial = { countries: [{ code: 'pt', name: 'Portugal' }], cities: { pt: ['Lisboa'] } };
+    const { rerender } = render(<FormModal modal={modal} locations={initial} onSave={() => {}} onClose={() => {}} />);
+    const updated = { ...initial, cities: { pt: ['Lisboa', 'Sintra'] } };
+    rerender(<FormModal modal={modal} locations={updated} onSave={() => {}} onClose={() => {}} />);
+    expect(screen.getByLabelText('Cidade').value).toBe('Lisboa');
+    expect(screen.getByRole('option', { name: 'Sintra' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Cidade'), { target: { value: '__custom__' } });
+    expect(screen.getByLabelText('Outra cidade')).toBeTruthy();
+  });
+
   it('AC-TRANSPORTE-07: importa pontos, permite revisão e preserva o link', async () => {
     const save = vi.fn();
     const modal = {

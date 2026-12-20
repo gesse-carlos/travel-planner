@@ -11,7 +11,7 @@ Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor
 
 - **AC-HOSPEDAGEM-01 — Cadastro e datas:** exibir estadias cadastradas e apontar que a mudança de cronograma não as atualiza automaticamente; eventual ajuste exige ação explícita. **Automatizado:** `src/App.test.jsx` verifica cadastro e aviso.
 - **AC-HOSPEDAGEM-02 — País da estadia:** cartões e resumo exibem a bandeira acessível do país informado quando suportado ou, sem país informado, do destino com cidade inequívoca; os códigos `gb` e `uk` exibem a mesma bandeira vetorial do Reino Unido, sem depender de fonte de emoji. País desconhecido, não suportado ou ambíguo recebe ícone neutro, sem bandeira inventada. Destinos sem hospedagem exibem sua bandeira quando suportada. **Automatizado:** `src/pages/Stays.test.jsx` e `src/App.test.jsx`.
-- **AC-HOSPEDAGEM-04 — Seleção europeia de país e cidade:** novos cadastros oferecem países da Europa em lista dependente de cidades, com uma bandeira própria para cada país disponível; a origem pública é cacheada e fallback local evita indisponibilidade sem bloquear o formulário. Países e cidades antigas fora do catálogo continuam exibidos e editáveis. **Automatizado:** `src/App.test.jsx`.
+- **AC-HOSPEDAGEM-04 — Seleção europeia de país e cidade:** cadastros oferecem países da Europa e cidades do catálogo GeoNames hospedado pelo app, com bandeira por país e lista atualizada no formulário aberto. A falha do catálogo mostra aviso e permite nova tentativa, mantendo a lista local limitada; países e cidades já salvos fora do catálogo são preservados. **Automatizado:** `src/App.test.jsx` e `src/data/locationData.test.js`.
 - **AC-HOSPEDAGEM-03 — Comparação da cidade:** nomes que diferem apenas por maiúsculas/minúsculas ou espaços Unicode no início/fim correspondem à mesma cidade nos registros existentes e novos; cidades diferentes e conflitos reais de datas continuam sinalizados. **Automatizado:** `src/App.test.jsx`.
 - **AC-HOSPEDAGEM-05 — Deslocamento da hospedagem:** editar cada alternativa de Como chegar no formulário compartilhado, atualizando o registro existente e mantendo as quebras de linha das instruções. **Automatizado:** `src/App.test.jsx`.
 - **AC-HOSPEDAGEM-06 — Notas com múltiplas linhas:** cartões de hospedagem e documento de impressão preservam quebras, espaços e linhas em branco das notas, exibindo conteúdo como texto, sem interpretar HTML. **Automatizado:** `src/pages/Stays.test.jsx`; `src/components/TripPrintDocument.test.jsx`.
@@ -31,7 +31,7 @@ Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor
 | AC-HOSPEDAGEM-01, AC-TRANSPORTE-01 | `src/App.test.jsx` |
 | AC-HOSPEDAGEM-01 | `src/lib/dashboard.test.js` |
 | AC-HOSPEDAGEM-02 | `src/pages/Stays.test.jsx`; `src/App.test.jsx` |
-| AC-HOSPEDAGEM-04 | `src/App.test.jsx`; `src/data/locationData.js` |
+| AC-HOSPEDAGEM-04 | `src/App.test.jsx`; `src/data/locationData.test.js` |
 | AC-HOSPEDAGEM-03 | `src/App.test.jsx` |
 | AC-HOSPEDAGEM-05 | `src/App.test.jsx` |
 | AC-HOSPEDAGEM-06 | `src/pages/Stays.test.jsx`; `src/components/TripPrintDocument.test.jsx` |

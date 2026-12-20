@@ -103,7 +103,24 @@ function AppContent() {
   const [profileRetry, setProfileRetry] = useState(0);
   const [historyProfileRevision, setHistoryProfileRevision] = useState(0);
   const [europeanLocations, setEuropeanLocations] = useState(fallbackEuropeanLocations);
+  const [locationStatus, setLocationStatus] = useState('idle');
+  const [locationRetry, setLocationRetry] = useState(0);
   const profileRequestRef = useRef(0);
+
+  useEffect(() => {
+    if (!['activity', 'stay', 'stop', 'newStop', 'localMovement'].includes(modal?.kind)) return undefined;
+    let active = true;
+    setLocationStatus('loading');
+    ensureEuropeanLocations().then((locations) => {
+      if (active) {
+        setEuropeanLocations(locations);
+        setLocationStatus('ready');
+      }
+    }).catch(() => {
+      if (active) setLocationStatus('error');
+    });
+    return () => { active = false; };
+  }, [modal?.kind, locationRetry]);
 
   useEffect(() => {
     const preparePrint = () => flushSync(() => setPrinting(true));
@@ -811,20 +828,13 @@ function AppContent() {
   const collections = { activity: 'activities', stay: 'stays', transport: 'transports', localMovement: 'localMovements', budget: 'budgets', reservation: 'reservations', document: 'documents' };
   const openForm = (kind, item = null, initialValues = null) => {
     const config = modalConfigs[kind];
-    let formItem = kind === 'stop' && item
+    const formItem = kind === 'stop' && item
       ? {
         ...state.stops.find((stop) => stop.id === item.id),
         startDate: stopDates.find((stop) => stop.id === item.id)?.startDate,
         endDate: stopDates.find((stop) => stop.id === item.id)?.endDate,
       }
       : item;
-    if (formItem && ['activity', 'stay', 'stop'].includes(kind) && formItem.country) {
-      const code = getCountryCode(formItem.country);
-      formItem = { ...formItem, country: code || formItem.country };
-    }
-    if (['activity', 'stay', 'stop', 'localMovement'].includes(kind)) {
-      ensureEuropeanLocations().then((locations) => setEuropeanLocations(locations));
-    }
     const suggestedOrigin = (values) => getStayLocation(getSuggestedStay(state.stays, values));
     const nextInitialValues = item ? initialValues : {
       ...(kind === 'transport' || kind === 'localMovement' ? { includeInBudget: true, status: 'Não confirmado' } : {}),
@@ -1404,8 +1414,7 @@ function AppContent() {
       </div>
     </main>
     {taskGroup && <ChecklistTaskModal onClose={() => setTaskGroup(null)} onSave={addTask} />}
-    {modal && modal.kind !== 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} locations={europeanLocations} />}
-    {modal?.kind === 'newStop' && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={saveNewStop} />}
+    {modal && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'newStop' ? saveNewStop : modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} locations={europeanLocations} locationStatus={locationStatus} onRetryLocations={() => setLocationRetry((value) => value + 1)} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}
     {profileDialogOpen && <ProfileIconDialog value={profileIconsByUser[authSession.user.id]} loadError={profileError} onRetry={() => setProfileRetry((value) => value + 1)} onSave={saveProfileIcon} onClose={() => setProfileDialogOpen(false)} />}

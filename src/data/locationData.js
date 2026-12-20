@@ -25,53 +25,30 @@ export const fallbackEuropeanLocations = {
 };
 let locationsPromise;
 
-const normalizeName = (value) => String(value || '')
-  .normalize('NFD')
-  .replace(/[\u0300-\u036f]/g, '')
-  .toLowerCase()
-  .trim();
-
-const mergeUnique = (...groups) => [...new Set(groups.flat().filter(Boolean))];
-
 export const ensureEuropeanLocations = () => {
-  if (locationsPromise) return locationsPromise;
-  locationsPromise = Promise.all([
-    fetch('https://restcountries.com/v3.1/region/europe?fields=cca2,name,region,capital')
+  if (!locationsPromise) {
+    locationsPromise = fetch(`${import.meta.env.BASE_URL}european-cities.json`)
       .then((response) => {
-        if (!response.ok) throw new Error('API de países indisponível');
+        if (!response.ok) throw new Error('Catálogo de cidades indisponível');
         return response.json();
-      }),
-    fetch('https://countriesnow.space/api/v0.1/countries')
-      .then((response) => {
-        if (!response.ok) throw new Error('API de cidades indisponível');
-        return response.json();
-      }),
-  ]).then(([countriesJson, citiesJson]) => {
-    const countries = Array.isArray(countriesJson)
-      ? countriesJson.filter((country) => country.region === 'Europe').map((country) => {
-        const code = String(country.cca2 || '').toLowerCase();
-        return code ? { code, name: countryNames[code] || country.name?.common || code } : null;
-      }).filter(Boolean)
-      : [];
-    const apiCities = Array.isArray(citiesJson?.data) ? citiesJson.data : [];
-    const cities = {};
-    countries.forEach((country) => {
-      const match = apiCities.find((entry) => {
-        const apiName = normalizeName(entry.country);
-        const names = [
-          country.name,
-          countryNames[country.code],
-          country.code === 'gb' ? 'United Kingdom' : '',
-          country.code === 'cz' ? 'Czech Republic' : '',
-        ].map(normalizeName);
-        return names.includes(apiName);
+      })
+      .then((data) => {
+        if (!data || typeof data !== 'object' || Array.isArray(data)
+          || EUROPE_CODES.some((code) => !Array.isArray(data[code])
+            || !data[code].length || data[code].some((city) => typeof city !== 'string' || !city.trim()))) {
+          throw new Error('Catálogo de cidades inválido');
+        }
+        const cities = Object.fromEntries(EUROPE_CODES.map((code) => [
+          code,
+          [...new Set([...(fallbackEuropeanLocations.cities[code] || []), ...data[code]])],
+        ]));
+        cities.uk = [...new Set([...fallbackEuropeanLocations.cities.uk, ...cities.gb])];
+        return { countries: fallbackEuropeanLocations.countries, cities };
+      })
+      .catch((error) => {
+        locationsPromise = undefined;
+        throw error;
       });
-      const fallbackCities = fallbackEuropeanLocations.cities[country.code] || [];
-      const capitals = countriesJson.find((entry) => String(entry.cca2 || '').toLowerCase() === country.code)?.capital || [];
-      cities[country.code] = mergeUnique(fallbackCities, capitals, match?.cities || []);
-    });
-    if (!countries.length) throw new Error('Nenhum país europeu foi retornado');
-    return { countries: countries.sort((first, second) => first.name.localeCompare(second.name, 'pt-BR')), cities };
-  }).catch(() => fallbackEuropeanLocations);
+  }
   return locationsPromise;
 };

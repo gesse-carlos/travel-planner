@@ -28,6 +28,10 @@ npm run preview
 
 Para acrescentar uma seção, consulte `src/lib/routes.js`, `src/data/navigation.js`, as telas em `src/pages/` e sua composição em `src/App.jsx`. Os estilos permanecem globais em `src/assets/styles.css`.
 
+### Catálogo de cidades
+
+O arquivo `public/european-cities.json` é servido pelo próprio aplicativo e não depende de APIs de terceiros em tempo de execução. É uma adaptação de [cities.json 1.1.67](https://github.com/lutangar/cities.json), derivado de [GeoNames](https://www.geonames.org/), sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Foram mantidos apenas os nomes únicos por país europeu, sem coordenadas ou divisões administrativas. A fonte inclui cidades com população acima de 1.000 habitantes ou sedes administrativas até PPLA3; não garante todas as localidades. Atualizações exigem gerar e publicar um novo snapshot. Se o catálogo não carregar, o formulário avisa e permite nova tentativa usando uma lista local limitada enquanto isso.
+
 ## Rotas do Google Maps
 
 Em **Transportes → Deslocamentos locais**, cole o link compartilhado de uma rota. Quando o formato permitir, o app identifica a origem, as paradas e o destino; confira e ajuste os pontos antes de salvar. Se já houver pontos preenchidos, use o botão para substituir pelos locais identificados. Caso o link não possa ser interpretado, informe os pontos manualmente. A timeline mostra a sequência e o botão abre o mesmo link informado, mesmo quando os pontos foram alterados manualmente. Inverter um trajeto não altera a rota no Google Maps: informe outro link para a rota invertida.
