@@ -85,6 +85,22 @@ it('AC-FOTO-01: informa falha de autorização sem salvar perfil', async () => {
   expect(client.from.mock.results.every((result) => !result.value.upsert?.mock.calls.length)).toBe(true);
 });
 
+it('AC-FOTO-01: orienta quando o bucket está ausente e mantém a foto selecionada', async () => {
+  storage.upload.mockResolvedValueOnce({ error: { status: 400, message: 'Bucket not found' } });
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Alterar ícone do perfil' }));
+  const dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  await user.upload(within(dialog).getByLabelText(/Ou escolha uma foto/), new File(['x'], 'foto.webp', { type: 'image/webp' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
+  const message = (await within(dialog).findByRole('alert')).textContent;
+  expect(message).toContain('administrador');
+  expect(message).toContain('migrations pendentes');
+  expect(message).toContain('Bucket not found');
+  expect(within(dialog).getByText('Foto selecionada: foto.webp')).toBeTruthy();
+  expect(client.from.mock.results.every((result) => !result.value.upsert?.mock.calls.length)).toBe(true);
+});
+
 it('AC-FOTO-01: remove o novo arquivo se salvar o perfil falhar e exibe o erro', async () => {
   const original = client.from.getMockImplementation();
   client.from.mockImplementation((table) => table === 'user_profiles'
