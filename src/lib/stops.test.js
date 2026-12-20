@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { insertStopBeforeReturn, normalizeStops } from './stops.js';
+import { getStopDateRanges, insertStopBeforeReturn, isValidStopDateRange, normalizeStops, sortStopsByDate } from './stops.js';
 
 describe('etapas do cronograma', () => {
   it('AC-CRONO-01: adding a stage to an empty schedule does not create an undefined entry', () => {
@@ -22,6 +22,13 @@ describe('etapas do cronograma', () => {
     ]);
   });
 
+  it('AC-CRONO-04: adding a destination after the only outbound flight keeps the planned sequence', () => {
+    const outbound = { id: 'out', type: 'flight', days: 1 };
+    const destination = { id: 'uk', type: 'destination', days: 4 };
+
+    expect(insertStopBeforeReturn([outbound], destination)).toEqual([outbound, destination]);
+  });
+
   it('AC-CRONO-01: normalization preserves valid stages while removing empty malformed entries', () => {
     const valid = { id: 'rome', name: 'Roma', days: 4 };
     const sparse = [valid, undefined, null];
@@ -30,5 +37,49 @@ describe('etapas do cronograma', () => {
     expect(normalizeStops(sparse)).toEqual([valid, sparse[4]]);
     expect(normalizeStops([], [valid])).toHaveLength(0);
     expect(normalizeStops(null, [valid])).toEqual([valid]);
+  });
+
+  it('AC-CRONO-04: legacy dates keep destination days inclusive and show a one-day flight arrival next day', () => {
+    const ranges = getStopDateRanges([
+      { id: 'out', type: 'flight', days: 1 },
+      { id: 'london', type: 'destination', days: 4 },
+      { id: 'return', type: 'flight', days: 1 },
+    ], '2027-11-26');
+
+    expect(ranges.map(({ id, startDate, endDate }) => [id, startDate, endDate])).toEqual([
+      ['out', '2027-11-26', '2027-11-27'],
+      ['london', '2027-11-27', '2027-11-30'],
+      ['return', '2027-11-30', '2027-12-01'],
+    ]);
+    expect(ranges[0].days).toBe(1);
+  });
+
+  it('AC-CRONO-04: legacy outbound flight saved after a destination is recovered as the first stage', () => {
+    const ranges = getStopDateRanges([
+      { id: 'uk', name: 'Reino Unido', type: 'destination', days: 4 },
+      { id: 'out', name: 'Voo de ida', type: 'flight', days: 1 },
+    ], '2027-11-26');
+
+    expect(ranges.map(({ id, startDate, endDate }) => [id, startDate, endDate])).toEqual([
+      ['out', '2027-11-26', '2027-11-27'],
+      ['uk', '2027-11-27', '2027-11-30'],
+    ]);
+  });
+
+  it('AC-CRONO-04: explicit dates are preserved and displayed chronologically with saved order as tie-breaker', () => {
+    const later = { id: 'later', type: 'destination', days: 2, startDate: '2027-12-01', endDate: '2027-12-02' };
+    const sameDayFirst = { id: 'same-first', type: 'flight', days: 1, startDate: '2027-11-26', endDate: '2027-11-27' };
+    const sameDaySecond = { id: 'same-second', type: 'destination', days: 1, startDate: '2027-11-26', endDate: '2027-11-26' };
+    const ranges = getStopDateRanges([later, sameDayFirst, sameDaySecond], '2027-11-26');
+
+    expect(ranges[0]).toMatchObject({ id: 'later', startDate: '2027-12-01', endDate: '2027-12-02' });
+    expect(sortStopsByDate(ranges).map((stop) => stop.id)).toEqual(['same-first', 'same-second', 'later']);
+  });
+
+  it('AC-CRONO-04: date ranges reject missing or reversed dates', () => {
+    expect(isValidStopDateRange('2027-11-26', '2027-11-27')).toBe(true);
+    expect(isValidStopDateRange('2027-11-27', '2027-11-26')).toBe(false);
+    expect(isValidStopDateRange('', '2027-11-26')).toBe(false);
+    expect(isValidStopDateRange('2027-02-31', '2027-03-01')).toBe(false);
   });
 });

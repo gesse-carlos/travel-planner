@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
 
@@ -128,6 +128,55 @@ describe('funcionalidades locais do planejador', () => {
 
     expect(screen.getByText('Londres')).toBeTruthy();
     expect(screen.getByText('Paris')).toBeTruthy();
+  });
+
+  it('AC-CRONO-04: exibe a chegada do voo no dia seguinte e ordena etapas por data editável', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+
+    const table = screen.getByRole('table');
+    let rows = within(table).getAllByRole('row');
+    const outboundRow = rows.find((row) => within(row).queryByRole('button', { name: 'Editar Voo de ida' }));
+    expect(outboundRow.textContent).toMatch(/26 de nov.*27 de nov/);
+    const outboundIndex = rows.findIndex((row) => within(row).queryByRole('button', { name: 'Editar Voo de ida' }));
+    const londonIndex = rows.findIndex((row) => within(row).queryByRole('button', { name: 'Editar Londres' }));
+    expect(outboundIndex).toBeLessThan(londonIndex);
+
+    await user.click(screen.getByRole('button', { name: 'Editar Londres' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Data inicial / partida', { exact: false }), { target: { value: '2027-11-25' } });
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-11-28' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+
+    const savedStop = JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops.find((stop) => stop.id === 'london');
+    expect(savedStop).toMatchObject({ startDate: '2027-11-25', endDate: '2027-11-28', days: 4 });
+    rows = within(table).getAllByRole('row');
+    expect(within(rows[1]).getByRole('button', { name: 'Editar Londres' })).toBeTruthy();
+    expect(within(rows[2]).getByRole('button', { name: 'Editar Voo de ida' })).toBeTruthy();
+    await openPage(user, 'Roteiro diário');
+    expect(screen.getByText(/Londres · Dia da viagem 1/)).toBeTruthy();
+  });
+
+  it('AC-CRONO-04: permite definir datas ao adicionar uma etapa e preserva a duração total alocada', async () => {
+    const user = userEvent.setup();
+    const storage = window.localStorage;
+    storage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 1 },
+      stops: [],
+    }));
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    await user.click(screen.getByRole('button', { name: 'Adicionar etapa' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Nome da etapa', { exact: false }), 'Lisboa');
+    fireEvent.change(within(dialog).getByLabelText('Data inicial / partida', { exact: false }), { target: { value: '2027-11-26' } });
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-11-28' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.stops[0]).toMatchObject({ name: 'Lisboa', startDate: '2027-11-26', endDate: '2027-11-28', days: 1 });
+    expect(screen.getByText(/26 de nov–28 de nov/)).toBeTruthy();
   });
 
   it('AC-ORCAMENTO-01: converte custos somente com a taxa cambial manual informada', async () => {

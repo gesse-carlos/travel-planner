@@ -37,7 +37,8 @@ export const validateTraceability = ({
 
   const currentIds = new Set(extractAcceptanceIds(catalog));
   const changedLines = catalogDiff.split(/\r?\n/).filter((line) => line.startsWith('+') && !line.startsWith('+++'));
-  const changedIds = extractAcceptanceIds(changedLines.join('\n')).filter((id) => currentIds.has(id));
+  const changedCriteria = changedLines.filter((line) => /^\+\s*-\s*\*\*AC-[A-Z0-9]+-\d+\b/.test(line));
+  const changedIds = extractAcceptanceIds(changedCriteria.join('\n')).filter((id) => currentIds.has(id));
 
   if (!changedIds.length) {
     return ['Atualize ou adicione um critério com ID em FUNCIONALIDADES.md junto da mudança funcional.'];
