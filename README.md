@@ -51,10 +51,11 @@ npx supabase start
 $env:SUPABASE_TEST_URL = "http://127.0.0.1:54321"
 $env:SUPABASE_TEST_ANON_KEY = "<publishable/anon key exibida pelo Supabase local>"
 npm run test:integration
+npx supabase test db
 npx supabase stop --no-backup
 ```
 
-O arquivo `supabase/config.toml` desativa a confirmação de email apenas na instância local para permitir contas efêmeras de teste. Os testes recusam qualquer endpoint que não seja loopback e usam somente variáveis `SUPABASE_TEST_*`; não leem `.env.local` nem `.env.example`. `supabase start` aplica a migration somente ao banco local descartável. Não execute a suíte apontando para um projeto remoto. Sem a CLI/Docker, a integração não pode ser executada; os pré-requisitos são listados aqui e o teste falha com orientação se as variáveis locais não estiverem definidas.
+O arquivo `supabase/config.toml` desativa a confirmação de email apenas na instância local para permitir contas efêmeras de teste. Os testes recusam qualquer endpoint que não seja loopback e usam somente variáveis `SUPABASE_TEST_*`; não leem `.env.local` nem `.env.example`. `supabase start` aplica as migrations somente ao banco local descartável; `supabase test db` executa os testes SQL/pgTAP. Não execute a suíte apontando para um projeto remoto. Sem a CLI/Docker, a integração não pode ser executada; os pré-requisitos são listados aqui e o teste falha com orientação se as variáveis locais não estiverem definidas.
 
 ## Contas, viagens e convites
 
@@ -64,6 +65,7 @@ O arquivo `supabase/config.toml` desativa a confirmação de email apenas na ins
 - O proprietário e os membros leem e editam a mesma viagem. Alterações são salvas com atraso curto, e a tabela `trips` transmite atualizações pelo Supabase Realtime.
 - Cada gravação usa uma versão esperada. Se outra pessoa salvou primeiro, o app preserva a edição local, oferece baixar uma cópia JSON e pede uma escolha explícita antes de recarregar a versão compartilhada. Falhas de rede também mantêm uma cópia pendente neste navegador.
 - A viagem selecionada no navegador é lembrada localmente. A cópia local anterior permanece separada e não é substituída ao usar a nuvem.
+- “Minhas viagens” permite listar e alternar viagens acessíveis, criar outra, aceitar um convite por token e excluir uma viagem própria após confirmação.
 
 ## Modelo de dados e segurança
 

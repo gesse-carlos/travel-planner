@@ -6,10 +6,18 @@ const acceptanceIdPattern = /\bAC-[A-Z0-9]+-\d+\b/g;
 
 export const extractAcceptanceIds = (text) => [...new Set(text.match(acceptanceIdPattern) || [])];
 
-const containsNamedTest = (text, acceptanceId) => {
+const containsNamedTest = ({ path, content }, acceptanceId) => {
   const escapedId = acceptanceId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const declarationPattern = new RegExp(`\\b(?:it|test)\\s*\\(\\s*(['"\`])([^\\n]*?)\\1`);
-  return [...text.matchAll(new RegExp(declarationPattern.source, 'g'))]
+  if (/^supabase\/tests\/.+\.test\.sql$/i.test(path)) {
+    const sql = content.replace(/--.*$/gm, '');
+    return sql.split(';').some((statement) =>
+      /^\s*select\s+(?:is|isnt|ok|throws_ok|lives_ok|results_eq|set_eq|bag_eq|matches|like|unlike)\s*\(/i.test(statement)
+      && new RegExp(`['"\`]${escapedId}:`).test(statement),
+    );
+  }
+
+  const declarationPattern = new RegExp(`\\b(?:it|test|Deno\\.test)\\s*\\(\\s*(['"\`])([^\\n]*?)\\1`);
+  return [...content.matchAll(new RegExp(declarationPattern.source, 'g'))]
     .some(([, , title]) => title.includes(acceptanceId) && new RegExp(escapedId).test(title));
 };
 
@@ -36,7 +44,7 @@ export const validateTraceability = ({
   }
 
   for (const id of changedIds) {
-    const hasChangedTest = changedTests.some(({ content }) => containsNamedTest(content, id));
+    const hasChangedTest = changedTests.some((test) => containsNamedTest(test, id));
     if (!hasChangedTest) {
       errors.push(`O critério ${id} precisa de um caso de teste alterado/adicionado cujo nome contenha o mesmo ID.`);
     }
@@ -72,7 +80,9 @@ const run = () => {
     : '';
   const catalog = catalogChanged ? readGit(['show', 'HEAD:FUNCIONALIDADES.md']) : '';
   const testPaths = changedPaths.filter((path) =>
-    /^(?:src|tests|scripts)\/.+\.test\.[cm]?[jt]sx?$/i.test(path),
+    /^(?:src|tests|scripts|supabase\/functions)\/.+\.test\.[cm]?[jt]sx?$/i.test(path)
+    || /^supabase\/functions\/.+_test\.[jt]s$/i.test(path)
+    || /^supabase\/tests\/.+\.test\.sql$/i.test(path),
   );
   const changedTests = testPaths.map((path) => {
     try {

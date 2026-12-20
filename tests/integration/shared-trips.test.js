@@ -39,7 +39,7 @@ const createTrip = async (client, name = 'Viagem de teste') => {
   return data;
 };
 
-test('AC-BD-01: cria viagem, associa proprietário e aplica RLS a leituras', async () => {
+test('AC-BD-01, AC-GESTAO-03: cria viagem, associa proprietário e aplica RLS a leituras', async () => {
   const owner = await createTestUser('owner');
   const outsider = await createTestUser('outsider');
   const trip = await createTrip(owner.client, '  Teste local  ');
@@ -91,7 +91,7 @@ test('AC-BD-02: grava com controle otimista de versão e retorna conflito sem so
   assert.ok(directWriteError, 'gravações diretas em trips devem ser revogadas');
 });
 
-test('AC-BD-03: limita convites ao proprietário e exige email correspondente e token de uso único', async () => {
+test('AC-BD-03, AC-GESTAO-03: limita convites ao proprietário e exige email correspondente e token de uso único', async () => {
   const owner = await createTestUser('invite-owner');
   const trip = await createTrip(owner.client);
   const invitedEmail = `member-${randomUUID()}@example.test`;
@@ -162,4 +162,37 @@ test('AC-BD-04: rejeita nomes, estados e emails de convite inválidos', async ()
     p_email: 'not-an-email',
   });
   assert.ok(invalidEmailError);
+});
+
+test('AC-GESTAO-02: keeps each trip state isolated when switching between saved trips', async () => {
+  const owner = await createTestUser('switch-owner');
+  const firstTrip = await createTrip(owner.client, 'Primeira viagem');
+  const secondTrip = await createTrip(owner.client, 'Segunda viagem');
+
+  const { data: firstSaved, error: firstError } = await owner.client.rpc('save_shared_trip', {
+    p_trip_id: firstTrip.id,
+    p_expected_version: 1,
+    p_state: makeState('Estado da primeira viagem'),
+  });
+  assert.ifError(firstError);
+  assert.equal(firstSaved.conflict, false);
+
+  const { data: secondSaved, error: secondError } = await owner.client.rpc('save_shared_trip', {
+    p_trip_id: secondTrip.id,
+    p_expected_version: 1,
+    p_state: makeState('Estado da segunda viagem'),
+  });
+  assert.ifError(secondError);
+  assert.equal(secondSaved.conflict, false);
+
+  const { data: trips, error: readError } = await owner.client
+    .from('trips').select('id, state').in('id', [firstTrip.id, secondTrip.id]);
+  assert.ifError(readError);
+  assert.deepEqual(
+    Object.fromEntries(trips.map((trip) => [trip.id, trip.state.trip.name])),
+    {
+      [firstTrip.id]: 'Estado da primeira viagem',
+      [secondTrip.id]: 'Estado da segunda viagem',
+    },
+  );
 });

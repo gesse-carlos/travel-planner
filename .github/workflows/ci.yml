@@ -62,6 +62,9 @@ jobs:
       - name: Run local database integration tests
         run: npm run test:integration
 
+      - name: Run Supabase database tests
+        run: supabase test db
+
       - name: Stop local Supabase and discard test data
         if: always()
         run: supabase stop --no-backup

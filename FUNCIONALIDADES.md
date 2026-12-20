@@ -30,6 +30,7 @@ O usuário pode alterar nome, data inicial e duração, adicionar/editar/remover
 
 - **AC-CRONO-01 — Datas e duração:** etapas consecutivas determinam períodos e data final a partir da data inicial; duração inválida é recusada. **Verificação manual:** o fluxo de interface ainda não tem teste automatizado dedicado.
 - **AC-CRONO-02 — Redistribuição e conflitos:** uma alteração que exige reduzir dias só é confirmada quando a distribuição solicitada é válida; dados conflitantes são preservados e listados. **Verificação manual:** testar modal de realocação e registros fora do intervalo.
+- **AC-CRONO-03 — Integridade das etapas:** adicionar etapa a cronograma vazio não cria entradas inválidas; novas etapas ficam antes do voo de retorno; normalização remove entradas malformadas. **Automatizado:** `src/lib/stops.test.js`.
 
 ### Roteiro diário e lugares/atividades
 
@@ -72,6 +73,7 @@ Quando `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` estão configuradas
 - **AC-AUTH-01 — Cadastro e acesso local:** o formulário envia cadastro/login ao Supabase Auth, informa que a confirmação de email pode ser necessária e oferece continuar sem conta. **Automatizado:** `src/AuthPanel.test.jsx` usa cliente simulado, sem request externo.
 - **AC-CLOUD-01 — Criação/importação:** a criação vazia começa sem os registros demonstrativos; a importação só ocorre se escolhida explicitamente e mantém a cópia local separada. **Dependente de Supabase/Auth:** verificar em ambiente de teste local autenticado.
 - **AC-CLOUD-03 — Saída segura:** impedir saída enquanto houver gravação pendente ou conflito; quando permitido, confirmar antes de encerrar a sessão. **Verificação manual:** depende de sessão e estado de sincronização.
+- **AC-CLOUD-04 — Falha em gravação agendada:** o timer preserva seu identificador cancelável e encaminha falhas do callback ao tratador de erro. **Automatizado:** `src/lib/asyncTimer.test.js`.
 
 ### Convites, sincronização e acesso
 
@@ -83,15 +85,14 @@ O proprietário pode criar convite para um email; o link é copiado (ou pode ser
 - **AC-BD-04 — Validação no banco:** nomes, estado JSON e email do convite inválidos são rejeitados pelas RPCs. **Integração automatizada:** `tests/integration/shared-trips.test.js`.
 - **AC-CLOUD-02 — Recuperação e tempo real na interface:** edição pendente permanece local após erro; conflito requer escolha explícita; atualizações de outro membro são recebidas após assinatura Realtime. **Dependente de Supabase/Auth/Realtime:** verificação ponta a ponta ainda manual.
 
-### Gestão de várias viagens — em desenvolvimento, ainda não entregue
+### Gestão de várias viagens
 
-Os comportamentos abaixo foram solicitados para implementação em trabalho paralelo e **não existem no código desta revisão**. Eles não devem ser considerados disponíveis até que a implementação e seus testes estejam presentes.
+Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” abre a lista de viagens acessíveis. É possível alternar entre elas sem substituir seus estados, criar outra viagem vazia ou importar explicitamente a cópia local, aceitar convite com token e excluir uma viagem própria após confirmação. Troca, criação e aceite ficam bloqueados enquanto houver gravação pendente ou conflito; exclusão de uma viagem que não está aberta não altera a edição atual.
 
-- **AC-GESTAO-01 — Voltar à seleção:** a partir de uma viagem aberta, a pessoa consegue voltar à seleção de viagens sem apagar nem sobrescrever a viagem atual.
-- **AC-GESTAO-02 — Alternar viagens:** selecionar outra viagem carrega o estado correto; ao voltar à anterior, seus dados continuam preservados e nenhuma alteração é aplicada à viagem errada.
-- **AC-GESTAO-03 — Criar ou aceitar convite:** na seleção, é possível iniciar outra viagem ou aceitar um convite colando o token; falha de token não remove nem troca a viagem já existente.
-- **AC-GESTAO-04 — Excluir viagem própria:** excluir exige confirmação explícita; cancelar preserva a viagem; confirmar só remove viagem de que a pessoa seja proprietária, e uma chamada não autorizada é recusada pelo backend.
-- **Rastreabilidade pendente:** os testes desses critérios devem ser adicionados junto da implementação paralela. Nenhum teste automatizado desta revisão os cobre.
+- **AC-GESTAO-01 — Seleção de viagens:** abrir “Minhas viagens” lista as viagens acessíveis e identifica a aberta; fechar a seleção mantém a viagem atual. **Automatizado:** `src/TripManager.test.jsx`.
+- **AC-GESTAO-02 — Alternância sem perda de dados:** abrir outra viagem carrega seus próprios registros; voltar à anterior restaura os registros dela, e alterações pendentes/conflitos bloqueiam a troca. **Automatizado:** `src/TripManager.test.jsx`, `src/lib/tripManagement.test.js` e `tests/integration/shared-trips.test.js`.
+- **AC-GESTAO-03 — Criar ou aceitar convite:** criar outra viagem começa vazia por padrão, com importação local somente se escolhida; convite pode ser aceito por token e continua sujeito à identidade/email autorizados. **Automatizado:** `src/TripManager.test.jsx` e `tests/integration/shared-trips.test.js`.
+- **AC-GESTAO-04 — Excluir viagem própria:** exclusão exige confirmação; somente o proprietário pode excluir, e o banco rejeita tentativa de membro não proprietário. **Integração automatizada:** `supabase/tests/shared_trip_deletion.test.sql`; a confirmação visual é exercitada em `src/TripManager.test.jsx`.
 
 ## Limites conhecidos
 
@@ -100,7 +101,7 @@ Os comportamentos abaixo foram solicitados para implementação em trabalho para
 - Convites não disparam email automático; o compartilhamento do link é manual.
 - Documentos são apenas referências e notas; arquivos não são enviados para Storage.
 - Conteúdo compartilhado usa um documento JSONB versionado, e não tabelas por cada registro.
-- Não há tela de seleção para alternar entre várias viagens compartilhadas; a sessão carrega a viagem ativa local ou a primeira viagem disponível. Criar e aceitar convite são ações de configuração quando a conta ainda não tem viagem.
+- A gestão de várias viagens requer Supabase configurado e uma conta autenticada; sem isso, o app permanece no modo local. Convites continuam dependendo de conta confirmada com o email convidado.
 - Testes de integração exigem Docker e Supabase CLI local; não usam URL, chave, conta nem dados de produção.
 
 ## Matriz de rastreabilidade
@@ -109,7 +110,11 @@ Os comportamentos abaixo foram solicitados para implementação em trabalho para
 |---|---|
 | AC-NAV-01 | `src/lib/routes.test.js` |
 | AC-LOCAL-01, AC-VISAO-01, AC-ROTEIRO-01, AC-LUGARES-01, AC-HOSPEDAGEM-01, AC-TRANSPORTE-01, AC-ORCAMENTO-01, AC-RESERVA-01, AC-CHECKLIST-01, AC-DOCUMENTOS-01, AC-PDF-01 | `src/App.test.jsx` |
+| AC-VISAO-01, AC-HOSPEDAGEM-01 | `src/lib/dashboard.test.js` |
+| AC-CRONO-03 | `src/lib/stops.test.js` |
+| AC-CLOUD-04 | `src/lib/asyncTimer.test.js` |
 | AC-AUTH-01 | `src/AuthPanel.test.jsx` |
 | AC-BD-01, AC-BD-02, AC-BD-03, AC-BD-04 | `tests/integration/shared-trips.test.js` |
+| AC-GESTAO-01, AC-GESTAO-02, AC-GESTAO-04 | `src/TripManager.test.jsx`; `src/lib/tripManagement.test.js`; `supabase/tests/shared_trip_deletion.test.sql` |
+| AC-GESTAO-02, AC-GESTAO-03 | `tests/integration/shared-trips.test.js` |
 | AC-NAV-02, AC-CRONO-01, AC-CRONO-02, AC-CLOUD-01, AC-CLOUD-02, AC-CLOUD-03 | Verificação manual ou ponta a ponta; não cobertos pelos testes automatizados atuais |
-| AC-GESTAO-01, AC-GESTAO-02, AC-GESTAO-03, AC-GESTAO-04 | Feature em desenvolvimento; implementação e testes pendentes |

@@ -1,21 +1,22 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
+import { describe, expect, it } from 'vitest';
 import { getTripSwitchBlockReason, selectActiveTrip } from './tripManagement.js';
 
-test('empty access list has no active trip', () => {
-  assert.equal(selectActiveTrip([], 'missing'), null);
-});
+describe('gestão de viagens compartilhadas', () => {
+  it('AC-GESTAO-01: an empty access list has no active selection', () => {
+    expect(selectActiveTrip([], 'missing')).toBeNull();
+  });
 
-test('trip selection keeps the requested accessible trip or falls back to the first', () => {
-  const trips = [{ id: 'one' }, { id: 'two' }];
+  it('AC-GESTAO-02: keeps the requested accessible trip or falls back to the first', () => {
+    const trips = [{ id: 'one' }, { id: 'two' }];
 
-  assert.equal(selectActiveTrip(trips, 'two'), trips[1]);
-  assert.equal(selectActiveTrip(trips, 'missing'), trips[0]);
-});
+    expect(selectActiveTrip(trips, 'two')).toBe(trips[1]);
+    expect(selectActiveTrip(trips, 'missing')).toBe(trips[0]);
+  });
 
-test('switching remains blocked until pending writes and conflicts are resolved', () => {
-  assert.match(getTripSwitchBlockReason({ dirty: true }), /sincronização/);
-  assert.match(getTripSwitchBlockReason({ writePending: true }), /gravação/);
-  assert.match(getTripSwitchBlockReason({ conflict: true }), /conflito/);
-  assert.equal(getTripSwitchBlockReason({}), '');
+  it('AC-GESTAO-02: blocks switching until pending writes and conflicts are resolved', () => {
+    expect(getTripSwitchBlockReason({ dirty: true })).toMatch(/sincronização/);
+    expect(getTripSwitchBlockReason({ writePending: true })).toMatch(/gravação/);
+    expect(getTripSwitchBlockReason({ conflict: true })).toMatch(/conflito/);
+    expect(getTripSwitchBlockReason({})).toBe('');
+  });
 });

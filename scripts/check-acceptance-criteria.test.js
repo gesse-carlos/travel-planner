@@ -39,6 +39,32 @@ describe('gate de rastreabilidade', () => {
     })).toEqual([]);
   });
 
+  it('aceita o ID no nome de uma asserção pgTAP alterada', () => {
+    expect(validateTraceability({
+      functionalSourceChanged: true,
+      catalogChanged: true,
+      catalogDiff: `+${catalog}`,
+      catalog,
+      changedTests: [{
+        path: 'supabase/tests/feature.test.sql',
+        content: `select throws_ok($$select false$$, '42501', 'negado', '${criterion}: rejeita operação sem autorização');`,
+      }],
+    })).toEqual([]);
+  });
+
+  it('não conta um comentário solto como teste pgTAP', () => {
+    expect(validateTraceability({
+      functionalSourceChanged: true,
+      catalogChanged: true,
+      catalogDiff: `+${catalog}`,
+      catalog,
+      changedTests: [{
+        path: 'supabase/tests/feature.test.sql',
+        content: `-- ${criterion}: esta não é uma asserção`,
+      }],
+    })).toContain(`O critério ${criterion} precisa de um caso de teste alterado/adicionado cujo nome contenha o mesmo ID.`);
+  });
+
   it('não exige rastreabilidade em alterações sem código funcional', () => {
     expect(validateTraceability({
       functionalSourceChanged: false,
