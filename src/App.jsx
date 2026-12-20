@@ -20,6 +20,7 @@ import InviteDialog from './components/InviteDialog.jsx';
 import NavContent from './components/NavContent.jsx';
 import AllocationModal from './components/AllocationModal.jsx';
 import TripPrintDocument from './components/TripPrintDocument.jsx';
+import ThemeControl from './components/ThemeControl.jsx';
 import Itinerary from './pages/Itinerary.jsx';
 import { renderSchedule } from './pages/Schedule.jsx';
 import { renderOverview } from './pages/Overview.jsx';
@@ -36,7 +37,7 @@ const STORAGE_KEY = 'rota-trip-planner-v1';
 const PENDING_SYNC_KEY = 'rota-trip-planner-pending-sync-v1';
 const ACTIVE_TRIP_KEY = 'rota-trip-planner-active-trip-v1';
 
-function App() {
+function AppContent() {
   const [state, setLocalState] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -970,4 +971,6 @@ function App() {
   </div>;
 }
 
-export default App;
+export default function App() {
+  return <><ThemeControl /><AppContent /></>;
+}

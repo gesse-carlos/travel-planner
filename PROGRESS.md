@@ -1,5 +1,13 @@
 # Progresso do Rota
 
+## Camada de modo escuro
+
+Alternância clara/escura acessível e persistida neste navegador, independente da
+viagem; sem escolha salva acompanha a preferência do sistema. O tema cobre a
+interface e mantém o documento de impressão claro. Critério rastreável:
+**AC-TEMA-01**, com testes em `src/components/ThemeControl.test.jsx`. A revisão
+visual de contraste e impressão em diferentes telas permanece manual.
+
 Checkpoint para retomar o trabalho após uma pausa. Retrato verificado em
 19/12/2026 (horário de Brasília); estados de PRs e sessões podem mudar.
 Base definitiva: `main`. Confira o GitHub e o repositório novamente antes de continuar.
