@@ -1,11 +1,36 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import FormModal from './FormModal.jsx';
 
 afterEach(cleanup);
 
 describe('AC-TRANSPORTE-07: edição de pontos', () => {
+  it('AC-TRANSPORTE-07: envia o contexto da viagem em origem, parada e destino', async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [] }) });
+    vi.stubGlobal('fetch', fetch);
+    const modal = {
+      kind: 'localMovement', title: 'Editar', item: { country: 'Itália', city: 'Milão', from: '', to: '', waypoints: [''] },
+      tripCountries: ['it', 'ch'], fields: [{ name: 'from', label: 'Origem' }, { name: 'to', label: 'Destino' }],
+    };
+    try {
+      render(<FormModal modal={modal} routeToken="token" onSave={() => {}} onClose={() => {}} />);
+      fireEvent.click(screen.getByRole('checkbox', { name: /Buscar lugares/ }));
+      for (const [index, label] of ['Origem', 'Parada 1', 'Destino'].entries()) {
+        const input = screen.getByRole('combobox', { name: label });
+        fireEvent.focus(input);
+        fireEvent.change(input, { target: { value: `Local ${index}` } });
+        await waitFor(() => expect(fetch).toHaveBeenCalledTimes(index + 1));
+        expect(JSON.parse(fetch.mock.calls[index][1].body)).toEqual(expect.objectContaining({
+          city: 'Milão', country: 'Itália', countries: ['it', 'ch'],
+        }));
+        fireEvent.blur(input);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('mantém coordenadas ao reordenar e invalida apenas o ponto alterado', async () => {
     const save = vi.fn();
     const points = [

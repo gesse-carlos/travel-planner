@@ -5,9 +5,9 @@ import RoutePointInput from './RoutePointInput.jsx';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function Example({ enabled, city }) {
+function Example({ enabled, city, country, countries }) {
   const [point, setPoint] = useState({ label: '', coordinates: null });
-  return <><RoutePointInput label="Origem" point={point} onChange={setPoint} enabled={enabled} token="token" city={city} /><output>{JSON.stringify(point.coordinates)}</output></>;
+  return <><RoutePointInput label="Origem" point={point} onChange={setPoint} enabled={enabled} token="token" city={city} country={country} countries={countries} /><output>{JSON.stringify(point.coordinates)}</output></>;
 }
 
 describe('AC-TRANSPORTE-07: busca de pontos no formulário', () => {
@@ -44,14 +44,15 @@ describe('AC-TRANSPORTE-07: busca de pontos no formulário', () => {
     expect(screen.getByRole('option', { name: 'Louvre, Paris' })).toBeTruthy();
   });
 
-  it('envia a cidade selecionada somente após o consentimento', async () => {
-    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [] }) });
+  it('AC-TRANSPORTE-07: envia cidade e países após o consentimento e avisa sobre resultados sem país', async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [], unidentifiedCountries: 1 }) });
     vi.stubGlobal('fetch', fetch);
-    render(<Example enabled city="Paris" />);
+    render(<Example enabled city="Paris" country="França" countries={['uk', 'fr', 'ch']} />);
     const input = screen.getByRole('combobox', { name: /Origem/ });
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: 'notre-dame' } });
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ operation: 'autocomplete', query: 'notre-dame', city: 'Paris' });
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ operation: 'autocomplete', query: 'notre-dame', city: 'Paris', country: 'França', countries: ['uk', 'fr', 'ch'] });
+    expect(await screen.findByText(/Resultados sem país identificável foram omitidos/)).toBeTruthy();
   });
 });
