@@ -207,6 +207,31 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByRole('heading', { name: 'Cronograma', level: 1 })).toBeTruthy();
   });
 
+  it('AC-NAV-05: o nome da viagem leva à visão geral por clique e teclado sem mudar os dados', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ trip: { name: 'VOEPASS 2283' } }));
+    window.history.replaceState({}, '', '/orcamento?origem=teste#resumo');
+    const user = userEvent.setup();
+    render(<App />);
+    const breadcrumb = screen.getByRole('navigation', { name: 'Caminho da página' });
+    const link = within(breadcrumb).getByRole('link', { name: 'VOEPASS 2283' });
+    expect(link.getAttribute('href')).toBe('/');
+    await user.click(link);
+    expect(window.location.pathname).toBe('/');
+    expect(window.location.search + window.location.hash).toBe('?origem=teste#resumo');
+    expect(screen.getByRole('heading', { name: 'VOEPASS 2283' })).toBeTruthy();
+    expect(within(breadcrumb).queryByRole('link', { name: 'VOEPASS 2283' })).toBeNull();
+    expect(within(breadcrumb).getByText('Visão geral').getAttribute('aria-current')).toBe('page');
+
+    await openPage(user, 'Hospedagens');
+    const keyboardLink = within(breadcrumb).getByRole('link', { name: 'VOEPASS 2283' });
+    keyboardLink.focus();
+    expect(document.activeElement).toBe(keyboardLink);
+    await user.keyboard('{Enter}');
+    expect(window.location.pathname).toBe('/');
+    expect(screen.getByRole('heading', { name: 'VOEPASS 2283' })).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).trip.name).toBe('VOEPASS 2283');
+  });
+
   it('AC-NAV-04: mantém o perfil e a viagem visíveis enquanto a navegação pode rolar', async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);

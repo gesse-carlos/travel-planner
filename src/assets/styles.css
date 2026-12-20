@@ -92,7 +92,9 @@ button.trip-switcher:hover { background: light-dark(#e9eee5, var(--dark-raised))
 .breadcrumbs { display: flex; align-items: center; gap: 10px; color: light-dark(#839087, var(--dark-muted)); font-size: 13px; }
 .breadcrumb-action { padding: 0; border: 0; background: transparent; color: light-dark(#839087, var(--dark-muted)); font: inherit; cursor: pointer; }
 .breadcrumb-action:hover { color: var(--green); text-decoration: underline; }
-.breadcrumbs strong { color: light-dark(#394a40, var(--dark-text)); font-weight: 600; }
+.breadcrumb-trip { color: light-dark(#394a40, var(--dark-text)); font-weight: 600; }
+.breadcrumb-trip-link { text-decoration: underline; text-underline-offset: 3px; }
+.breadcrumb-trip-link:hover { color: var(--green); }
 .breadcrumbs b { color: light-dark(#40594a, var(--dark-text)); font-weight: 600; }
 .topbar-actions { display: flex; align-items: center; gap: 13px; }
 .save-status { display: flex; align-items: center; gap: 6px; color: light-dark(#79877d, var(--dark-muted)); font-size: 12px; white-space: nowrap; }
@@ -464,9 +466,9 @@ h2, h3, p { overflow-wrap: anywhere; }
   .hamburger::before, .hamburger::after { position: absolute; left: 0; content: ''; }
   .hamburger::before { top: -5px; }
   .hamburger::after { top: 5px; }
-  .breadcrumbs { min-width: 0; overflow: hidden; gap: 7px; white-space: nowrap; }
-  .breadcrumbs > span:first-child, .breadcrumbs > span:nth-child(2), .breadcrumbs > strong, .breadcrumbs > span:nth-child(4) { display: none; }
-  .breadcrumbs b { overflow: hidden; text-overflow: ellipsis; }
+  .breadcrumbs { min-width: 0; gap: 7px; white-space: nowrap; }
+  .breadcrumbs > :first-child, .breadcrumbs > :nth-child(2) { display: none; }
+  .breadcrumb-trip, .breadcrumbs b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .topbar-actions { margin-left: auto; }
   .trip-history-trigger { max-width: 105px; }
   .save-status { display: none; }

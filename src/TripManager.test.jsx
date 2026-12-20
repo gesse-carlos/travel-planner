@@ -157,6 +157,22 @@ describe('gestão de várias viagens', () => {
     expect(window.localStorage.getItem(ACTIVE_TRIP_KEY)).toBe('trip-alpha');
   });
 
+  it('AC-NAV-05: o breadcrumb retorna à visão geral da viagem compartilhada selecionada', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const dialog = await openTripManager(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
+    await screen.findByRole('button', { name: 'Gerenciar viagens. Atual: Beta' });
+    await user.click(screen.getByRole('button', { name: 'Orçamento' }));
+    const breadcrumb = screen.getByRole('navigation', { name: 'Caminho da página' });
+    await user.click(within(breadcrumb).getByRole('link', { name: 'Beta' }));
+    expect(window.location.pathname).toBe('/');
+    expect(screen.getByRole('heading', { name: 'Beta' })).toBeTruthy();
+    expect(window.localStorage.getItem(ACTIVE_TRIP_KEY)).toBe('trip-beta');
+    await user.click(within(breadcrumb).getByRole('button', { name: 'Minhas viagens' }));
+    expect(screen.getByRole('dialog', { name: 'Minhas viagens' })).toBeTruthy();
+  });
+
   it('AC-GESTAO-03: creates a new empty trip unless local import is explicitly selected', async () => {
     const user = userEvent.setup();
     const createdTrip = {

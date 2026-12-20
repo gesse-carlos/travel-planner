@@ -1,5 +1,9 @@
 # Progresso do Rota
 
+## Breadcrumb da viagem — 20/12/2026
+
+O nome da viagem no breadcrumb leva à visão geral da seleção atual, inclusive pelo teclado; na própria visão geral não é um link. O nome permanece disponível em telas móveis e “Minhas viagens” mantém sua ação (**AC-NAV-05**). `npm test` (114 testes) e `npm run build` aprovados; verificação visual em telas e temas não realizada.
+
 ## Check-out por destino — 20/12/2026
 
 Destinos podem ter check-out independente da contagem de dias; sem valor salvo,
