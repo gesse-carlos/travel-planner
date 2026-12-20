@@ -115,6 +115,38 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByRole('heading', { name: 'Cronograma', level: 1 })).toBeTruthy();
   });
 
+  it('AC-NAV-04: mantém o perfil e a viagem visíveis enquanto a navegação pode rolar', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    const sidebar = container.querySelector('.sidebar');
+    const styles = readFileSync('src/assets/styles.css', 'utf8');
+    const sidebarRule = styles.match(/\.sidebar\s*\{([^}]+)\}/)?.[1] || '';
+    const navRule = styles.match(/\.nav-list\s*\{([^}]+)\}/)?.[1] || '';
+    const footerRule = styles.match(/\.sidebar-bottom\s*\{([^}]+)\}/)?.[1] || '';
+    const profileRule = styles.match(/\.profile\s*\{([^}]+)\}/)?.[1] || '';
+    const profileIndex = Array.from(sidebar.children).findIndex((child) => child.classList.contains('profile'));
+    const tripIndex = Array.from(sidebar.children).findIndex((child) => child.classList.contains('trip-switcher'));
+
+    expect(sidebarRule).toContain('position: fixed');
+    expect(sidebarRule).toContain('height: 100dvh');
+    expect(sidebarRule).toContain('overflow: hidden');
+    expect(navRule).toContain('flex: 1 1 auto');
+    expect(navRule).toContain('min-height: 0');
+    expect(navRule).toContain('overflow-y: auto');
+    expect(footerRule).toContain('flex: 0 0 auto');
+    expect(profileRule).toContain('flex: 0 0 auto');
+    expect(profileIndex).toBeLessThan(tripIndex);
+    expect(within(sidebar).getByRole('navigation', { name: 'Áreas da viagem' })).toBeTruthy();
+    expect(within(sidebar).getByText('Viajante')).toBeTruthy();
+    expect(within(sidebar).getByText('Eurotrip 2027')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Abrir navegação' }));
+    expect(sidebar.classList.contains('sidebar-open')).toBe(true);
+    await user.click(within(sidebar).getByRole('button', { name: 'Hospedagens' }));
+    expect(sidebar.classList.contains('sidebar-open')).toBe(false);
+    expect(screen.getByRole('heading', { name: 'Hospedagens', level: 1 })).toBeTruthy();
+  });
+
   it('AC-NAV-03: usa o mesmo símbolo da marca como favicon', () => {
     const html = readFileSync('index.html', 'utf8');
     const head = new DOMParser().parseFromString(html, 'text/html');

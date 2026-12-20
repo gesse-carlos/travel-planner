@@ -1,5 +1,16 @@
 # Progresso do Rota
 
+## Perfil visível em telas baixas — 20/12/2026
+
+A barra lateral usa a altura dinâmica da janela; perfil e seletor de viagem
+permanecem no alto, e somente a lista de navegação rola, inclusive no menu móvel.
+O critério **AC-NAV-04** cobre a estrutura, ações do menu e o contrato de rolagem.
+Capturas no navegador em tema claro e escuro, a 1280 × 720 e com a barra lateral
+reduzida para 560 px, confirmam o perfil fixo e o acesso ao último item da
+navegação por rolagem independente. `npm test` (102 testes) e `npm run build`
+aprovados; navegação móvel também é coberta pelo teste de abrir, selecionar e
+fechar o menu.
+
 ## Nome de exibição e histórico — 20/12/2026
 
 O perfil permite salvar ou remover um nome, preservando foto e ícone. Novas alterações usam o nome salvo e registros antigos sem nome são preenchidos apenas quando o autor está identificado (**AC-NOME-01**). Os testes de integração e pgTAP exigem Supabase local descartável com Docker, indisponível neste ambiente; a migration precisa dessa validação antes do merge. Nenhuma alteração remota foi aplicada.
