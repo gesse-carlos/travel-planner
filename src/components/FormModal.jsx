@@ -3,6 +3,7 @@ import Icon from './Icon.jsx';
 import Field from './Field.jsx';
 import IconPicker, { tripIcons } from './IconPicker.jsx';
 import { getCountryCode } from '../data/countries.js';
+import { currency } from '../lib/format.js';
 import { TRIP_ICON_MAX_SIZE } from '../lib/tripIcon.js';
 import { getRoutePoints } from '../lib/movements.js';
 import { getGoogleMapsUrl, importGoogleMapsRoute } from '../lib/googleMapsRoute.js';
@@ -107,6 +108,21 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
     <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <header className="modal-head"><div><p className="eyebrow">{modal.eyebrow || 'PLANEJAMENTO DA VIAGEM'}</p><h2 id="modal-title">{modal.title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar" disabled={saving}><Icon name="close" /></button></header>
       {(modal.kind === 'stop' || modal.kind === 'newStop') && <p className="stop-date-help">Destinos incluem as datas inicial e final. O check-out é opcional, não conta como dia alocado e, se vazio, considera o dia seguinte ao fim. Em voos, informe partida e chegada: 26→27 pode durar 1 dia. Bate-volta ocupa 1 dia, com ida e retorno na mesma data, sem pernoite. Ao mudar dias, a data final e as etapas consecutivas seguintes são ajustadas.</p>}
+      {modal.kind === 'budget' && modal.item?.currency && modal.item.currency !== 'BRL' && <div className="legacy-budget-note" role="note">
+        <strong>Registro histórico em {modal.item.currency}</strong>
+        <p>Previsto original: {currency(modal.item.estimated, modal.item.currency)} · Realizado original: {currency(modal.item.actual, modal.item.currency)}.</p>
+        {modal.item.exchangeRate !== undefined && modal.item.exchangeRate !== null && modal.item.exchangeRate !== '' && <p>Taxa registrada: {modal.item.exchangeRate} {modal.item.exchangeCurrency || ''}. Ela e os valores originais serão preservados, mas não entram nos totais em reais.</p>}
+        <p>Converta fora do app e informe abaixo os equivalentes em reais. Nada será transferido automaticamente para esses campos.</p>
+      </div>}
+      {modal.kind === 'budget' && modal.item && !modal.item.currency && <div className="legacy-budget-note" role="note">
+        <strong>Moeda original não informada</strong>
+        <p>Os valores antigos serão preservados e não entram nos totais em reais até que você informe abaixo os equivalentes calculados fora do app.</p>
+        {modal.item.exchangeRate !== undefined && modal.item.exchangeRate !== null && modal.item.exchangeRate !== '' && <p>A taxa histórica ({modal.item.exchangeRate}) também será preservada e não será usada como custo.</p>}
+      </div>}
+      {modal.kind === 'budget' && modal.item?.currency === 'BRL' && modal.item.exchangeRate !== undefined && modal.item.exchangeRate !== null && modal.item.exchangeRate !== '' && <div className="legacy-budget-note" role="note">
+        <strong>Taxa histórica preservada</strong>
+        <p>Este registro contém uma taxa manual antiga ({modal.item.exchangeRate}). Ela será mantida como histórico e não será usada como valor previsto ou realizado.</p>
+      </div>}
       {hasLocations && <div className="stop-date-help">
         {locationStatus === 'loading' && <p role="status">Carregando catálogo de cidades...</p>}
         {locationStatus === 'error' && <div role="alert">Não foi possível carregar o catálogo completo de cidades. A lista local é limitada. <button type="button" className="inline-action" onClick={onRetryLocations}>Tentar novamente</button></div>}

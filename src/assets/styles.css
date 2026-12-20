@@ -273,6 +273,9 @@ h2, h3, p { overflow-wrap: anywhere; }
 .alert svg { flex: 0 0 auto; }
 .alert.warning { margin: 13px 0; background: light-dark(#fff3e1, var(--dark-surface)); color: light-dark(#855b2f, var(--dark-danger)); }
 .alert.info-alert { margin: 17px 0; background: light-dark(#f0f3ec, var(--dark-surface)); color: light-dark(#69786d, var(--dark-muted)); }
+.legacy-budget-note { margin: 0 0 16px; padding: 12px 14px; border: 1px solid light-dark(#dce5d8, var(--dark-border)); border-radius: 9px; background: light-dark(#f0f3ec, var(--dark-surface)); color: light-dark(#526257, var(--dark-muted)); font-size: 13px; line-height: 1.5; }
+.legacy-budget-note strong { color: light-dark(#354b3c, var(--dark-text)); }
+.legacy-budget-note p { margin: 5px 0 0; }
 .conflict-list { align-items: flex-start; }
 .conflict-list ul { margin: 6px 0; padding-left: 17px; }
 .conflict-list li { margin: 3px 0; }
