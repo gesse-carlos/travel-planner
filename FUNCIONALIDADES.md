@@ -14,7 +14,7 @@ O CI também exige que mudanças em `src/`, migrations ou Supabase Functions alt
 
 O aplicativo oferece visão geral, cronograma, roteiro diário, lugares e atividades, hospedagens, transportes, orçamento, reservas, checklists e documentos/notas. Cada seção possui uma rota amigável; o menu móvel pode ser aberto e fechado. A interface tem estilos responsivos para telas menores.
 
-- **AC-NAV-01 — Rotas das seções:** cada seção abre na sua rota; barra final, query e fragmento não impedem identificar a página; caminho desconhecido retorna à visão geral. **Automatizado:** `src/lib/routes.test.js`.
+- **AC-NAV-01 — Rotas das seções:** cada seção abre na sua rota, inclusive por acesso direto; barra final, query e fragmento não impedem identificar a página; caminho desconhecido retorna à visão geral. **Automatizado:** `src/lib/routes.test.js` e `src/App.test.jsx`.
 - **AC-NAV-02 — Histórico e menu móvel:** voltar/avançar atualiza a seção; selecionar uma opção fecha o menu móvel. **Verificação manual:** requer navegador em larguras desktop e móvel.
 
 ### Dados locais e visão geral
@@ -71,7 +71,7 @@ Há listas separadas de pré-viagem e bagagem. Tarefas podem ser adicionadas por
 
 Quando `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` estão configuradas, o app oferece cadastro/login por email e senha via Supabase Auth. Sem conta, é possível continuar apenas neste dispositivo. Uma conta sem viagem pode criar uma viagem vazia ou optar por importar a cópia local (inclusive os dados demonstrativos). Ao sair, alterações pendentes ou conflitos bloqueiam a operação; caso contrário, o app pede confirmação. O login, confirmação de email, redirecionamentos e acesso real dependem de configuração no Supabase.
 
-- **AC-AUTH-01 — Cadastro e acesso local:** o formulário envia cadastro/login ao Supabase Auth, informa que a confirmação de email pode ser necessária e oferece continuar sem conta. **Automatizado:** `src/AuthPanel.test.jsx` usa cliente simulado, sem request externo.
+- **AC-AUTH-01 — Cadastro e acesso local:** o formulário envia cadastro/login ao Supabase Auth, informa que a confirmação de email pode ser necessária e oferece continuar sem conta. **Automatizado:** `src/components/AuthPanel.test.jsx` usa cliente simulado, sem request externo.
 - **AC-CLOUD-01 — Criação/importação:** a criação vazia começa sem os registros demonstrativos; a importação só ocorre se escolhida explicitamente e mantém a cópia local separada. **Dependente de Supabase/Auth:** verificar em ambiente de teste local autenticado.
 - **AC-CLOUD-03 — Saída segura:** impedir saída enquanto houver gravação pendente ou conflito; quando permitido, confirmar antes de encerrar a sessão. **Verificação manual:** depende de sessão e estado de sincronização.
 - **AC-CLOUD-04 — Falha em gravação agendada:** o timer preserva seu identificador cancelável e encaminha falhas do callback ao tratador de erro. **Automatizado:** `src/lib/asyncTimer.test.js`.

@@ -11,8 +11,10 @@ cronograma, roteiro diário, hospedagens, transportes, reservas, orçamento,
 checklists, documentos e notas. Dados iniciais de exemplo não são reservas
 verificadas. Há modo local no navegador e modo compartilhado opcional.
 
-O frontend usa React, Vite, CSS e History API; a maior parte da interface está em
-`src/App.jsx`, com utilitários em `src/lib`. O compartilhamento usa Supabase
+O frontend usa React, Vite, CSS e History API; `src/App.jsx` concentra estado,
+sincronização e composição, com telas em `src/pages`, componentes em
+`src/components`, estilos em `src/assets`, dados em `src/data` e utilitários em
+`src/lib`. O compartilhamento usa Supabase
 Auth, Postgres/RLS e Realtime; o planejamento é um JSONB versionado por viagem,
 com membros e convites separados. Migrations e testes locais ficam em `supabase/`
 e `tests/`. O PDF atual é a impressão do navegador, não um documento dedicado.
@@ -52,7 +54,7 @@ próprios; atualizar este arquivo na mesma camada. O estado inicial abaixo é
 | 3 | Favicon com o R do dashboard e título da aba refletindo a rota. | Pendente |
 | 4 | Ícones de perfil e de viagem. | Pendente |
 | 5 | PDF com layout de documento, sem inputs de edição. | Pendente |
-| 6 | Arquitetura e pastas acessíveis a desenvolvedores: components, pages, assets etc. | Pendente |
+| 6 | Arquitetura e pastas acessíveis a desenvolvedores: components, pages, assets etc. | Em revisão nesta camada |
 | 7 | Dark mode. | Pendente |
 | 8 | Último usuário que alterou, clicável para resumo em popup e histórico consultável. | Pendente; modelo e escopo a definir |
 
@@ -66,9 +68,22 @@ aponte a suíte de integração para produção. Nesta camada documental não fo
 exercitados fluxos reais com duas contas nem serviços externos; a configuração e
 o estado atuais desses serviços não foram verificados.
 
-Próximo passo: revisar e integrar este checkpoint; em seguida iniciar o primeiro
-item prioritário em sua própria branch, usando a base combinada após a integração
-das camadas anteriores.
+Próximo passo desta sequência: revisar as camadas de checkpoint e arquitetura;
+depois preparar dark mode em camada própria, sem antecipá-lo nesta refatoração.
+
+## Camada de arquitetura — 19/12/2026
+
+Branch `gesse-carlos-refatorar-arquitetura-frontend`, baseada no PR
+[#9](https://github.com/gesse-carlos/travel-planner/pull/9)
+(`gesse-carlos-registro-progresso-rota`); integração pendente. A interface foi
+separada em telas e componentes, preservando o estado central e os fluxos de
+sincronização. Dados iniciais, utilitários e estilos têm locais identificáveis;
+o README explica onde continuar o desenvolvimento.
+
+Validação local: `npm test` (48 testes aprovados) e `npm run build` aprovados.
+Os testes de integração Supabase/Postgres não foram executados: Docker não está
+disponível neste ambiente; nenhum serviço de produção foi utilizado.
+O PR desta camada será registrado aqui após sua criação.
 
 ## Atualização contínua
 

@@ -50,6 +50,17 @@ describe('funcionalidades locais do planejador', () => {
     vi.restoreAllMocks();
   });
 
+  it('AC-NAV-01: abre uma rota direta e mantém a navegação entre seções', async () => {
+    window.history.replaceState({}, '', '/hospedagens');
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: 'Hospedagens', level: 1 })).toBeTruthy();
+    await openPage(user, 'Cronograma');
+    expect(window.location.pathname).toBe('/cronograma');
+    expect(screen.getByRole('heading', { name: 'Cronograma', level: 1 })).toBeTruthy();
+  });
+
   it('AC-LOCAL-01: carrega os dados demonstrativos e persiste alterações no dispositivo', async () => {
     const user = userEvent.setup();
     render(<App />);
