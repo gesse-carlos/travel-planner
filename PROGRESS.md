@@ -105,12 +105,14 @@ revisar e integrar as camadas na ordem do stack, sem merge automático.
 ## Camada de favicon e títulos — 19/12/2026
 
 Branch `gesse-carlos-favicon-titulos-por-rota`, baseada na branch do PR
-[#11](https://github.com/gesse-carlos/travel-planner/pull/11); PR desta camada
-em preparação, integração pendente. A marca e o favicon compartilham o mesmo
+[#11](https://github.com/gesse-carlos/travel-planner/pull/11); PR
+[#12](https://github.com/gesse-carlos/travel-planner/pull/12) aberto, integração
+pendente. A marca e o favicon compartilham o mesmo
 símbolo, e o título da aba acompanha a seção inclusive no acesso direto e no
 histórico, com fallback para a visão geral.
 
-Validação local: `npm test` (54 testes aprovados) e `npm run build` aprovados.
+Validação local: `npm test` (54 testes aprovados), `npm run build` e
+`npm run check:criteria -- origin/gesse-carlos-bandeiras-hospedagens` aprovados.
 Não houve alterações em serviços ou dados de produção. Próximo passo: revisar
 esta camada e integrar os PRs na ordem do stack, sem merge automático.
 
