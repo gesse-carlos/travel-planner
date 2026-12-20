@@ -1,18 +1,23 @@
 # Hospedagens e transportes — critérios de aceite
 
 <!-- criteria-area: hospedagens-transportes -->
-<!-- criteria-scope: src/pages/Stays.jsx, src/pages/Transport.jsx, src/lib/stayDates.js, src/data/countries.js, src/components/FlagIcon.jsx -->
+<!-- criteria-scope: src/pages/Stays.jsx, src/pages/Transport.jsx, src/pages/Itinerary.jsx, src/pages/Places.jsx, src/lib/stayDates.js, src/lib/movements.js, src/data/countries.js, src/components/FlagIcon.jsx, src/components/DirectionsDetails.jsx -->
 
 ## Critérios
 
 ### Hospedagens e transportes
 
-Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor, moeda, status, link e notas. O app compara a cidade e o período com a etapa do cronograma e oferece ação explícita para usar as datas daquela etapa; diferenças de caixa ou espaços periféricos não impedem a associação, inclusive para registros já salvos, e uma mudança de cronograma não altera a estadia sozinha. Transportes registram origem/destino, data, hora, modal, estado, distância/duração informadas, valor, link e notas. Não há mapa, geocodificação, busca de horários, tarifas ou cálculo automático de rota.
+Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor, moeda, status, link e notas. O app compara a cidade e o período com a etapa do cronograma e oferece ação explícita para usar as datas daquela etapa; diferenças de caixa ou espaços periféricos não impedem a associação, inclusive para registros já salvos, e uma mudança de cronograma não altera a estadia sozinha. Transportes entre destinos preservam os registros existentes; deslocamentos locais ficam em uma coleção central do estado JSON da viagem e são reutilizados pelo transporte e pelo roteiro. Cidade/data sugerem hospedagens e transportes cadastrados, com origem/destino editáveis, alternativas preferenciais, pontos de embarque/desembarque e custos manuais. O Google Maps recebe somente locais informados; não há geocodificação, busca de horários/tarifas ou cálculo automático de rota.
 
 - **AC-HOSPEDAGEM-01 — Cadastro e datas:** exibir estadias cadastradas e apontar que a mudança de cronograma não as atualiza automaticamente; eventual ajuste exige ação explícita. **Automatizado:** `src/App.test.jsx` verifica cadastro e aviso.
 - **AC-HOSPEDAGEM-02 — País da estadia:** cartões e resumo exibem a bandeira acessível do país informado quando suportado ou, sem país informado, do destino com cidade inequívoca; país desconhecido, não suportado ou ambíguo recebe ícone neutro, sem bandeira inventada. Destinos sem hospedagem exibem sua bandeira quando suportada. **Automatizado:** `src/pages/Stays.test.jsx` e `src/App.test.jsx`.
 - **AC-HOSPEDAGEM-03 — Comparação da cidade:** nomes que diferem apenas por maiúsculas/minúsculas ou espaços Unicode no início/fim correspondem à mesma cidade nos registros existentes e novos; cidades diferentes e conflitos reais de datas continuam sinalizados. **Automatizado:** `src/App.test.jsx`.
 - **AC-TRANSPORTE-01 — Trechos manuais:** exibir trechos cadastrados e deixar claro que mapa/cálculo automático não está configurado. **Automatizado:** `src/App.test.jsx`.
+- **AC-TRANSPORTE-02 — Origem sugerida:** ao preencher cidade e data de uma atividade, sugerir a hospedagem correspondente e permitir substituir o local de origem. **Automatizado:** `src/App.test.jsx`.
+- **AC-TRANSPORTE-03 — Deslocamento centralizado:** manter alternativas locais em um único registro compartilhado entre Transportes e roteiro diário; ordenar as atividades e exibir os dados conhecidos de cada trecho. **Automatizado:** `src/App.test.jsx`; `src/lib/movements.test.js`.
+- **AC-TRANSPORTE-04 — Alternativas e custo:** selecionar uma alternativa preferencial por trajeto, calcular total por viajante apenas com valores informados e vincular despesas ao orçamento sem contar rotas alternativas ou despesas vinculadas novamente. **Automatizado:** `src/lib/movements.test.js`.
+- **AC-TRANSPORTE-05 — Chegada e saída:** sugerir trechos entre o ponto de desembarque/embarque de um transporte cadastrado e a hospedagem correspondente, sem inferir modalidade a partir do nome da estação. **Automatizado:** `src/App.test.jsx`; `src/lib/movements.test.js`.
+- **AC-TRANSPORTE-06 — Rotas externas sem estimativa:** abrir uma busca/rota no Google Maps com os locais fornecidos, sem calcular ou inventar distância, duração ou tarifa no aplicativo. **Automatizado:** `src/lib/movements.test.js`.
 
 ## Matriz de rastreabilidade
 
@@ -22,3 +27,5 @@ Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor
 | AC-HOSPEDAGEM-01 | `src/lib/dashboard.test.js` |
 | AC-HOSPEDAGEM-02 | `src/pages/Stays.test.jsx`; `src/App.test.jsx` |
 | AC-HOSPEDAGEM-03 | `src/App.test.jsx` |
+| AC-TRANSPORTE-02, AC-TRANSPORTE-03, AC-TRANSPORTE-05 | `src/App.test.jsx` |
+| AC-TRANSPORTE-03, AC-TRANSPORTE-04, AC-TRANSPORTE-05, AC-TRANSPORTE-06 | `src/lib/movements.test.js` |

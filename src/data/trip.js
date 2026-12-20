@@ -26,6 +26,7 @@ export const initialState = {
   ],
   stays: [],
   transports: [],
+  localMovements: [],
   reservations: [],
   budgets: [],
   prepTasks: [
@@ -52,6 +53,7 @@ export const normalizeTripState = (saved = {}) => ({
   activities: Array.isArray(saved.activities) ? saved.activities : [],
   stays: Array.isArray(saved.stays) ? saved.stays : [],
   transports: Array.isArray(saved.transports) ? saved.transports : [],
+  localMovements: Array.isArray(saved.localMovements) ? saved.localMovements : [],
   reservations: Array.isArray(saved.reservations) ? saved.reservations : [],
   budgets: Array.isArray(saved.budgets) ? saved.budgets : [],
   prepTasks: Array.isArray(saved.prepTasks) ? saved.prepTasks : [],
@@ -75,6 +77,7 @@ export const createEmptyTripState = (name) => {
     activities: [],
     stays: [],
     transports: [],
+    localMovements: [],
     reservations: [],
     budgets: [],
     prepTasks: [],

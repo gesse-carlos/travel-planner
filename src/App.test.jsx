@@ -443,6 +443,79 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText('Paris')).toBeTruthy();
   });
 
+  it('AC-TRANSPORTE-02: sugere hospedagem pela cidade e data ao cadastrar atividade', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 5 },
+      stays: [
+        { id: 'early', name: 'Hotel anterior', city: 'Londres', address: 'Rua Antiga', checkIn: '2027-11-26', checkOut: '2027-11-28' },
+        { id: 'late', name: 'Hotel atual', city: 'LONDRES', address: 'Rua Nova', checkIn: '2027-11-28', checkOut: '2027-12-01' },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Lugares e atividades');
+    await user.click(screen.getByRole('button', { name: 'Adicionar lugar' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Cidade', { exact: false }), 'Londres');
+    const origin = within(dialog).getByLabelText('Origem sugerida para o deslocamento', { exact: false });
+    expect(origin.value).toBe('Rua Antiga');
+    fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: '2027-11-29' } });
+    expect(origin.value).toBe('Rua Nova');
+    await user.clear(origin);
+    await user.type(origin, 'Origem personalizada');
+    expect(origin.value).toBe('Origem personalizada');
+  });
+
+  it('AC-TRANSPORTE-03 AC-ROTEIRO-02: reutiliza deslocamentos locais na linha do tempo e em Como chegar', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 3, travelers: ['Ana', 'Bia'] },
+      stays: [{ id: 'hotel', name: 'Hotel Londres', city: 'Londres', address: 'Hotel Londres', checkIn: '2027-11-26', checkOut: '2027-11-29' }],
+      activities: [
+        { id: 'activity-1', name: 'Buckingham Palace', city: 'Londres', address: 'Buckingham Palace', date: '2027-11-26', time: '09:00', order: 0 },
+        { id: 'activity-2', name: 'Big Ben', city: 'Londres', address: 'Big Ben', date: '2027-11-26', time: '13:00', order: 1 },
+      ],
+      localMovements: [{
+        id: 'movement-1', name: 'Hotel Londres → Buckingham Palace', routeKey: 'stay-palace',
+        from: 'Hotel Londres', to: 'Buckingham Palace', category: 'Hospedagem → atividade',
+        mode: 'Metrô', date: '2027-11-26', distance: '4.5', duration: '20 min',
+        pricePerPerson: '3', currency: 'GBP', preferred: true,
+      }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    expect(screen.getByRole('heading', { name: 'Hotel Londres → Buckingham Palace' })).toBeTruthy();
+    await openPage(user, 'Roteiro diário');
+    expect(screen.getByText(/Metrô · 4\.5 km informados · 20 min/)).toBeTruthy();
+    expect(screen.getAllByText('Como chegar').length).toBeGreaterThan(0);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).localMovements).toHaveLength(1);
+  });
+
+  it('AC-TRANSPORTE-05: planeja chegada a partir do ponto cadastrado sem assumir o modal local', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 3 },
+      transports: [{
+        id: 'train-arrival', from: 'Paris', to: 'Amsterdam', mode: 'Trem',
+        arrivalPoint: 'Amsterdam Centraal', arrivalPointType: 'Estação ferroviária', date: '2027-11-27',
+      }],
+      stays: [{
+        id: 'hotel-amsterdam', name: 'Hotel Canal', city: 'Amsterdam', address: 'Canal Street',
+        checkIn: '2027-11-27', checkOut: '2027-11-29',
+      }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('tab', { name: 'Deslocamentos locais' }));
+    await user.click(screen.getByRole('button', { name: 'Planejar trecho' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByLabelText('Origem / endereço', { exact: false }).value).toBe('Amsterdam Centraal');
+    expect(within(dialog).getByLabelText('Destino / endereço', { exact: false }).value).toBe('Canal Street');
+    expect(within(dialog).getByLabelText('Tipo de deslocamento', { exact: false }).value).toBe('Estação → hospedagem');
+    expect(within(dialog).getByLabelText('Modalidade', { exact: false }).value).toBe('');
+  });
+
   it('AC-CRONO-04: exibe a chegada do voo no dia seguinte e ordena etapas por data editável', async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -800,6 +873,23 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText(/Taxa informada: 1 EUR = 2 BRL/)).toBeTruthy();
     expect(screen.getByText('R$ 20,00')).toBeTruthy();
     expect(screen.getByText('R$ 18,00')).toBeTruthy();
+  });
+
+  it('AC-ORCAMENTO-05: inclui somente o custo preferencial não duplicado no previsto geral', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { budgetCurrency: 'BRL', travelers: ['Ana', 'Bia'] },
+      budgets: [{ id: 'budget-1', name: 'Deslocamento registrado', estimated: '25', actual: '', currency: 'BRL' }],
+      localMovements: [
+        { id: 'preferred', routeKey: 'route', name: 'Trajeto principal', from: 'Hotel', to: 'Museu', preferred: true, includeInBudget: true, linkedBudgetId: 'budget-1', priceTotal: '100', currency: 'BRL' },
+        { id: 'alternative', routeKey: 'route', name: 'Alternativa', from: 'Hotel', to: 'Museu', preferred: false, includeInBudget: true, priceTotal: '200', currency: 'BRL' },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Orçamento');
+    const plannedTotal = screen.getByText('Previsto convertido para BRL').closest('div');
+    expect(plannedTotal.textContent).toContain('25,00');
+    expect(plannedTotal.textContent).not.toContain('225,00');
   });
 
   it('AC-RESERVA-01: registra reservas manualmente e permite consultar seu status', async () => {

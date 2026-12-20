@@ -5,7 +5,18 @@ import IconPicker, { tripIcons } from './IconPicker.jsx';
 
 function FormModal({ modal, onClose, onSave, hidden = false }) {
   const [values, setValues] = useState(modal.item || modal.initialValues || {});
-  const setValue = (name, value) => setValues((current) => ({ ...current, [name]: value }));
+  const setValue = (name, value) => {
+    if (modal.kind === 'activity' && ['city', 'date'].includes(name)) {
+      const currentSuggestedOrigin = modal.suggestOrigin?.(values) || '';
+      const nextValues = { ...values, [name]: value };
+      if (!values.departureFrom || values.departureFrom === currentSuggestedOrigin) {
+        nextValues.departureFrom = modal.suggestOrigin?.(nextValues) || '';
+      }
+      setValues(nextValues);
+      return;
+    }
+    setValues((current) => ({ ...current, [name]: value }));
+  };
   return <div className="modal-backdrop" role="presentation" aria-hidden={hidden || undefined} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
     <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <header className="modal-head"><div><p className="eyebrow">{modal.eyebrow || 'PLANEJAMENTO DA VIAGEM'}</p><h2 id="modal-title">{modal.title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
