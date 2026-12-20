@@ -62,6 +62,7 @@ O banco não deve receber senhas, chaves secretas, números completos de cartão
 - **Orçamento:** custos previstos/realizados, moedas originais e conversão somente com taxa informada manualmente.
 - **Checklists, documentos e notas:** listas separadas para preparação e bagagem, mais referências e links.
 - **PDF:** “Exportar PDF” abre a impressão do navegador; selecione “Salvar como PDF”.
+- **Rotas do frontend:** as seções têm URLs diretas (por exemplo, `/cronograma` e `/hospedagens`), compatíveis com voltar/avançar e refresh. O `vercel.json` redireciona caminhos da SPA para `index.html`; isso não cria rotas de API.
 
 Os dados iniciais do Eurotrip 2027 são **demonstrativos**, não são cotações, preços ou reservas verificados.
 
@@ -74,4 +75,4 @@ Os dados iniciais do Eurotrip 2027 são **demonstrativos**, não são cotações
 
 ## Tecnologias
 
-React 18, Vite 6, CSS responsivo e `@supabase/supabase-js`. A aplicação não inclui chaves ou credenciais de servidor.
+React 18, Vite 6, CSS responsivo, `@supabase/supabase-js` e History API do navegador. `npm test` executa os testes unitários das rotas. A aplicação não inclui chaves ou credenciais de servidor.

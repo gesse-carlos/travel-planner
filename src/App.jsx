@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import AuthPanel from './AuthPanel.jsx';
+import { getPageFromPath, getPathForPage } from './lib/routes.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
 
 const STORAGE_KEY = 'rota-trip-planner-v1';
@@ -244,7 +245,7 @@ function App() {
   const [cloudTrips, setCloudTrips] = useState([]);
   const [inviteModal, setInviteModal] = useState(false);
   const [totalDaysDraft, setTotalDaysDraft] = useState(String(state.trip.totalDays));
-  const [page, setPage] = useState('overview');
+  const [page, setPageState] = useState(() => getPageFromPath(window.location.pathname));
   const [modal, setModal] = useState(null);
   const [notice, setNotice] = useState('');
   const [allocation, setAllocation] = useState(null);
@@ -255,6 +256,29 @@ function App() {
     if (cloudReady && authSession && !guestMode) dirtyRef.current = true;
     setLocalState(updater);
   };
+
+  const setPage = (nextPage) => {
+    const resolvedPage = typeof nextPage === 'function' ? nextPage(page) : nextPage;
+    const path = getPathForPage(resolvedPage);
+    setPageState(getPageFromPath(path));
+    if (window.location.pathname !== path) {
+      window.history.pushState({ page: resolvedPage }, '', `${path}${window.location.search}${window.location.hash}`);
+    }
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setPageState(getPageFromPath(window.location.pathname));
+      setMobileNav(false);
+    };
+    const currentPage = getPageFromPath(window.location.pathname);
+    const canonicalPath = getPathForPage(currentPage);
+    if (window.location.pathname !== canonicalPath) {
+      window.history.replaceState(window.history.state, '', `${canonicalPath}${window.location.search}${window.location.hash}`);
+    }
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => { stateRef.current = state; }, [state]);
 
