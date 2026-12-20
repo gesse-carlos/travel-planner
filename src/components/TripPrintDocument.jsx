@@ -45,6 +45,7 @@ function TripPrintDocument({ state, stopDates, tripEnd }) {
       {stopDates.length ? <ol className="print-timeline">{stopDates.map((stop, index) => <li key={stop.id}>
         <span className="print-step-number">{String(index + 1).padStart(2, '0')}</span>
         <div><span className="print-type">{stop.type === 'flight' ? 'Voo / transporte' : stop.type === 'day-trip' ? 'Bate-volta' : 'Destino'}</span><h3>{stop.name}</h3>
+          {stop.type === 'flight' && stop.segment?.trim() && <p>{stop.segment}</p>}
           {(stop.city && stop.city !== stop.name || stop.country && stop.country !== 'flight') && <p>{[stop.city !== stop.name && stop.city, stop.country !== 'flight' && (countryNames[stop.country] || stop.country)].filter(Boolean).join(' · ')}</p>}
           <p><strong>{date(stop.start)}{stop.type !== 'day-trip' && <> {stop.type === 'flight' ? '→' : '–'} {date(stop.end)}</>}</strong> · {stop.days} {stop.days === 1 ? 'dia' : 'dias'}{stop.type === 'day-trip' && ' · sem pernoite'}</p>
         </div>
