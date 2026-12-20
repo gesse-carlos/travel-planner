@@ -4,7 +4,8 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
 
-const client = vi.hoisted(() => ({ auth: { getSession: vi.fn(), onAuthStateChange: vi.fn() }, from: vi.fn(), channel: vi.fn(), removeChannel: vi.fn(), rpc: vi.fn() }));
+const client = vi.hoisted(() => ({ auth: { getSession: vi.fn(), onAuthStateChange: vi.fn() }, from: vi.fn(), channel: vi.fn(), removeChannel: vi.fn(), rpc: vi.fn(), storage: { from: vi.fn() } }));
+const storage = vi.hoisted(() => ({ upload: vi.fn(), remove: vi.fn(), getPublicUrl: vi.fn() }));
 vi.mock('./lib/supabase.js', () => ({ supabase: client, cloudConfigured: true }));
 const session = { user: { id: 'me', email: 'me@example.test' } };
 const trip = { id: 'trip', name: 'Praia', owner_id: 'me', version: 1, state: { trip: { name: 'Praia', icon: 'plane' }, comments: [{ id: 'c', text: 'Olá', authorId: 'other', createdAt: '2027-01-01' }] } };
@@ -14,9 +15,13 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   client.auth.getSession.mockResolvedValue({ data: { session }, error: null });
   client.auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
+  client.storage.from.mockReturnValue(storage);
+  storage.upload.mockResolvedValue({ error: null });
+  storage.remove.mockResolvedValue({ error: null });
+  storage.getPublicUrl.mockImplementation((path) => ({ data: { publicUrl: `https://example.test/${path}` } }));
   client.from.mockImplementation((table) => {
     if (table === 'user_profiles') return {
-      select: vi.fn().mockResolvedValue({ data: [{ user_id: 'me', icon: 'heart' }, { user_id: 'other', icon: 'pin' }], error: null }),
+      select: vi.fn().mockResolvedValue({ data: [{ user_id: 'me', icon: 'heart' }, { user_id: 'other', icon: null, photo_path: 'other/photo.png' }], error: null }),
       upsert: vi.fn().mockResolvedValue({ error: null }),
     };
     const query = { select: vi.fn(() => query), order: vi.fn(() => table === 'trips' ? Promise.resolve({ data: [trip], error: null }) : query), eq: vi.fn(() => query), range: vi.fn().mockResolvedValue({ data: [], error: null }) };
@@ -31,7 +36,7 @@ it('AC-ICONES-01: carrega ícones da conta e de participantes nas notas e grava 
   render(<App />);
   const button = await screen.findByRole('button', { name: 'Alterar ícone do perfil' });
   await waitFor(() => expect(button.closest('.profile').querySelector('.profile-avatar svg')).toBeTruthy());
-  expect(screen.getByText('Olá').closest('.comment-row').querySelector('.profile-avatar svg')).toBeTruthy();
+  expect(screen.getByText('Olá').closest('.comment-row').querySelector('.profile-avatar img').src).toBe('https://example.test/other/photo.png');
   await user.click(button);
   const dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
   expect(within(dialog).getByRole('radio', { name: 'Coração' }).checked).toBe(true);
@@ -39,7 +44,72 @@ it('AC-ICONES-01: carrega ícones da conta e de participantes nas notas e grava 
   await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ícone do perfil' })).toBeNull());
   const upsert = client.from.mock.results.map((result) => result.value.upsert).find((mock) => mock?.mock.calls.length);
-  expect(upsert).toHaveBeenCalledWith({ user_id: 'me', icon: 'calendar' });
+  expect(upsert).toHaveBeenCalledWith({ user_id: 'me', icon: 'calendar', photo_path: null });
+});
+
+it('AC-PERFIL-01: mantém dados e ações do perfil em regiões separadas', async () => {
+  render(<App />);
+  const profile = (await screen.findByRole('button', { name: 'Alterar ícone do perfil' })).closest('.profile');
+  expect(profile.querySelector('.profile-details').textContent).toContain('me@example.test');
+  expect(profile.querySelector('.profile-details').textContent).toContain('Proprietário da viagem');
+  expect(within(profile.querySelector('.profile-actions')).getByRole('button', { name: 'Convidar colaborador' })).toBeTruthy();
+  expect(profile.querySelector('.profile-details').querySelector('button')).toBeNull();
+});
+
+it('AC-FOTO-01: envia foto própria, salva perfil e exibe em perfil e notas', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Alterar ícone do perfil' }));
+  const dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  const file = new File(['image'], 'foto.png', { type: 'image/png' });
+  await user.upload(within(dialog).getByLabelText(/Ou escolha uma foto/), file);
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ícone do perfil' })).toBeNull());
+  const path = storage.upload.mock.calls[0][0];
+  expect(path).toMatch(/^me\/[0-9a-f-]+\.png$/);
+  expect(storage.upload).toHaveBeenCalledWith(path, file, { contentType: 'image/png', upsert: false });
+  const upsert = client.from.mock.results.map((result) => result.value.upsert).find((mock) => mock?.mock.calls.length);
+  expect(upsert).toHaveBeenCalledWith({ user_id: 'me', icon: null, photo_path: path });
+  expect(screen.getByRole('button', { name: 'Alterar ícone do perfil' }).closest('.profile').querySelector('img').src).toBe(`https://example.test/${path}`);
+});
+
+it('AC-FOTO-01: informa falha de autorização sem salvar perfil', async () => {
+  storage.upload.mockResolvedValueOnce({ error: new Error('Acesso negado') });
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Alterar ícone do perfil' }));
+  const dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  await user.upload(within(dialog).getByLabelText(/Ou escolha uma foto/), new File(['x'], 'foto.png', { type: 'image/png' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
+  expect((await within(dialog).findByRole('alert')).textContent).toContain('Acesso negado');
+  expect(client.from.mock.results.every((result) => !result.value.upsert?.mock.calls.length)).toBe(true);
+});
+
+it('AC-FOTO-01: remove o novo arquivo se salvar o perfil falhar e exibe o erro', async () => {
+  const original = client.from.getMockImplementation();
+  client.from.mockImplementation((table) => table === 'user_profiles'
+    ? { ...original(table), upsert: vi.fn().mockResolvedValue({ error: new Error('falha no perfil') }) }
+    : original(table));
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole('button', { name: 'Alterar ícone do perfil' }));
+  const dialog = screen.getByRole('dialog', { name: 'Ícone do perfil' });
+  await user.upload(within(dialog).getByLabelText(/Ou escolha uma foto/), new File(['x'], 'foto.png', { type: 'image/png' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Salvar ícone' }));
+  expect((await within(dialog).findByRole('alert')).textContent).toContain('falha no perfil');
+  expect(storage.remove).toHaveBeenCalledWith([storage.upload.mock.calls[0][0]]);
+});
+
+it('AC-SCHEMA-01: informa ausência de schema de perfil e permite nova tentativa', async () => {
+  const original = client.from.getMockImplementation();
+  client.from.mockImplementation((table) => table === 'user_profiles'
+    ? { select: vi.fn().mockResolvedValue({ data: null, error: { code: 'PGRST205', message: 'user_profiles missing in schema cache' } }) }
+    : original(table));
+  render(<App />);
+  expect((await screen.findByRole('status')).textContent).toContain('aplicar as migrations pendentes');
+  client.from.mockImplementation(original);
+  await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
 });
 
 it('AC-ICONES-02: mostra ícone compartilhado na seleção e persiste edição no salvamento versionado', async () => {

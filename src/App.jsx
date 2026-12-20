@@ -7,6 +7,8 @@ import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { setTimeoutAsync } from './lib/asyncTimer.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
 import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement.js';
+import { PROFILE_PHOTO_BUCKET, profilePhotoUrl, uploadProfilePhoto } from './lib/profilePhoto.js';
+import { describeSchemaError } from './lib/schemaError.js';
 import { initialState, normalizeTripState, createEmptyTripState } from './data/trip.js';
 import { countryMatches } from './data/countries.js';
 import { getPageTitle, navItems } from './data/navigation.js';
@@ -81,6 +83,7 @@ function AppContent() {
   const [profileIconsByUser, setProfileIconsByUser] = useState({});
   const [profileError, setProfileError] = useState('');
   const [profileRetry, setProfileRetry] = useState(0);
+  const profileRequestRef = useRef(0);
 
   useEffect(() => {
     const preparePrint = () => flushSync(() => setPrinting(true));
@@ -128,26 +131,36 @@ function AppContent() {
   useEffect(() => {
     if (!supabase || !authSession?.user?.id || !cloudReady) {
       setProfileIconsByUser({});
+      setProfileError('');
       return undefined;
     }
     let active = true;
+    const request = ++profileRequestRef.current;
     const loadProfiles = async () => {
-      const { data, error } = await supabase.from('user_profiles').select('user_id, icon');
+      const { data, error } = await supabase.from('user_profiles').select('user_id, icon, photo_path');
       if (error) throw error;
-      if (active) {
-        setProfileIconsByUser(Object.fromEntries((data || []).map((profile) => [profile.user_id, profile.icon])));
+      if (active && request === profileRequestRef.current) {
+        setProfileIconsByUser(Object.fromEntries((data || []).map((profile) => [profile.user_id, { icon: profile.icon, photoPath: profile.photo_path, photoUrl: profilePhotoUrl(supabase, profile.photo_path) }])));
         setProfileError('');
       }
     };
-    loadProfiles().catch((error) => { if (active) setProfileError(`Não foi possível carregar os ícones de perfil: ${error.message}`); });
+    loadProfiles().catch((error) => { if (active && request === profileRequestRef.current) setProfileError(`Não foi possível carregar os ícones de perfil: ${describeSchemaError(error)}`); });
     return () => { active = false; };
   }, [authSession?.user?.id, cloudReady, cloudTripId, cloudVersion, profileRetry]);
 
-  const saveProfileIcon = async (icon) => {
+  const saveProfileIcon = async ({ icon, photo, useExistingPhoto }) => {
     const userId = authSession.user.id;
-    const { error } = await supabase.from('user_profiles').upsert({ user_id: userId, icon: icon || null });
-    if (error) throw error;
-    setProfileIconsByUser((current) => ({ ...current, [userId]: icon }));
+    const photoPath = photo ? await uploadProfilePhoto(supabase, userId, photo) : useExistingPhoto ? profileIconsByUser[userId]?.photoPath : null;
+    const { error } = await supabase.from('user_profiles').upsert({ user_id: userId, icon: photoPath ? null : icon || null, photo_path: photoPath || null });
+    if (error) {
+      if (photo) {
+        const { error: cleanupError } = await supabase.storage.from(PROFILE_PHOTO_BUCKET).remove([photoPath]);
+        if (cleanupError) throw new Error(`${describeSchemaError(error)} Não foi possível remover a foto enviada: ${cleanupError.message}`);
+      }
+      throw error;
+    }
+    profileRequestRef.current += 1;
+    setProfileIconsByUser((current) => ({ ...current, [userId]: { icon: photoPath ? null : icon, photoPath, photoUrl: profilePhotoUrl(supabase, photoPath) } }));
     setProfileError('');
   };
 
@@ -1019,11 +1032,13 @@ function AppContent() {
       <p className="nav-caption">PLANEJAMENTO</p><NavContent page={page} onSelect={(nextPage) => { setPage(nextPage); setMobileNav(false); }} />
       <div className="sidebar-bottom">
         <div className="local-save"><span className="save-dot" /><div><strong>{cloudReady ? 'Salvo na viagem compartilhada' : 'Salvo neste dispositivo'}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
-        <div className="profile"><ChosenIcon value={profileIconsByUser[authSession?.user?.id]} options={profileIcons} fallback={authSession?.user?.email?.slice(0, 1).toUpperCase() || 'V'} className="profile-avatar" /><div><strong>{authSession?.user?.email || 'Viajante'}</strong><small>{cloudReady ? (isTripOwner ? 'Proprietário da viagem' : 'Membro da viagem') : 'Planejamento local'}</small></div>
+        <div className="profile"><ChosenIcon value={profileIconsByUser[authSession?.user?.id]} options={profileIcons} fallback={authSession?.user?.email?.slice(0, 1).toUpperCase() || 'V'} className="profile-avatar" /><div className="profile-details"><strong title={authSession?.user?.email || 'Viajante'}>{authSession?.user?.email || 'Viajante'}</strong><small>{cloudReady ? (isTripOwner ? 'Proprietário da viagem' : 'Membro da viagem') : 'Planejamento local'}</small></div>
+          <div className="profile-actions">
           {authSession && cloudReady && <button className="icon-btn" title="Alterar ícone do perfil" aria-label="Alterar ícone do perfil" onClick={() => setProfileDialogOpen(true)}><Icon name="edit" size={17} /></button>}
           {cloudReady && isTripOwner && <button className="icon-btn" title="Convidar colaborador" aria-label="Convidar colaborador" onClick={() => setInviteModal(true)}><Icon name="users" size={17} /></button>}
           {authSession && <button className="icon-btn" title="Sair da conta" aria-label="Sair da conta" onClick={signOut}><Icon name="logout" size={17} /></button>}
           {!authSession && cloudConfigured && guestMode && <button className="small-primary" onClick={() => setGuestMode(false)}>Entrar</button>}
+          </div>
         </div>
       </div>
     </aside>

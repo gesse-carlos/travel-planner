@@ -56,4 +56,13 @@ describe('histórico de alterações', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(await screen.findByText('Ainda não há alterações registradas.')).toBeTruthy();
   });
+
+  it('AC-SCHEMA-01: explica schema de histórico ausente sem apresentar histórico vazio', async () => {
+    const user = userEvent.setup();
+    const supabase = clientWithPages({ 0: { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.trip_change_history' in the schema cache" } } });
+    render(<TripChangeHistory supabase={supabase} tripId="trip-a" version={1} />);
+    await user.click(await screen.findByRole('button', { name: 'Histórico de alterações' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('aplicar as migrations pendentes');
+    expect(screen.queryByText('Ainda não há alterações registradas.')).toBeNull();
+  });
 });

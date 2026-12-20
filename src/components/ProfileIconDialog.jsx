@@ -1,25 +1,33 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import IconPicker, { profileIcons } from './IconPicker.jsx';
+import { PROFILE_PHOTO_MAX_SIZE } from '../lib/profilePhoto.js';
+import { describeSchemaError } from '../lib/schemaError.js';
 
 export default function ProfileIconDialog({ value, onSave, onClose }) {
-  const [icon, setIcon] = useState(value || '');
+  const [icon, setIcon] = useState(value?.icon || '');
+  const [photo, setPhoto] = useState(null);
+  const [useExistingPhoto, setUseExistingPhoto] = useState(Boolean(value?.photoPath));
+  const fileRef = useRef(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const save = async (event) => {
     event.preventDefault();
     setBusy(true);
     setError('');
-    try { await onSave(icon); onClose(); }
-    catch (saveError) { setError(`Não foi possível salvar o ícone: ${saveError.message}`); }
+    try { await onSave({ icon, photo, useExistingPhoto }); onClose(); }
+    catch (saveError) { setError(`Não foi possível salvar o ícone: ${describeSchemaError(saveError)}`); }
     finally { setBusy(false); }
   };
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => !busy && event.target === event.currentTarget && onClose()}>
     <section className="modal" role="dialog" aria-modal="true" aria-labelledby="profile-icon-title">
-      <header className="modal-head"><h2 id="profile-icon-title">Ícone do perfil</h2><button className="icon-btn" type="button" aria-label="Fechar" onClick={onClose}><Icon name="close" /></button></header>
-      <p className="muted">Este ícone pertence à sua conta e é visível para pessoas que compartilham suas viagens.</p>
+      <header className="modal-head"><h2 id="profile-icon-title">Ícone do perfil</h2><button className="icon-btn" type="button" aria-label="Fechar" onClick={onClose} disabled={busy}><Icon name="close" /></button></header>
+      <p className="muted">Seu perfil é visível para pessoas que compartilham suas viagens. Fotos enviadas ficam acessíveis publicamente pelo link, mesmo após trocar o ícone.</p>
       <form onSubmit={save}>
-        <IconPicker label="Escolha seu ícone de perfil" value={icon} onChange={setIcon} options={profileIcons} />
+        <IconPicker label="Escolha seu ícone de perfil" value={photo || useExistingPhoto ? null : icon} onChange={(next) => { setIcon(next); setPhoto(null); setUseExistingPhoto(false); if (fileRef.current) fileRef.current.value = ''; }} options={profileIcons} showPreview={!photo && !useExistingPhoto} />
+        <label htmlFor="profile-photo">Ou escolha uma foto (JPEG, PNG ou WebP, até {PROFILE_PHOTO_MAX_SIZE / 1024 / 1024} MiB)</label>
+        <input ref={fileRef} id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.target.files?.[0]; if (file) { setPhoto(file); setUseExistingPhoto(false); } }} />
+        {(photo || useExistingPhoto) && <p>{photo ? `Foto selecionada: ${photo.name}` : 'Foto atual selecionada'}</p>}
         {error && <p className="auth-error" role="alert">{error}</p>}
         <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose} disabled={busy}>Cancelar</button><button type="submit" className="button primary" disabled={busy}>{busy ? 'Salvando...' : 'Salvar ícone'}</button></div>
       </form>
