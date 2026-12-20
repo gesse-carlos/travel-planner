@@ -68,6 +68,7 @@ describe('funcionalidades locais do planejador', () => {
     const storage = createStorage();
     Object.defineProperty(window, 'localStorage', { configurable: true, value: storage });
     vi.stubGlobal('localStorage', storage);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('API indisponível no teste'))));
     window.history.replaceState({}, '', '/');
     window.print = vi.fn();
   });
@@ -343,7 +344,7 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText(/dezembro de 2027/i)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Mês anterior' }));
     await user.click(screen.getByRole('button', { name: 'Adicionar atividade' }));
-    await submitForm(user, { Nome: 'Museu local', Cidade: 'Londres' });
+    await submitForm(user, { Nome: 'Museu local', País: 'gb', Cidade: 'Londres' });
 
     expect(screen.getByText('Museu local')).toBeTruthy();
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).activities.some((item) => item.name === 'Museu local')).toBe(true);
@@ -357,7 +358,7 @@ describe('funcionalidades locais do planejador', () => {
     await user.click(screen.getAllByRole('button', { name: 'Adicionar aos favoritos' })[0]);
     expect(screen.getByRole('button', { name: 'Remover dos favoritos' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Adicionar lugar' }));
-    await submitForm(user, { Nome: 'Museu da cidade', Cidade: 'Londres' });
+    await submitForm(user, { Nome: 'Museu da cidade', País: 'gb', Cidade: 'Londres' });
 
     expect(screen.getByRole('heading', { name: 'Museu da cidade' })).toBeTruthy();
   });
@@ -369,28 +370,50 @@ describe('funcionalidades locais do planejador', () => {
 
     expect(screen.getByText(/não alteram hospedagens automaticamente/i)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Adicionar hospedagem' }));
-    await submitForm(user, { 'Nome da hospedagem': 'Hotel Central', Cidade: 'Londres' });
+    await submitForm(user, { 'Nome da hospedagem': 'Hotel Central', País: 'gb', Cidade: 'Londres' });
 
     expect(screen.getByRole('heading', { name: 'Hotel Central' })).toBeTruthy();
   });
 
-  it('AC-HOSPEDAGEM-02: mostra bandeiras no resumo e nos cartões sem inventar país para local desconhecido', async () => {
+  it('AC-HOSPEDAGEM-02: mostra bandeiras no resumo e nos cartões', async () => {
     const user = userEvent.setup();
     render(<App />);
     const london = screen.getByText('Londres', { selector: '.stay-summary strong' }).closest('.stay-summary');
     expect(within(london).getByRole('img', { name: 'Bandeira de Reino Unido' })).toBeTruthy();
     await openPage(user, 'Hospedagens');
     await user.click(screen.getByRole('button', { name: 'Adicionar hospedagem' }));
-    await submitForm(user, { 'Nome da hospedagem': 'Hotel Central', Cidade: 'Londres' });
+    await submitForm(user, { 'Nome da hospedagem': 'Hotel Central', País: 'gb', Cidade: 'Londres' });
     const card = screen.getByRole('heading', { name: 'Hotel Central' }).closest('article');
     expect(within(card).getByRole('img', { name: 'Bandeira de Reino Unido' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Adicionar hospedagem' }));
-    await submitForm(user, { 'Nome da hospedagem': 'Casa distante', Cidade: 'Desconhecida' });
+    await submitForm(user, { 'Nome da hospedagem': 'Casa distante', País: 'it', Cidade: 'Roma' });
     await openPage(user, 'Visão geral');
     const known = screen.getByText('Hotel Central', { selector: '.stay-summary strong' }).closest('.stay-summary');
-    const unknown = screen.getByText('Casa distante', { selector: '.stay-summary strong' }).closest('.stay-summary');
+    const second = screen.getByText('Casa distante', { selector: '.stay-summary strong' }).closest('.stay-summary');
     expect(within(known).getByRole('img', { name: 'Bandeira de Reino Unido' })).toBeTruthy();
-    expect(within(unknown).queryByRole('img')).toBeNull();
+    expect(within(second).getByRole('img', { name: 'Bandeira de Itália' })).toBeTruthy();
+  });
+
+  it('AC-HOSPEDAGEM-04 / AC-CRONO-09: limita novos destinos à Europa e preserva hospedagem antiga fora da lista', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 5 },
+      stops: [],
+      stays: [{ id: 'legacy-afghan', name: 'Hotel legado', city: 'Kabul', country: 'Afeganistão' }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Hospedagens');
+    await user.click(screen.getByRole('button', { name: 'Editar Hotel legado' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByLabelText('País', { exact: false }).value).toBe('Afeganistão');
+    expect(within(dialog).getByLabelText('Cidade', { exact: false }).value).toBe('Kabul');
+    expect(within(dialog).getByRole('option', { name: 'Afeganistão' })).toBeTruthy();
+    expect(within(dialog).getByRole('option', { name: 'Kabul' })).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stays[0]).toMatchObject({
+      city: 'Kabul',
+      country: 'Afeganistão',
+    });
   });
 
   it.each([

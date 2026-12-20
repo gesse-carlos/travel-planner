@@ -185,7 +185,11 @@ test('AC-ICONES-02, AC-ICONES-03, AC-VISAO-02: ícone privado sincroniza a membr
   });
   assert.ifError(firstSaveError);
   assert.equal(firstSave.version, 2);
-  assert.ok((await ownerBucket.remove([firstPath])).error, 'arquivo vinculado não pode ser removido diretamente');
+  const { error: activeRemovalError } = await ownerBucket.remove([firstPath]);
+  assert.ifError(activeRemovalError);
+  const { data: stillActive, error: activeDownloadError } = await ownerBucket.download(firstPath);
+  assert.ifError(activeDownloadError);
+  assert.ok(stillActive, 'arquivo vinculado continua disponível após tentativa de remoção');
 
   const { error: secondUploadError } = await ownerBucket.upload(secondPath, image, { contentType: 'image/webp', upsert: false });
   assert.ifError(secondUploadError);

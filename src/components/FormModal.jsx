@@ -12,7 +12,11 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const tripIconFileRef = useRef(null);
-  const setValue = (name, value) => setValues((current) => ({ ...current, [name]: value }));
+  const setValue = (name, value) => setValues((current) => ({
+    ...current,
+    [name]: value,
+    ...(name === 'country' ? { city: '' } : {}),
+  }));
   useEffect(() => {
     if (!tripIconFile || typeof URL.createObjectURL !== 'function') {
       setTripIconPreviewUrl(null);
@@ -39,7 +43,18 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
       <header className="modal-head"><div><p className="eyebrow">{modal.eyebrow || 'PLANEJAMENTO DA VIAGEM'}</p><h2 id="modal-title">{modal.title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar" disabled={saving}><Icon name="close" /></button></header>
       {(modal.kind === 'stop' || modal.kind === 'newStop') && <p className="stop-date-help">Destinos incluem as datas inicial e final. O check-out é opcional, não conta como dia alocado e, se vazio, considera o dia seguinte ao fim. Em voos, informe partida e chegada: 26→27 pode durar 1 dia. Bate-volta ocupa 1 dia, com ida e retorno na mesma data, sem pernoite. Ao mudar dias, a data final e as etapas consecutivas seguintes são ajustadas.</p>}
       <form onSubmit={submit}>
-        <div className="form-grid">{modal.fields.filter((field) => !['stop', 'newStop'].includes(modal.kind) || field.name !== 'checkOut' || values.type === 'destination' || !values.type).map((field) => <Field key={field.name} field={field} value={values[field.name]} onChange={setValue} />)}</div>
+        <div className="form-grid">{modal.fields
+          .filter((field) => !field.visible || field.visible(values))
+          .filter((field) => !['stop', 'newStop'].includes(modal.kind) || field.name !== 'checkOut' || values.type === 'destination' || !values.type)
+          .map((field) => {
+            const resolvedField = typeof field.options === 'function'
+              ? { ...field, options: field.options(values) }
+              : field;
+            const legacyOption = value => resolvedField.type === 'select' && value && !resolvedField.options?.some(option => (option.value || option) === value)
+              ? [{ value, label: value }, ...resolvedField.options]
+              : resolvedField.options;
+            return <Field key={field.name} field={{ ...resolvedField, options: legacyOption(values[field.name]) }} value={values[field.name]} onChange={setValue} />;
+          })}</div>
         {modal.kind === 'trip' && <>
           <IconPicker
             label="Ícone da viagem"

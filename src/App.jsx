@@ -12,7 +12,8 @@ import { PROFILE_PHOTO_BUCKET, profilePhotoUrl, uploadProfilePhoto } from './lib
 import { createTripIconUrl, removeTripIcon, uploadTripIcon } from './lib/tripIcon.js';
 import { describeSchemaError } from './lib/schemaError.js';
 import { initialState, normalizeTripState, createEmptyTripState } from './data/trip.js';
-import { countryMatches, sameCity } from './data/countries.js';
+import { countryMatches, getCountryCode, sameCity } from './data/countries.js';
+import { ensureEuropeanLocations, fallbackEuropeanLocations } from './data/locationData.js';
 import { getPageTitle, navItems } from './data/navigation.js';
 import { addDays, dayDiff, fmtDate, stableStringify, newId } from './lib/format.js';
 import Icon from './components/Icon.jsx';
@@ -94,6 +95,7 @@ function AppContent() {
   const [profileError, setProfileError] = useState('');
   const [profileRetry, setProfileRetry] = useState(0);
   const [historyProfileRevision, setHistoryProfileRevision] = useState(0);
+  const [europeanLocations, setEuropeanLocations] = useState(fallbackEuropeanLocations);
   const profileRequestRef = useRef(0);
 
   useEffect(() => {
@@ -681,14 +683,19 @@ function AppContent() {
     activity: {
       title: 'Adicionar lugar ou atividade', fields: [
         { name: 'name', label: 'Nome', required: true }, { name: 'category', label: 'Categoria', type: 'select', options: ['Turismo', 'Gastronomia', 'Lazer', 'Compras', 'Vida noturna', 'Fotografia'] },
-        { name: 'city', label: 'Cidade', required: true }, { name: 'country', label: 'País' }, { name: 'date', label: 'Data', type: 'date' }, { name: 'time', label: 'Horário' },
+        { name: 'country', label: 'País', type: 'select', required: true, options: () => europeanLocations.countries.map((country) => ({ value: country.code, label: country.name })) },
+        { name: 'city', label: 'Cidade', type: 'select', required: true, options: (values) => (europeanLocations.cities[values.country] || []).map((city) => ({ value: city, label: city })) },
+        { name: 'date', label: 'Data', type: 'date' }, { name: 'time', label: 'Horário' },
         { name: 'duration', label: 'Duração estimada', placeholder: 'Ex.: 2 horas' }, { name: 'price', label: 'Preço', type: 'number', min: '0', step: '0.01' }, { name: 'currency', label: 'Moeda', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
         { name: 'address', label: 'Endereço', wide: true }, { name: 'link', label: 'Link', type: 'url', wide: true }, { name: 'notes', label: 'Notas e prioridade', type: 'textarea', wide: true },
       ],
     },
     stay: {
       title: 'Adicionar hospedagem', fields: [
-        { name: 'name', label: 'Nome da hospedagem', required: true }, { name: 'city', label: 'Cidade', required: true }, { name: 'country', label: 'País' }, { name: 'address', label: 'Endereço', wide: true },
+        { name: 'name', label: 'Nome da hospedagem', required: true },
+        { name: 'country', label: 'País', type: 'select', required: true, options: () => europeanLocations.countries.map((country) => ({ value: country.code, label: country.name })) },
+        { name: 'city', label: 'Cidade', type: 'select', required: true, options: (values) => (europeanLocations.cities[values.country] || []).map((city) => ({ value: city, label: city })) },
+        { name: 'address', label: 'Endereço', wide: true },
         { name: 'checkIn', label: 'Check-in', type: 'date' }, { name: 'checkOut', label: 'Check-out', type: 'date' }, { name: 'nights', label: 'Diárias', type: 'number', min: '1' },
         { name: 'price', label: 'Valor total', type: 'number', min: '0', step: '0.01' }, { name: 'currency', label: 'Moeda', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
         { name: 'status', label: 'Status', type: 'select', options: ['A reservar', 'A decidir', 'Reservado'] }, { name: 'link', label: 'Link', type: 'url', wide: true }, { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
@@ -729,8 +736,9 @@ function AppContent() {
     },
     stop: {
       title: 'Editar etapa', fields: [
-        { name: 'name', label: 'Nome da etapa', required: true }, { name: 'city', label: 'Cidade ou trecho' },
-        { name: 'country', label: 'País', type: 'select', options: [{ value: 'uk', label: 'Reino Unido' }, { value: 'fr', label: 'França' }, { value: 'nl', label: 'Países Baixos' }, { value: 'ch', label: 'Suíça' }, { value: 'it', label: 'Itália' }, { value: 'flight', label: 'Transporte / voo' }] },
+        { name: 'name', label: 'Nome da etapa', required: true },
+        { name: 'country', label: 'País', type: 'select', options: (values) => [...europeanLocations.countries.map((country) => ({ value: country.code, label: country.name })), { value: 'flight', label: 'Transporte / voo' }] },
+        { name: 'city', label: 'Cidade', type: 'select', visible: (values) => values.type !== 'flight', options: (values) => (europeanLocations.cities[values.country] || []).map((city) => ({ value: city, label: city })) },
         { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }, { value: 'day-trip', label: 'Bate-volta' }] },
         { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
         { name: 'checkOut', label: 'Check-out do destino (opcional)', type: 'date' },
@@ -747,13 +755,20 @@ function AppContent() {
   const collections = { activity: 'activities', stay: 'stays', transport: 'transports', budget: 'budgets', reservation: 'reservations', document: 'documents' };
   const openForm = (kind, item = null, initialValues = null) => {
     const config = modalConfigs[kind];
-    const formItem = kind === 'stop' && item
+    let formItem = kind === 'stop' && item
       ? {
         ...state.stops.find((stop) => stop.id === item.id),
         startDate: stopDates.find((stop) => stop.id === item.id)?.startDate,
         endDate: stopDates.find((stop) => stop.id === item.id)?.endDate,
       }
       : item;
+    if (formItem && ['activity', 'stay', 'stop'].includes(kind) && formItem.country) {
+      const code = getCountryCode(formItem.country);
+      formItem = { ...formItem, country: code || formItem.country };
+    }
+    if (['activity', 'stay', 'stop'].includes(kind)) {
+      ensureEuropeanLocations().then((locations) => setEuropeanLocations(locations));
+    }
     const fields = kind === 'budget'
       ? config.fields.map((field) => field.name === 'exchangeRate' ? { ...field, label: `Taxa manual para ${item?.exchangeCurrency || state.trip.budgetCurrency}` } : field)
       : config.fields;
@@ -846,7 +861,9 @@ function AppContent() {
         : state.trip.startDate;
       return { days: 1, type: 'destination', country: 'it', startDate, endDate: startDate };
     })(), fields: [
-      { name: 'name', label: 'Nome da etapa', required: true }, { name: 'city', label: 'Cidade ou trecho' }, { name: 'country', label: 'País', type: 'select', options: [{ value: 'uk', label: 'Reino Unido' }, { value: 'fr', label: 'França' }, { value: 'nl', label: 'Países Baixos' }, { value: 'ch', label: 'Suíça' }, { value: 'it', label: 'Itália' }, { value: 'flight', label: 'Transporte / voo' }] },
+      { name: 'name', label: 'Nome da etapa', required: true },
+      { name: 'country', label: 'País', type: 'select', options: () => [...europeanLocations.countries.map((country) => ({ value: country.code, label: country.name })), { value: 'flight', label: 'Transporte / voo' }] },
+      { name: 'city', label: 'Cidade', type: 'select', visible: (values) => values.type !== 'flight', options: (values) => (europeanLocations.cities[values.country] || []).map((city) => ({ value: city, label: city })) },
       { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }, { value: 'day-trip', label: 'Bate-volta' }] },
       { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
       { name: 'checkOut', label: 'Check-out do destino (opcional)', type: 'date' },
