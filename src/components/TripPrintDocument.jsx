@@ -47,7 +47,7 @@ function TripPrintDocument({ state, stopDates, tripEnd }) {
         <div><span className="print-type">{stop.type === 'flight' ? 'Voo / transporte' : stop.type === 'day-trip' ? 'Bate-volta' : 'Destino'}</span><h3>{stop.name}</h3>
           {stop.type === 'flight' && stop.segment?.trim() && <p>{stop.segment}</p>}
           {(stop.city && stop.city !== stop.name || stop.country && stop.country !== 'flight') && <p>{[stop.city !== stop.name && stop.city, stop.country !== 'flight' && (countryNames[stop.country] || stop.country)].filter(Boolean).join(' · ')}</p>}
-          <p><strong>{date(stop.start)}{stop.type !== 'day-trip' && <> {stop.type === 'flight' ? '→' : '–'} {date(stop.end)}</>}</strong> · {stop.days} {stop.days === 1 ? 'dia' : 'dias'}{stop.type === 'day-trip' && ' · sem pernoite'}</p>
+          <p><strong>{date(stop.start)}{stop.type !== 'day-trip' && <> {stop.type === 'flight' ? '→' : '–'} {date(stop.end)}</>}</strong> · {stop.days} {stop.days === 1 ? 'dia' : 'dias'}{stop.type === 'day-trip' && ` · sem pernoite${stopDates.find((other) => other.id === stop.parentStopId) ? ` · dentro de ${stopDates.find((other) => other.id === stop.parentStopId).name}` : ''}`}</p>
         </div>
       </li>)}</ol> : <p>Nenhuma etapa cadastrada.</p>}
       <p className="print-caption">Datas de destinos incluem início e fim; em voos, partida e chegada podem ocupar um único dia alocado.</p>

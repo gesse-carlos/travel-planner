@@ -30,7 +30,7 @@ describe('documento de impressão', () => {
     state.stops = [
       { id: 'a', name: 'Voo de ida', city: 'Brasil a Lisboa', type: 'flight', days: 1, startDate: '2027-05-01', endDate: '2027-05-02' },
       { id: 'b', name: 'Lisboa', city: 'Lisboa', country: 'it', type: 'destination', days: 3, startDate: '2027-05-02', endDate: '2027-05-04' },
-      { id: 'c', name: 'Sintra', city: 'Sintra', type: 'day-trip', days: 1, startDate: '2027-05-03', endDate: '2027-05-03' },
+      { id: 'c', name: 'Sintra', city: 'Sintra', type: 'day-trip', days: 1, parentStopId: 'b', startDate: '2027-05-03', endDate: '2027-05-03' },
     ];
     const stopDates = sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
     const { container } = render(<TripPrintDocument state={state} stopDates={stopDates} tripEnd="2027-05-04" />);
@@ -42,6 +42,7 @@ describe('documento de impressão', () => {
     expect(doc.getByText('Itália')).toBeTruthy();
     expect(doc.getByText(/01 de mai de 2027.*02 de mai de 2027/)).toBeTruthy();
     expect(doc.getByText(/sem pernoite/).textContent).toContain('1 dia');
+    expect(doc.getByText(/sem pernoite/).textContent).toContain('dentro de Lisboa');
     expect(container.querySelector('input, textarea, select, button, [contenteditable="true"]')).toBeNull();
   });
 
