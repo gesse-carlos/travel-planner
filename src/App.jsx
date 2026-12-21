@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import AuthPanel from './components/AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
-import { getMaxAllocatedDays, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate } from './lib/stops.js';
+import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, inferParentStopId, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate, sumAllocatedDays } from './lib/stops.js';
 import { findStayStop, stayFitsStop } from './lib/stayDates.js';
 import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { setTimeoutAsync } from './lib/asyncTimer.js';
@@ -531,7 +531,7 @@ function AppContent() {
   const stopDates = useMemo(() => {
     return sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
   }, [state.stops, state.trip.startDate]);
-  const sumDays = state.stops.reduce((sum, stop) => sum + Number(stop.days || 0), 0);
+  const sumDays = sumAllocatedDays(state.stops);
   const balance = state.trip.totalDays - sumDays;
   const tripEnd = addDays(state.trip.startDate, state.trip.totalDays - 1);
   const draftDays = Number(totalDaysDraft);
@@ -874,6 +874,7 @@ function AppContent() {
         { name: 'city', label: 'Cidade', type: 'select', visible: (values) => values.type !== 'flight', options: (values) => (europeanLocations.cities[values.country] || []).map((city) => ({ value: city, label: city })) },
         { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }, { value: 'day-trip', label: 'Bate-volta' }] },
         { name: 'segment', label: 'Trecho', placeholder: 'Ex.: FCO → GIG', visible: (values) => values.type === 'flight' },
+        { name: 'parentStopId', label: 'Etapa à qual pertence', type: 'select', required: true, visible: (values) => values.type === 'day-trip', options: (values) => getParentStopOptions(stateRef.current.stops, values.id).map((stop) => ({ value: stop.id, label: stop.name })) },
         { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
         { name: 'checkOut', label: 'Check-out do destino (opcional)', type: 'date' },
         { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true },
@@ -894,6 +895,7 @@ function AppContent() {
         ...state.stops.find((stop) => stop.id === item.id),
         startDate: stopDates.find((stop) => stop.id === item.id)?.startDate,
         endDate: stopDates.find((stop) => stop.id === item.id)?.endDate,
+        ...(item.type === 'day-trip' ? { parentStopId: inferParentStopId({ ...state.stops.find((stop) => stop.id === item.id), startDate: stopDates.find((stop) => stop.id === item.id)?.startDate }, stopDates) } : {}),
       }
       : kind === 'budget' && item
         ? { ...item, travelerSelection: getBudgetTravelerSelection(item) }
@@ -1109,20 +1111,39 @@ function AppContent() {
       { name: 'city', label: 'Cidade', type: 'select', visible: (values) => values.type !== 'flight', options: (values) => (europeanLocations.cities[values.country] || []).map((city) => ({ value: city, label: city })) },
       { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }, { value: 'day-trip', label: 'Bate-volta' }] },
       { name: 'segment', label: 'Trecho', placeholder: 'Ex.: FCO → GIG', visible: (values) => values.type === 'flight' },
+      { name: 'parentStopId', label: 'Etapa à qual pertence', type: 'select', required: true, visible: (values) => values.type === 'day-trip', options: (values) => getParentStopOptions(stateRef.current.stops, values.id).map((stop) => ({ value: stop.id, label: stop.name })) },
       { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
       { name: 'checkOut', label: 'Check-out do destino (opcional)', type: 'date' },
     ],
   });
+  const withoutOrphanParent = (stop) => {
+    if (stop.type === 'day-trip' || !('parentStopId' in stop)) return stop;
+    const { parentStopId, ...rest } = stop;
+    return rest;
+  };
+  const validateDayTripParent = (values, snapshot, selfId) => {
+    if (values.type !== 'day-trip') return true;
+    const parent = getParentStopOptions(snapshot.stops, selfId).find((stop) => stop.id === values.parentStopId);
+    if (!parent) { addNotice('Escolha a etapa à qual o bate-volta pertence.'); return false; }
+    const range = getStopDateRanges(snapshot.stops, snapshot.trip.startDate).find((stop) => stop.id === parent.id);
+    if (range && (values.startDate < range.startDate || values.startDate > range.endDate)) {
+      addNotice(`O bate-volta deve acontecer dentro dos dias de ${parent.name} (${fmtDate(range.startDate)}–${fmtDate(range.endDate)}).`);
+      return false;
+    }
+    return true;
+  };
   const saveNewStop = (values) => {
     const days = Number(values.days);
     const current = stateRef.current;
-    const available = Number(current.trip.totalDays) - current.stops.reduce((sum, stop) => sum + Number(stop.days), 0);
+    const available = Number(current.trip.totalDays) - sumAllocatedDays(current.stops);
     if (!Number.isSafeInteger(days) || days < 1) return addNotice('Informe um número válido de dias alocados.');
     if (!isValidStopDateRange(values.startDate, values.endDate)) return addNotice('Informe datas válidas e uma data final igual ou posterior à inicial.');
     if ((!values.type || values.type === 'destination') && !isValidStopCheckout(values.endDate, values.checkOut)) return addNotice('O check-out deve ser uma data válida igual ou posterior ao fim do destino.');
     if (values.type === 'day-trip' && (days !== 1 || values.startDate !== values.endDate)) return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
-    if (days > available) {
-      setAllocation({ pending: { ...values, days, id: newId() }, amount: days - available, mode: 'add' });
+    if (!validateDayTripParent(values, current)) return;
+    const requested = allocatedDays({ type: values.type, days });
+    if (requested > available) {
+      setAllocation({ pending: { ...values, days, id: newId() }, amount: requested - available, mode: 'add' });
       return;
     }
     if (days > getMaxAllocatedDays(values.startDate, values.endDate, values.type || 'destination')) {
@@ -1130,10 +1151,10 @@ function AppContent() {
     }
     let applied = false;
     flushSync(() => setState((latest) => {
-      const availableNow = Number(latest.trip.totalDays) - latest.stops.reduce((sum, stop) => sum + Number(stop.days), 0);
-      if (days > availableNow) return latest;
+      const availableNow = Number(latest.trip.totalDays) - sumAllocatedDays(latest.stops);
+      if (requested > availableNow) return latest;
       applied = true;
-      return { ...latest, stops: insertStopBeforeReturn(latest.stops, { ...values, days, id: newId(), country: values.country || 'it', type: values.type || 'destination' }) };
+      return { ...latest, stops: insertStopBeforeReturn(latest.stops, withoutOrphanParent({ ...values, days, id: newId(), country: values.country || 'it', type: values.type || 'destination' })) };
     }));
     if (!applied) return addNotice('O saldo mudou. Revise a alocação antes de salvar.');
     setModal(null);
@@ -1143,12 +1164,14 @@ function AppContent() {
     const current = stateRef.current;
     const target = current.stops.find((stop) => stop.id === modal.item.id);
     if (!target) return addNotice('A etapa não está mais disponível.');
-    const available = Number(current.trip.totalDays) - current.stops.reduce((sum, stop) => sum + Number(stop.days), 0);
+    const available = Number(current.trip.totalDays) - sumAllocatedDays(current.stops);
     if (!Number.isSafeInteger(days) || days < 1) return addNotice('Informe um número válido de dias alocados.');
     if (!isValidStopDateRange(values.startDate, values.endDate)) return addNotice('Informe datas válidas e uma data final igual ou posterior à inicial.');
     if ((!values.type || values.type === 'destination') && !isValidStopCheckout(values.endDate, values.checkOut)) return addNotice('O check-out deve ser uma data válida igual ou posterior ao fim do destino.');
     if (values.type === 'day-trip' && (days !== 1 || values.startDate !== values.endDate)) return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
-    const increase = days - Number(target.days);
+    if (!validateDayTripParent(values, current, target.id)) return;
+    const requested = allocatedDays({ ...values, days });
+    const increase = requested - allocatedDays(target);
     if (increase > 0 && increase > available) {
       setAllocation({ stopId: target.id, pending: { ...values, days }, amount: increase - available, mode: 'edit' });
       return;
@@ -1159,10 +1182,11 @@ function AppContent() {
     let applied = false;
     flushSync(() => setState((latest) => {
       const actual = latest.stops.find((stop) => stop.id === target.id);
-      const availableNow = Number(latest.trip.totalDays) - latest.stops.reduce((sum, stop) => sum + Number(stop.days), 0);
-      if (!actual || (days > Number(actual.days) && days - Number(actual.days) > availableNow)) return latest;
+      const availableNow = Number(latest.trip.totalDays) - sumAllocatedDays(latest.stops);
+      const delta = requested - allocatedDays(actual);
+      if (!actual || (delta > 0 && delta > availableNow)) return latest;
       applied = true;
-      return { ...latest, stops: latest.stops.map((stop) => stop.id === target.id ? { ...stop, ...values, days } : stop) };
+      return { ...latest, stops: latest.stops.map((stop) => stop.id === target.id ? withoutOrphanParent({ ...stop, ...values, days }) : stop) };
     }));
     if (!applied) return addNotice('O saldo mudou. Revise a alocação antes de salvar.');
     setModal(null);
@@ -1175,10 +1199,16 @@ function AppContent() {
       ...state.stays.filter((item) => sameCity(item.city, stop.city)),
       ...state.reservations.filter((item) => sameCity(item.destination, stop.city)),
     ];
-    const suffix = related.length ? ` ${related.length} registro(s) relacionado(s) serão mantidos e poderão ficar sem etapa correspondente.` : '';
+    const orphanTrips = state.stops.filter((item) => item.type === 'day-trip' && item.parentStopId === stop.id);
+    const suffix = (related.length ? ` ${related.length} registro(s) relacionado(s) serão mantidos e poderão ficar sem etapa correspondente.` : '')
+      + (orphanTrips.length ? ` ${orphanTrips.length} bate-volta(s) vinculado(s) serão mantidos sem etapa; escolha outra ao editá-los.` : '');
     if (!await confirm({ title: 'Remover etapa', confirmLabel: 'Remover', message: `Remover “${stop.name}” do cronograma? Os demais dados não serão apagados.${suffix}` })) return;
     if (tripIdRef.current !== tripId || stableStringify(stateRef.current) !== snapshot) return addNotice('Os dados mudaram. Revise a etapa antes de remover.');
-    setState((current) => ({ ...current, stops: current.stops.filter((item) => item.id !== stop.id) }));
+    setState((current) => ({ ...current, stops: current.stops.filter((item) => item.id !== stop.id).map((item) => {
+      if (item.type !== 'day-trip' || item.parentStopId !== stop.id) return item;
+      const { parentStopId, ...rest } = item;
+      return rest;
+    }) }));
   };
   const updateStayDates = async (stay, stop) => {
     const snapshot = stableStringify(stateRef.current);
@@ -1194,14 +1224,14 @@ function AppContent() {
     if (!target || ![-1, 1].includes(change)) return addNotice('Não foi possível alterar a etapa.');
     if (target.type === 'day-trip') return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
     if (change < 0 && Number(target.days) <= 1) return addNotice('Cada etapa precisa manter ao menos 1 dia.');
-    const currentBalance = Number(current.trip.totalDays) - current.stops.reduce((sum, item) => sum + Number(item.days), 0);
+    const currentBalance = Number(current.trip.totalDays) - sumAllocatedDays(current.stops);
     if (change > 0 && currentBalance <= 0) return setAllocation({ stopId: target.id, amount: 1, required: 1 - currentBalance, mode: 'transfer' });
     const requestedDays = Number(target.days) + change;
     if (!Number.isSafeInteger(requestedDays)) return addNotice('Não foi possível alterar a etapa.');
     let applied = false;
     flushSync(() => setState((latest) => {
       const actual = latest.stops.find((item) => item.id === target.id);
-      const available = Number(latest.trip.totalDays) - latest.stops.reduce((sum, item) => sum + Number(item.days), 0);
+      const available = Number(latest.trip.totalDays) - sumAllocatedDays(latest.stops);
       if (!actual || Number(actual.days) !== Number(target.days) || (change > 0 && available < change)) return latest;
       applied = true;
       return { ...latest, stops: resizeStopAllocations(latest.stops, latest.trip.startDate, { [target.id]: requestedDays }) };
@@ -1211,10 +1241,10 @@ function AppContent() {
   const applyAllocation = (transfers) => {
     const current = stateRef.current;
     const target = current.stops.find((stop) => stop.id === allocation.stopId);
-    const currentBalance = Number(current.trip.totalDays) - current.stops.reduce((sum, stop) => sum + Number(stop.days), 0);
+    const currentBalance = Number(current.trip.totalDays) - sumAllocatedDays(current.stops);
     const needed = allocation.mode === 'date' ? -currentBalance + Number(current.trip.totalDays) - allocation.requestedDays
-      : allocation.mode === 'add' ? allocation.pending.days - currentBalance
-        : allocation.mode === 'edit' ? allocation.pending.days - Number(target?.days) - currentBalance
+      : allocation.mode === 'add' ? allocatedDays(allocation.pending) - currentBalance
+        : allocation.mode === 'edit' ? allocatedDays(allocation.pending) - allocatedDays(target) - currentBalance
           : allocation.amount - currentBalance;
     const entries = Object.entries(transfers);
     if (!Number.isSafeInteger(needed) || needed < 1 || (allocation.mode !== 'date' && allocation.mode !== 'add' && !target)
@@ -1234,7 +1264,7 @@ function AppContent() {
       if (latest !== current) return latest;
       applied = true;
       if (allocation.mode === 'add') {
-        const pending = allocation.pending;
+        const pending = withoutOrphanParent(allocation.pending);
         const stages = insertStopBeforeReturn(current.stops, pending);
         const changes = Object.fromEntries(stages
           .filter((stop) => Number(transfers[stop.id]) > 0)
@@ -1246,7 +1276,7 @@ function AppContent() {
           .filter((stop) => Number(transfers[stop.id]) > 0)
           .map((stop) => [stop.id, stop.days - Number(transfers[stop.id])]));
         const stops = resizeStopAllocations(current.stops, current.trip.startDate, changes);
-        return { ...current, stops: stops.map((stop) => stop.id === allocation.stopId ? { ...stop, ...allocation.pending } : stop) };
+        return { ...current, stops: stops.map((stop) => stop.id === allocation.stopId ? withoutOrphanParent({ ...stop, ...allocation.pending }) : stop) };
       }
       const changes = Object.fromEntries(current.stops.map((stop) => {
         const moved = Number(transfers[stop.id]) || 0;

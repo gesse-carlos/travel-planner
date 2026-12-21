@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getMaxAllocatedDays, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, normalizeStops, resizeStopAllocations, shiftStopDates, sortStopsByDate } from './stops.js';
+import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, normalizeStops, resizeStopAllocations, shiftStopDates, sortStopsByDate, sumAllocatedDays } from './stops.js';
 import { normalizeTripState } from '../data/trip.js';
 
 describe('etapas do cronograma', () => {
@@ -148,16 +148,75 @@ describe('etapas do cronograma', () => {
     ]);
   });
 
-  it('AC-CRONO-06: shifting a consecutive day trip preserves its same-day return', () => {
+  it('AC-CRONO-11: bate-volta não consome dias da distribuição', () => {
+    const stops = [
+      { id: 'out', type: 'flight', days: 1 },
+      { id: 'florence', type: 'destination', days: 3 },
+      { id: 'pisa', type: 'day-trip', days: 1, parentStopId: 'florence' },
+      { id: 'legacy', type: 'day-trip', days: 1 },
+      { id: 'back', type: 'flight', days: 1 },
+    ];
+    expect(allocatedDays(stops[2])).toBe(0);
+    expect(allocatedDays(stops[1])).toBe(3);
+    expect(sumAllocatedDays(stops)).toBe(5);
+    expect(sumAllocatedDays(undefined)).toBe(0);
+  });
+
+  it('AC-CRONO-11: etapas possíveis para um bate-volta são apenas destinos', () => {
+    const stops = [
+      { id: 'out', type: 'flight' },
+      { id: 'florence', type: 'destination' },
+      { id: 'rome', type: 'destination' },
+      { id: 'legacy' },
+      { id: 'pisa', type: 'day-trip' },
+    ];
+    expect(getParentStopOptions(stops, 'rome').map((stop) => stop.id)).toEqual(['florence', 'legacy']);
+  });
+
+  it('AC-CRONO-11: bate-volta não empurra etapas seguintes ao crescer a etapa-pai', () => {
     const stages = [
       { id: 'base', type: 'destination', days: 2, startDate: '2027-11-26', endDate: '2027-11-27' },
-      { id: 'visit', type: 'day-trip', days: 1, startDate: '2027-11-28', endDate: '2027-11-28' },
-      { id: 'next', type: 'destination', days: 1, startDate: '2027-11-29', endDate: '2027-11-29' },
+      { id: 'visit', type: 'day-trip', days: 1, parentStopId: 'base', startDate: '2027-11-27', endDate: '2027-11-27' },
+      { id: 'next', type: 'destination', days: 1, startDate: '2027-11-28', endDate: '2027-11-28' },
     ];
-    expect(resizeStopAllocations(stages, '2027-11-26', { base: 3 })).toMatchObject([
-      { endDate: '2027-11-28' },
-      { days: 1, startDate: '2027-11-29', endDate: '2027-11-29' },
-      { startDate: '2027-11-30', endDate: '2027-11-30' },
+    const result = resizeStopAllocations(stages, '2027-11-26', { base: 3 });
+    expect(result.find((stop) => stop.id === 'base')).toMatchObject({ endDate: '2027-11-28' });
+    expect(result.find((stop) => stop.id === 'visit')).toMatchObject({ days: 1, startDate: '2027-11-27', endDate: '2027-11-27' });
+    expect(result.find((stop) => stop.id === 'next')).toMatchObject({ startDate: '2027-11-29', endDate: '2027-11-29' });
+  });
+
+  it('AC-CRONO-11: bate-volta acompanha o início da etapa-pai e permanece dentro dela', () => {
+    const stages = [
+      { id: 'first', type: 'destination', days: 1, startDate: '2027-11-26', endDate: '2027-11-26' },
+      { id: 'base', type: 'destination', days: 3, startDate: '2027-11-27', endDate: '2027-11-29' },
+      { id: 'visit', type: 'day-trip', days: 1, parentStopId: 'base', startDate: '2027-11-28', endDate: '2027-11-28' },
+    ];
+    const grown = resizeStopAllocations(stages, '2027-11-26', { first: 2 });
+    expect(grown.find((stop) => stop.id === 'base')).toMatchObject({ startDate: '2027-11-28', endDate: '2027-11-30' });
+    expect(grown.find((stop) => stop.id === 'visit')).toMatchObject({ startDate: '2027-11-29', endDate: '2027-11-29' });
+    const shrunk = resizeStopAllocations(stages, '2027-11-26', { base: 1 });
+    expect(shrunk.find((stop) => stop.id === 'visit')).toMatchObject({ startDate: '2027-11-27', endDate: '2027-11-27' });
+  });
+
+  it('AC-CRONO-11: dados antigos sem etapa-pai ou datas continuam válidos', () => {
+    const saved = { stops: [
+      { id: 'florence', type: 'destination', days: 3, startDate: '2027-11-26', endDate: '2027-11-28' },
+      { id: 'pisa', type: 'day-trip', days: 1 },
+      { id: 'rome', type: 'destination', days: 2 },
+    ] };
+    const ranges = getStopDateRanges(normalizeTripState(JSON.parse(JSON.stringify(saved))).stops, '2027-11-26');
+    expect(ranges.find((stop) => stop.id === 'pisa')).toMatchObject({ startDate: '2027-11-26', endDate: '2027-11-26' });
+    expect(ranges.find((stop) => stop.id === 'rome')).toMatchObject({ startDate: '2027-11-29', endDate: '2027-11-30' });
+  });
+
+  it('AC-CRONO-06: bate-volta com datas próprias mantém a mesma data de ida e retorno', () => {
+    const stages = [
+      { id: 'base', type: 'destination', days: 2, startDate: '2027-11-26', endDate: '2027-11-27' },
+      { id: 'visit', type: 'day-trip', days: 1, parentStopId: 'base', startDate: '2027-11-27', endDate: '2027-11-27' },
+    ];
+    expect(shiftStopDates(stages, '2027-11-26', 2)).toMatchObject([
+      { startDate: '2027-11-28', endDate: '2027-11-29' },
+      { startDate: '2027-11-29', endDate: '2027-11-29' },
     ]);
   });
 });
