@@ -73,7 +73,7 @@ describe('etapas do cronograma', () => {
     expect(normalizeStops(null, [valid])).toEqual([valid]);
   });
 
-  it('AC-CRONO-04: legacy dates keep destination days inclusive and show a one-day flight arrival next day', () => {
+  it('AC-CRONO-04: legacy flights without dates get a single date next to their neighbouring destination', () => {
     const ranges = getStopDateRanges([
       { id: 'out', type: 'flight', days: 1 },
       { id: 'london', type: 'destination', days: 4 },
@@ -81,11 +81,10 @@ describe('etapas do cronograma', () => {
     ], '2027-11-26');
 
     expect(ranges.map(({ id, startDate, endDate }) => [id, startDate, endDate])).toEqual([
-      ['out', '2027-11-26', '2027-11-27'],
-      ['london', '2027-11-27', '2027-11-30'],
-      ['return', '2027-11-30', '2027-12-01'],
+      ['out', '2027-11-26', '2027-11-26'],
+      ['london', '2027-11-26', '2027-11-29'],
+      ['return', '2027-11-29', '2027-11-29'],
     ]);
-    expect(ranges[0].days).toBe(1);
   });
 
   it('AC-CRONO-04: legacy outbound flight saved after a destination is recovered as the first stage', () => {
@@ -95,8 +94,8 @@ describe('etapas do cronograma', () => {
     ], '2027-11-26');
 
     expect(ranges.map(({ id, startDate, endDate }) => [id, startDate, endDate])).toEqual([
-      ['out', '2027-11-26', '2027-11-27'],
-      ['uk', '2027-11-27', '2027-11-30'],
+      ['out', '2027-11-26', '2027-11-26'],
+      ['uk', '2027-11-26', '2027-11-29'],
     ]);
   });
 
@@ -135,17 +134,23 @@ describe('etapas do cronograma', () => {
     ]);
   });
 
-  it('AC-CRONO-05: a one-day flight still arrives the following day when its allocation grows', () => {
+  it('AC-CRONO-05: resizing a destination does not change flights days and keeps their duration', () => {
     const stages = [
-      { id: 'out', type: 'flight', days: 1, startDate: '2027-11-26', endDate: '2027-11-27' },
-      { id: 'london', type: 'destination', days: 4, startDate: '2027-11-27', endDate: '2027-11-30' },
+      { id: 'out', type: 'flight', days: 1, startDate: '2027-11-25', endDate: '2027-11-26' },
+      { id: 'london', type: 'destination', days: 4, startDate: '2027-11-26', endDate: '2027-11-29' },
+      { id: 'train', type: 'flight', days: 1, startDate: '2027-11-29', endDate: '2027-11-30' },
+      { id: 'france', type: 'destination', days: 3, startDate: '2027-11-30', endDate: '2027-12-02' },
+      { id: 'back', type: 'flight', days: 1, startDate: '2027-12-02', endDate: '2027-12-03' },
     ];
+    const result = resizeStopAllocations(stages, '2027-11-26', { london: 5 });
+    const dates = (id) => { const stop = result.find((item) => item.id === id); return [stop.startDate, stop.endDate]; };
 
-    expect(getMaxAllocatedDays('2027-11-26', '2027-11-27', 'flight')).toBe(1);
-    expect(resizeStopAllocations(stages, '2027-11-26', { out: 2 })).toMatchObject([
-      { id: 'out', days: 2, startDate: '2027-11-26', endDate: '2027-11-28' },
-      { id: 'london', startDate: '2027-11-28', endDate: '2027-12-01' },
-    ]);
+    expect(dates('out')).toEqual(['2027-11-25', '2027-11-26']);
+    expect(dates('london')).toEqual(['2027-11-26', '2027-11-30']);
+    expect(dates('train')).toEqual(['2027-11-30', '2027-12-01']);
+    expect(dates('france')).toEqual(['2027-12-01', '2027-12-03']);
+    expect(dates('back')).toEqual(['2027-12-03', '2027-12-04']);
+    expect(result.filter((stop) => stop.type === 'flight').map((stop) => stop.days)).toEqual([1, 1, 1]);
   });
 
   it('AC-CRONO-11: bate-volta não consome dias da distribuição', () => {
@@ -158,8 +163,44 @@ describe('etapas do cronograma', () => {
     ];
     expect(allocatedDays(stops[2])).toBe(0);
     expect(allocatedDays(stops[1])).toBe(3);
-    expect(sumAllocatedDays(stops)).toBe(5);
+    expect(sumAllocatedDays(stops)).toBe(3);
     expect(sumAllocatedDays(undefined)).toBe(0);
+  });
+
+  it('AC-CRONO-12: voo/transporte não consome dias, mesmo em dados antigos com days', () => {
+    const stops = [
+      { id: 'out', type: 'flight', days: 1 },
+      { id: 'london', type: 'destination', days: 4 },
+      { id: 'train', type: 'flight', days: 3 },
+      { id: 'rome', days: 2 },
+      { id: 'back', type: 'flight', days: 1 },
+    ];
+    expect(stops.filter((stop) => stop.type === 'flight').map(allocatedDays)).toEqual([0, 0, 0]);
+    expect(sumAllocatedDays(stops)).toBe(6);
+  });
+
+  it('AC-CRONO-12: datas explícitas de voo (partida e chegada) são preservadas e não deslocam destinos', () => {
+    const ranges = getStopDateRanges([
+      { id: 'out', type: 'flight', startDate: '2027-11-25', endDate: '2027-11-26' },
+      { id: 'london', type: 'destination', days: 3 },
+      { id: 'back', type: 'flight', startDate: '2027-11-28', endDate: '2027-11-29' },
+    ], '2027-11-26');
+    expect(ranges.map(({ id, startDate, endDate }) => [id, startDate, endDate])).toEqual([
+      ['out', '2027-11-25', '2027-11-26'],
+      ['london', '2027-11-26', '2027-11-28'],
+      ['back', '2027-11-28', '2027-11-29'],
+    ]);
+  });
+
+  it('AC-CRONO-12: mover a data inicial da viagem desloca também as datas dos voos', () => {
+    const stages = [
+      { id: 'out', type: 'flight', startDate: '2027-11-25', endDate: '2027-11-26' },
+      { id: 'london', type: 'destination', days: 3, startDate: '2027-11-26', endDate: '2027-11-28' },
+    ];
+    expect(shiftStopDates(stages, '2027-11-26', 2)).toMatchObject([
+      { startDate: '2027-11-27', endDate: '2027-11-28' },
+      { startDate: '2027-11-28', endDate: '2027-11-30' },
+    ]);
   });
 
   it('AC-CRONO-11: etapas possíveis para um bate-volta são apenas destinos', () => {

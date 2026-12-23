@@ -240,6 +240,89 @@ describe('funcionalidades locais do planejador', () => {
     expect(pisa.parentStopId).toBeUndefined();
   });
 
+  const flightStop = (extra = {}) => ({ id: 'back', name: 'Voo de volta', city: 'Roma → Brasil', country: 'flight', type: 'flight', days: 1, ...extra });
+
+  it('AC-CRONO-12: cadastra voo só com partida e chegada, sem dias alocados e com a distribuição completa', async () => {
+    seedFlorence();
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(screen.getByText('Distribuição completa')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Adicionar etapa' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Nome da etapa', { exact: false }), 'Voo de volta');
+    expect(within(dialog).getByLabelText('Dias alocados', { exact: false })).toBeTruthy();
+    await user.selectOptions(within(dialog).getByLabelText('Tipo'), 'flight');
+    expect(within(dialog).queryByLabelText('Dias alocados', { exact: false })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText('Data inicial / partida', { exact: false }), { target: { value: '2027-12-01' } });
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-11-30' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    expect(readStops()).toHaveLength(2);
+    fireEvent.change(within(dialog).getByLabelText('Data inicial / partida', { exact: false }), { target: { value: '2027-11-30' } });
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-12-01' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    expect(screen.queryByText('CONFIRME A DISTRIBUIÇÃO')).toBeNull();
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.trip.totalDays).toBe(5);
+    expect(saved.stops.find((stop) => stop.name === 'Voo de volta')).toMatchObject({ type: 'flight', startDate: '2027-11-30', endDate: '2027-12-01' });
+    expect(screen.getByText('Distribuição completa')).toBeTruthy();
+    expect(screen.getByText('5 de 5 dias da viagem')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Adicionar um dia a Voo de volta' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Remover um dia de Voo de volta' }).disabled).toBe(true);
+    expect(within(screen.getAllByRole('row').find((row) => row.textContent.includes('Voo de volta'))).getByText('sem dias próprios')).toBeTruthy();
+  });
+
+  it('AC-CRONO-12: editar o voo altera só as datas e trocar o tipo ajusta o saldo', async () => {
+    seedFlorence([flightStop({ startDate: '2027-11-30', endDate: '2027-12-01' }), { id: 'pisa', name: 'Pisa', city: 'Pisa', country: 'it', type: 'destination', days: 1, startDate: '2027-12-02', endDate: '2027-12-02' }], 6);
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(screen.getByText('Distribuição completa')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Editar Voo de volta' }));
+    let dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByLabelText('Dias alocados', { exact: false })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-12-02' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(readStops().find((stop) => stop.id === 'back')).toMatchObject({ startDate: '2027-11-30', endDate: '2027-12-02' });
+    expect(screen.getByText('Distribuição completa')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Editar Pisa' }));
+    dialog = screen.getByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText('Tipo'), 'flight');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(readStops().find((stop) => stop.id === 'pisa')).toMatchObject({ type: 'flight', startDate: '2027-12-02', endDate: '2027-12-02' });
+    expect(screen.getByText('1 dia disponível')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Editar Pisa' }));
+    dialog = screen.getByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText('Tipo'), 'destination');
+    expect(within(dialog).getByLabelText('Dias alocados', { exact: false })).toBeTruthy();
+  });
+
+  it('AC-CRONO-12: viagem antiga com dias em voos abre sem alterar dados e libera esses dias no saldo', async () => {
+    seedFlorence([flightStop({ id: 'out', name: 'Voo de ida', days: 2 }), flightStop()], 8);
+    const before = JSON.stringify(readStops());
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(screen.getByText('3 dias disponíveis')).toBeTruthy();
+    expect(screen.getByText('5 de 8 dias da viagem')).toBeTruthy();
+    expect(JSON.stringify(readStops())).toBe(before);
+  });
+
+  it('AC-CRONO-12: ao aumentar um destino o voo seguinte acompanha o fim dele mantendo a duração', async () => {
+    seedFlorence([flightStop({ startDate: '2027-11-30', endDate: '2027-12-01' })], 6);
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(screen.getByText('1 dia disponível')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Adicionar um dia a Roma' }));
+    const stops = readStops();
+    expect(stops.find((stop) => stop.id === 'rome')).toMatchObject({ days: 3, endDate: '2027-12-01' });
+    expect(stops.find((stop) => stop.id === 'back')).toMatchObject({ days: 1, startDate: '2027-12-01', endDate: '2027-12-02' });
+    expect(screen.getByText('Distribuição completa')).toBeTruthy();
+  });
+
   it('AC-CRONO-10: cria, exibe, edita e restaura o trecho de voo sem alterar etapas legadas', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       trip: { startDate: '2027-11-26', totalDays: 3 },
@@ -683,6 +766,7 @@ describe('funcionalidades locais do planejador', () => {
     const url = 'https://maps.app.goo.gl/PTMApeDDLL8pPeud6';
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       trip: { startDate: '2027-11-26', totalDays: 1 },
+      stops: [{ id: 'paris', name: 'Paris', city: 'Paris', country: 'fr', type: 'destination', days: 1 }],
       stays: [{ id: 'hotel', name: 'Hotel', city: 'Paris', checkIn: '2027-11-26', checkOut: '2027-11-27' }],
       activities: [
         { id: 'a', name: 'Torre', city: 'Paris', date: '2027-11-26', order: 0 },
@@ -873,7 +957,14 @@ describe('funcionalidades locais do planejador', () => {
     expect(within(dialog).getByLabelText('Modalidade', { exact: false }).value).toBe('');
   });
 
-  it('AC-CRONO-04: exibe a chegada do voo no dia seguinte e ordena etapas por data editável', async () => {
+  it('AC-CRONO-04: exibe partida e chegada do voo e ordena etapas por data editável', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 4 },
+      stops: [
+        { id: 'out', name: 'Voo de ida', city: 'Brasil → Londres', country: 'flight', type: 'flight', days: 1, startDate: '2027-11-26', endDate: '2027-11-27' },
+        { id: 'london', name: 'Londres', city: 'Londres', country: 'uk', type: 'destination', days: 4 },
+      ],
+    }));
     const user = userEvent.setup();
     render(<App />);
     await openPage(user, 'Cronograma');
@@ -1051,9 +1142,9 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText('1 dia disponível')).toBeTruthy();
   });
 
-  it('AC-CRONO-07: reprodução de 21 para 29 dias e incrementos em Milão consome os 8 dias', async () => {
+  it('AC-CRONO-07: reprodução de 20 para 29 dias e incrementos em Milão consome os 9 dias', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      trip: { startDate: '2027-11-26', totalDays: 21 },
+      trip: { startDate: '2027-11-26', totalDays: 20 },
       stops: [
         { id: 'out', name: 'Voo de ida', city: 'GIG - LHR', country: 'flight', type: 'flight', days: 1 },
         { id: 'uk', name: 'Reino Unido', city: 'Londres', country: 'uk', type: 'destination', days: 3 },
@@ -1071,8 +1162,8 @@ describe('funcionalidades locais do planejador', () => {
     await user.type(duration, '29');
     expect(document.activeElement).toBe(duration);
     expect(screen.getByLabelText('Data final').value).toBe('2027-12-24');
-    expect(screen.getByText('8 dias disponíveis')).toBeTruthy();
-    for (let remaining = 7; remaining >= 0; remaining -= 1) {
+    expect(screen.getByText('9 dias disponíveis')).toBeTruthy();
+    for (let remaining = 8; remaining >= 0; remaining -= 1) {
       await user.click(screen.getByRole('button', { name: 'Adicionar um dia a Milão' }));
       expect(screen.getByText(remaining === 0 ? 'Distribuição completa' : `${remaining} ${remaining === 1 ? 'dia disponível' : 'dias disponíveis'}`)).toBeTruthy();
     }
@@ -1081,7 +1172,7 @@ describe('funcionalidades locais do planejador', () => {
     expect(within(dialog).getByRole('button', { name: 'Confirmar realocação' }).disabled).toBe(true);
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
     expect(saved.trip.totalDays).toBe(29);
-    expect(saved.stops.find((stop) => stop.id === 'milan').days).toBe(12);
+    expect(saved.stops.find((stop) => stop.id === 'milan').days).toBe(13);
     expect(saved.stops.find((stop) => stop.id === 'rome').days).toBe(6);
   });
 

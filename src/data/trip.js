@@ -4,7 +4,7 @@ export const initialState = {
   trip: {
     name: 'Eurotrip 2027',
     startDate: '2027-11-26',
-    totalDays: 21,
+    totalDays: 19,
     budgetCurrency: 'BRL',
     travelers: ['Você', 'Viajante 2'],
   },
