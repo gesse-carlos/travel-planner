@@ -5,8 +5,14 @@ export const normalizeStops = (stops, fallback = []) => {
 
 export const isDayTrip = (stop) => stop?.type === 'day-trip';
 
-// Um bate-volta acontece dentro dos dias de outra etapa: não consome a distribuição da viagem.
-export const allocatedDays = (stop) => (isDayTrip(stop) ? 0 : Number(stop?.days) || 0);
+export const isFlight = (stop) => stop?.type === 'flight';
+
+// Um bate-volta acontece dentro dos dias de outra etapa e um voo/transporte só tem data de
+// partida e de chegada: nenhum dos dois consome a distribuição de dias da viagem.
+export const allocatedDays = (stop) => (isDayTrip(stop) || isFlight(stop) ? 0 : Number(stop?.days) || 0);
+
+// Etapas que formam a sequência contínua de dias (destinos, inclusive os antigos sem tipo).
+const isChainStage = (stop) => !isFlight(stop) && !isDayTrip(stop);
 
 export const sumAllocatedDays = (stops) =>
   normalizeStops(stops).reduce((sum, stop) => sum + allocatedDays(stop), 0);
@@ -65,13 +71,8 @@ const dayOffset = (first, last) => {
   const [lastYear, lastMonth, lastDay] = last.split('-').map(Number);
   return (Date.UTC(lastYear, lastMonth - 1, lastDay) - Date.UTC(firstYear, firstMonth - 1, firstDay)) / 86400000;
 };
-const nextStageStart = (stop, nextStop) => addCalendarDays(
-  stop.endDate,
-  stop.type === 'flight' || nextStop.type === 'flight' ? 0 : 1,
-);
-const isContiguous = (stop, nextStop) => nextStop.startDate === nextStageStart(stop, nextStop);
-const endDateForAllocation = (startDate, days, type) =>
-  addCalendarDays(startDate, type === 'flight' ? days : days - 1);
+const isContiguous = (stop, nextStop) => nextStop.startDate === addCalendarDays(stop.endDate, 1);
+const endDateForAllocation = (startDate, days) => addCalendarDays(startDate, days - 1);
 
 export const isValidStopDateRange = (startDate, endDate) =>
   isDate(startDate) && isDate(endDate) && startDate <= endDate;
@@ -81,9 +82,9 @@ export const isValidStopCheckout = (endDate, checkOut) =>
 
 export const getStopCheckout = (stop) => stop.checkOut || (stop.end ? addCalendarDays(stop.end, 1) : '');
 
-export const getMaxAllocatedDays = (startDate, endDate, type) => {
+export const getMaxAllocatedDays = (startDate, endDate) => {
   if (!isValidStopDateRange(startDate, endDate)) return 0;
-  return Math.max(1, dayOffset(startDate, endDate) + (type === 'flight' ? 0 : 1));
+  return Math.max(1, dayOffset(startDate, endDate) + 1);
 };
 
 export const resizeStopAllocations = (stops, tripStartDate, allocations) => {
@@ -93,14 +94,14 @@ export const resizeStopAllocations = (stops, tripStartDate, allocations) => {
   let shiftedEndBy = 0;
   let previous = null;
 
-  ranges.filter((range) => !isDayTrip(range)).forEach((range) => {
+  ranges.filter(isChainStage).forEach((range) => {
     if (previous && !isContiguous(previous, range)) shiftedEndBy = 0;
 
     const changed = Object.prototype.hasOwnProperty.call(allocations, range.id);
     const days = changed ? allocations[range.id] : stageDays(range);
     const startDate = addCalendarDays(range.startDate, shiftedEndBy);
     const endDate = changed
-      ? endDateForAllocation(startDate, days, range.type)
+      ? endDateForAllocation(startDate, days)
       : addCalendarDays(range.endDate, shiftedEndBy);
     const endShift = dayOffset(range.endDate, endDate);
     const original = stops.find((stop) => stop.id === range.id);
@@ -109,7 +110,7 @@ export const resizeStopAllocations = (stops, tripStartDate, allocations) => {
     updated.set(range.id, {
       ...original,
       ...(changed ? { days } : {}),
-      ...(original.type !== 'flight' && original.checkOut && isValidStopCheckout(range.endDate, original.checkOut)
+      ...(original.checkOut && isValidStopCheckout(range.endDate, original.checkOut)
         ? { checkOut: addCalendarDays(original.checkOut, endShift) } : {}),
       ...(changed || startDate !== range.startDate || endDate !== range.endDate
         ? { startDate, endDate }
@@ -117,6 +118,23 @@ export const resizeStopAllocations = (stops, tripStartDate, allocations) => {
     });
     shiftedEndBy = endShift;
     previous = range;
+  });
+
+  // Voos/transportes não ocupam sequência: acompanham o destino vizinho mantendo a duração
+  // (partida no fim do destino anterior ou, na ida, chegada no início do primeiro destino).
+  const stageRanges = ranges.filter(isChainStage);
+  ranges.filter(isFlight).forEach((range) => {
+    const before = stageRanges.filter((stage) => stage.orderIndex < range.orderIndex).pop();
+    const after = stageRanges.find((stage) => stage.orderIndex > range.orderIndex);
+    const shift = before
+      ? dayOffset(before.endDate, newRanges.get(before.id).endDate)
+      : after ? dayOffset(after.startDate, newRanges.get(after.id).startDate) : 0;
+    if (!shift) return;
+    updated.set(range.id, {
+      ...stops.find((stop) => stop.id === range.id),
+      startDate: addCalendarDays(range.startDate, shift),
+      endDate: addCalendarDays(range.endDate, shift),
+    });
   });
 
   // Bate-voltas não ocupam sequência: acompanham o início da etapa à qual pertencem.
@@ -142,7 +160,7 @@ export const shiftStopDates = (stops, tripStartDate, days) => {
     ...stops.find((stop) => stop.id === range.id),
     startDate: addCalendarDays(range.startDate, days),
     endDate: addCalendarDays(range.endDate, days),
-    ...(range.type !== 'flight' && range.type !== 'day-trip' && range.checkOut && isValidStopCheckout(range.endDate, range.checkOut)
+    ...(isChainStage(range) && range.checkOut && isValidStopCheckout(range.endDate, range.checkOut)
       ? { checkOut: addCalendarDays(range.checkOut, days) } : {}),
   }]));
   return stops.map((stop) => shifted.get(stop.id) || stop);
@@ -160,26 +178,37 @@ export const getStopDateRanges = (stops, tripStartDate) => {
   let previous = null;
   const ranges = new Array(sequence.length).fill(null);
   sequence.forEach((stop, index) => {
-    if (isDayTrip(stop)) return;
+    if (!isChainStage(stop)) return;
     const days = stageDays(stop);
     const startDate = isValidStopDateRange(stop.startDate, stop.endDate)
       ? stop.startDate
-      : previous
-        ? addCalendarDays(previous.endDate, previous.type === 'flight' || stop.type === 'flight' ? 0 : 1)
-        : tripStartDate;
+      : previous ? addCalendarDays(previous.endDate, 1) : tripStartDate;
     const endDate = isValidStopDateRange(stop.startDate, stop.endDate)
       ? stop.endDate
-      : addCalendarDays(startDate, stop.type === 'flight' ? days : days - 1);
+      : addCalendarDays(startDate, days - 1);
     const range = { ...stop, startDate, endDate, start: startDate, end: endDate, orderIndex: index };
     previous = range;
     ranges[index] = range;
+  });
+  const stageBefore = (index) => ranges.slice(0, index).filter((range) => range && isChainStage(range)).pop();
+  const stageAfter = (index) => ranges.slice(index + 1).find((range) => range && isChainStage(range));
+  // Voo/transporte não participa da sequência nem da contagem de dias: tem partida e chegada
+  // próprias. Sem datas válidas (dados antigos), parte no fim do destino anterior ou, na ida,
+  // chega no início do primeiro destino.
+  sequence.forEach((stop, index) => {
+    if (!isFlight(stop)) return;
+    const valid = isValidStopDateRange(stop.startDate, stop.endDate);
+    const anchor = stageBefore(index)?.endDate || stageAfter(index)?.startDate || tripStartDate;
+    const startDate = valid ? stop.startDate : anchor;
+    const endDate = valid ? stop.endDate : startDate;
+    ranges[index] = { ...stop, startDate, endDate, start: startDate, end: endDate, orderIndex: index };
   });
   // Bate-volta não participa da cadeia de datas: sem datas válidas, herda as da etapa-pai
   // (ou da etapa anterior em dados antigos sem pai).
   sequence.forEach((stop, index) => {
     if (!isDayTrip(stop)) return;
     const parent = ranges.find((range) => range && range.id === stop.parentStopId);
-    const preceding = ranges.slice(0, index).reverse().find(Boolean) || ranges.find(Boolean);
+    const preceding = stageBefore(index) || ranges.find((range) => range && isChainStage(range));
     const anchor = parent || preceding;
     const valid = isValidStopDateRange(stop.startDate, stop.endDate);
     const startDate = valid ? stop.startDate : anchor ? anchor.startDate : tripStartDate;

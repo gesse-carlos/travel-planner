@@ -877,7 +877,7 @@ function AppContent() {
         { name: 'parentStopId', label: 'Etapa à qual pertence', type: 'select', required: true, visible: (values) => values.type === 'day-trip', options: (values) => getParentStopOptions(stateRef.current.stops, values.id).map((stop) => ({ value: stop.id, label: stop.name })) },
         { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
         { name: 'checkOut', label: 'Check-out do destino (opcional)', type: 'date' },
-        { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true },
+        { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true, visible: (values) => values.type !== 'flight' },
       ],
     },
     trip: {
@@ -1096,20 +1096,14 @@ function AppContent() {
   const addStop = () => setModal({
     kind: 'newStop', title: 'Adicionar etapa ao cronograma', initialValues: (() => {
       const timeline = sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
-      const lastStop = timeline[timeline.length - 1];
-      const lastIsReturn = lastStop?.type === 'flight'
-        && timeline.length > 1
-        && !/\b(?:ida|outbound|departure|depart)\b/i.test(`${lastStop.name || ''} ${lastStop.city || ''}`);
-      const preceding = lastIsReturn ? timeline[timeline.length - 2] : lastStop;
-      const startDate = preceding
-        ? addDays(preceding.endDate, preceding.type === 'flight' ? 0 : 1)
-        : state.trip.startDate;
+      const lastStage = [...timeline].reverse().find((stop) => stop.type !== 'flight' && stop.type !== 'day-trip');
+      const startDate = lastStage ? addDays(lastStage.endDate, 1) : state.trip.startDate;
       return { days: 1, type: 'destination', country: 'it', startDate, endDate: startDate };
     })(), fields: [
       { name: 'name', label: 'Nome da etapa', required: true },
       { name: 'country', label: 'País', type: 'select', options: () => [...europeanLocations.countries.map((country) => ({ value: country.code, label: country.name })), { value: 'flight', label: 'Transporte / voo' }] },
       { name: 'city', label: 'Cidade', type: 'select', visible: (values) => values.type !== 'flight', options: (values) => (europeanLocations.cities[values.country] || []).map((city) => ({ value: city, label: city })) },
-      { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }, { value: 'day-trip', label: 'Bate-volta' }] },
+      { name: 'days', label: 'Dias alocados', type: 'number', min: '1', required: true, visible: (values) => values.type !== 'flight' }, { name: 'type', label: 'Tipo', type: 'select', options: [{ value: 'destination', label: 'Destino' }, { value: 'flight', label: 'Voo / transporte' }, { value: 'day-trip', label: 'Bate-volta' }] },
       { name: 'segment', label: 'Trecho', placeholder: 'Ex.: FCO → GIG', visible: (values) => values.type === 'flight' },
       { name: 'parentStopId', label: 'Etapa à qual pertence', type: 'select', required: true, visible: (values) => values.type === 'day-trip', options: (values) => getParentStopOptions(stateRef.current.stops, values.id).map((stop) => ({ value: stop.id, label: stop.name })) },
       { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
@@ -1133,7 +1127,7 @@ function AppContent() {
     return true;
   };
   const saveNewStop = (values) => {
-    const days = Number(values.days);
+    const days = values.type === 'flight' ? 1 : Number(values.days);
     const current = stateRef.current;
     const available = Number(current.trip.totalDays) - sumAllocatedDays(current.stops);
     if (!Number.isSafeInteger(days) || days < 1) return addNotice('Informe um número válido de dias alocados.');
@@ -1146,7 +1140,7 @@ function AppContent() {
       setAllocation({ pending: { ...values, days, id: newId() }, amount: requested - available, mode: 'add' });
       return;
     }
-    if (days > getMaxAllocatedDays(values.startDate, values.endDate, values.type || 'destination')) {
+    if (values.type !== 'flight' && days > getMaxAllocatedDays(values.startDate, values.endDate)) {
       return addNotice('A alocação não pode exceder os dias visíveis entre as datas da etapa.');
     }
     let applied = false;
@@ -1160,7 +1154,7 @@ function AppContent() {
     setModal(null);
   };
   const saveStop = (values) => {
-    const days = Number(values.days);
+    const days = values.type === 'flight' ? 1 : Number(values.days);
     const current = stateRef.current;
     const target = current.stops.find((stop) => stop.id === modal.item.id);
     if (!target) return addNotice('A etapa não está mais disponível.');
@@ -1176,7 +1170,7 @@ function AppContent() {
       setAllocation({ stopId: target.id, pending: { ...values, days }, amount: increase - available, mode: 'edit' });
       return;
     }
-    if (days > getMaxAllocatedDays(values.startDate, values.endDate, values.type || 'destination')) {
+    if (values.type !== 'flight' && days > getMaxAllocatedDays(values.startDate, values.endDate)) {
       return addNotice('A alocação não pode exceder os dias visíveis entre as datas da etapa.');
     }
     let applied = false;
@@ -1223,6 +1217,7 @@ function AppContent() {
     const target = current.stops.find((item) => item.id === stop.id);
     if (!target || ![-1, 1].includes(change)) return addNotice('Não foi possível alterar a etapa.');
     if (target.type === 'day-trip') return addNotice('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.');
+    if (target.type === 'flight') return addNotice('Voo / transporte não tem dias alocados. Edite as datas de partida e chegada.');
     if (change < 0 && Number(target.days) <= 1) return addNotice('Cada etapa precisa manter ao menos 1 dia.');
     const currentBalance = Number(current.trip.totalDays) - sumAllocatedDays(current.stops);
     if (change > 0 && currentBalance <= 0) return setAllocation({ stopId: target.id, amount: 1, required: 1 - currentBalance, mode: 'transfer' });
@@ -1251,12 +1246,12 @@ function AppContent() {
       || entries.some(([id, value]) => {
         const donor = current.stops.find((stop) => stop.id === id);
         const amount = Number(value);
-        return !donor || id === allocation.stopId || !Number.isSafeInteger(amount) || amount < 0 || amount > Number(donor.days) - 1;
+        return !donor || allocatedDays(donor) === 0 || id === allocation.stopId || !Number.isSafeInteger(amount) || amount < 0 || amount > Number(donor.days) - 1;
       }) || entries.reduce((sum, [, value]) => sum + Number(value), 0) !== needed) {
       return addNotice('A distribuição mudou ou é inválida. Revise os dias selecionados.');
     }
     if ((allocation.mode === 'add' || allocation.mode === 'edit')
-      && allocation.pending.days > getMaxAllocatedDays(allocation.pending.startDate, allocation.pending.endDate, allocation.pending.type || 'destination')) {
+      && allocation.pending.type !== 'flight' && allocation.pending.days > getMaxAllocatedDays(allocation.pending.startDate, allocation.pending.endDate)) {
       return addNotice('A alocação não pode exceder os dias visíveis entre as datas da etapa.');
     }
     let applied = false;
