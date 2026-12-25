@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import AuthPanel from './components/AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
-import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, inferParentStopId, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate, sumAllocatedDays } from './lib/stops.js';
+import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate, sumAllocatedDays } from './lib/stops.js';
 import { findStayStop, stayFitsStop } from './lib/stayDates.js';
 import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { setTimeoutAsync } from './lib/asyncTimer.js';
@@ -30,6 +30,7 @@ import { countryMatches, getCountryCode, sameCity } from './data/countries.js';
 import { ensureEuropeanLocations, fallbackEuropeanLocations } from './data/locationData.js';
 import { getPageTitle, navItems } from './data/navigation.js';
 import { addDays, dayDiff, fmtDate, stableStringify, newId } from './lib/format.js';
+import { mergeRecordEdit, stopFormValues } from './trip/model/editRecord.js';
 import Icon from './components/Icon.jsx';
 import FormModal from './components/FormModal.jsx';
 import ChecklistTaskModal from './components/ChecklistTaskModal.jsx';
@@ -891,12 +892,7 @@ function AppContent() {
   const openForm = (kind, item = null, initialValues = null) => {
     const config = modalConfigs[kind];
     const formItem = kind === 'stop' && item
-      ? {
-        ...state.stops.find((stop) => stop.id === item.id),
-        startDate: stopDates.find((stop) => stop.id === item.id)?.startDate,
-        endDate: stopDates.find((stop) => stop.id === item.id)?.endDate,
-        ...(item.type === 'day-trip' ? { parentStopId: inferParentStopId({ ...state.stops.find((stop) => stop.id === item.id), startDate: stopDates.find((stop) => stop.id === item.id)?.startDate }, stopDates) } : {}),
-      }
+      ? stopFormValues(state, stopDates, item.id)
       : kind === 'budget' && item
         ? { ...item, travelerSelection: getBudgetTravelerSelection(item) }
       : item;
@@ -949,13 +945,22 @@ function AppContent() {
       fields: resolvedFields,
       kind,
       item: formItem,
+      tripId: cloudTripId,
       initialValues: nextInitialValues,
       locationSuggestions,
       suggestOrigin: kind === 'activity' ? suggestedOrigin : undefined,
       title: item ? (config.title.startsWith('Editar') ? config.title : `Editar ${config.title.toLowerCase().replace(/^adicionar /, '')}`) : config.title,
     });
   };
-  const saveForm = async (values) => {
+  const saveForm = async (draft) => {
+    if (modal.tripId !== tripIdRef.current) throw new Error('A viagem mudou. Reabra o formulário.');
+    const latest = stateRef.current;
+    const collection = collections[modal.kind];
+    const record = modal.kind === 'trip' ? latest.trip
+      : modal.item && latest[collection].find((item) => item.id === modal.item.id);
+    const currentValues = modal.kind === 'budget' && record
+      ? { ...record, travelerSelection: getBudgetTravelerSelection(record) } : record;
+    const values = modal.item ? mergeRecordEdit(modal.item, draft, currentValues) : draft;
     if (modal.kind === 'trip') {
       const currentIconPath = activeCloudTrip?.icon_path || null;
       let nextIconPath = currentIconPath;
@@ -1004,11 +1009,13 @@ function AppContent() {
           throw saveError;
         }
       }
-      updateTrip({ name: values.name, icon: values.icon || '' });
+      // A imagem pode ter levado alguns segundos para subir. Revalide o texto
+      // antes de aplicar o rascunho e preserve alterações remotas independentes.
+      const edited = mergeRecordEdit(modal.item, draft, stateRef.current.trip);
+      updateTrip({ name: edited.name, icon: edited.icon || '' });
       setModal(null);
       return;
     }
-    const collection = collections[modal.kind];
     let formValues = values;
     if (modal.kind === 'budget') {
       const { travelerSelection, ...budgetValues } = values;
@@ -1016,7 +1023,7 @@ function AppContent() {
         ...budgetValues,
         ...resolveBudgetTravelerSelection({
           selection: travelerSelection,
-          item: modal.item,
+          item: record,
           sharedTrip: sharedBudgetTrip,
           members: budgetMembers,
           localTravelers: stateRef.current.trip.travelers,
@@ -1024,9 +1031,9 @@ function AppContent() {
         }),
       };
     }
+    const id = modal.item?.id || newId();
     setState((current) => {
       const existing = current[collection] || [];
-      const id = modal.item?.id || newId();
       const rateChanged = !modal.item || String(modal.item.exchangeRate ?? '') !== String(values.exchangeRate ?? '');
       let storedValues = formValues;
       if (modal.kind === 'budget' && (!modal.item || modal.item.currency === 'BRL')) {
@@ -1153,9 +1160,11 @@ function AppContent() {
     if (!applied) return addNotice('O saldo mudou. Revise a alocação antes de salvar.');
     setModal(null);
   };
-  const saveStop = (values) => {
-    const days = values.type === 'flight' ? 1 : Number(values.days);
+  const saveStop = (draft) => {
+    if (modal.tripId !== tripIdRef.current) throw new Error('A viagem mudou. Reabra o formulário.');
     const current = stateRef.current;
+    const values = mergeRecordEdit(modal.item, draft, stopFormValues(current, stopDates, modal.item.id));
+    const days = values.type === 'flight' ? 1 : Number(values.days);
     const target = current.stops.find((stop) => stop.id === modal.item.id);
     if (!target) return addNotice('A etapa não está mais disponível.');
     const available = Number(current.trip.totalDays) - sumAllocatedDays(current.stops);
@@ -1167,7 +1176,7 @@ function AppContent() {
     const requested = allocatedDays({ ...values, days });
     const increase = requested - allocatedDays(target);
     if (increase > 0 && increase > available) {
-      setAllocation({ stopId: target.id, pending: { ...values, days }, amount: increase - available, mode: 'edit' });
+      setAllocation({ stopId: target.id, original: target, pending: { ...values, days }, amount: increase - available, mode: 'edit' });
       return;
     }
     if (values.type !== 'flight' && days > getMaxAllocatedDays(values.startDate, values.endDate)) {
@@ -1236,6 +1245,9 @@ function AppContent() {
   const applyAllocation = (transfers) => {
     const current = stateRef.current;
     const target = current.stops.find((stop) => stop.id === allocation.stopId);
+    if (allocation.mode === 'edit' && stableStringify(allocation.original) !== stableStringify(target)) {
+      return addNotice('A etapa mudou durante a distribuição. Cancele e revise antes de salvar.');
+    }
     const currentBalance = Number(current.trip.totalDays) - sumAllocatedDays(current.stops);
     const needed = allocation.mode === 'date' ? -currentBalance + Number(current.trip.totalDays) - allocation.requestedDays
       : allocation.mode === 'add' ? allocatedDays(allocation.pending) - currentBalance
