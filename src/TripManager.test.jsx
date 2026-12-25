@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
+import { activeTripKey } from './trip/storage/storageKeys.js';
 
 const supabaseMock = vi.hoisted(() => ({
   auth: { onAuthStateChange: vi.fn(), getSession: vi.fn() },
@@ -17,7 +18,7 @@ vi.mock('./lib/supabase.js', () => ({
   supabase: supabaseMock,
 }));
 
-const ACTIVE_TRIP_KEY = 'rota-trip-planner-active-trip-v1';
+const ACTIVE_TRIP_KEY = activeTripKey('user-1');
 const session = { user: { id: 'user-1', email: 'owner@example.test' } };
 const trips = [
   {
