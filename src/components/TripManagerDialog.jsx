@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import Dialog, { DialogActions } from './Dialog.jsx';
+import Dialog, { DialogActions } from '../shared/ui/Dialog.jsx';
 import Icon from './Icon.jsx';
 import { ChosenIcon, tripIcons } from './IconPicker.jsx';
 import { useConfirm } from './ConfirmDialog.jsx';

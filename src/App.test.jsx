@@ -1692,6 +1692,8 @@ describe('funcionalidades locais do planejador', () => {
     expect(within(document).getByText('Cronograma da viagem')).toBeTruthy();
     expect(within(document).getByText('Voo de ida')).toBeTruthy();
     expect(document.querySelector('input, textarea, select, button')).toBeNull();
+    const printStyles = readFileSync('src/assets/styles.css', 'utf8').split('@media print')[1];
+    expect(printStyles).toMatch(/\.modal-backdrop\s*\{[^}]*display:\s*none/);
     fireEvent(window, new Event('afterprint'));
     expect(container.querySelector('.trip-print')).toBeNull();
   });

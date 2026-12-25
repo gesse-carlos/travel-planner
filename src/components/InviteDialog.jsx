@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import Dialog, { DialogActions, DialogError } from './Dialog.jsx';
+import Dialog, { DialogActions, DialogError } from '../shared/ui/Dialog.jsx';
 import { supabase } from '../lib/supabase.js';
 
 function InviteDialog({ tripId, onClose }) {

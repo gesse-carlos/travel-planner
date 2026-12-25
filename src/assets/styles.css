@@ -628,7 +628,7 @@ h2, h3, p { overflow-wrap: anywhere; }
 
 @page { size: A4; margin: 16mm 15mm; }
 @media print {
-  .theme-control { display: none; }
+  .theme-control, .modal-backdrop { display: none; }
   body { margin: 0; background: #fff; }
   .app-shell { display: block; padding: 0; }
   .app-shell > :not(.trip-print) { display: none !important; }

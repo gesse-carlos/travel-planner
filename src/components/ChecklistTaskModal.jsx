@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import Dialog, { DialogActions, DialogError } from './Dialog.jsx';
+import Dialog, { DialogActions, DialogError } from '../shared/ui/Dialog.jsx';
 
 export default function ChecklistTaskModal({ onClose, onSave, initialText = '', editing = false }) {
   const [text, setText] = useState(initialText);

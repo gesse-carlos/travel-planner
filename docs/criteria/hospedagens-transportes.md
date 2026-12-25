@@ -1,7 +1,7 @@
 # Hospedagens e transportes — critérios de aceite
 
 <!-- criteria-area: hospedagens-transportes -->
-<!-- criteria-scope: src/App.jsx, src/components/Field.jsx, src/components/FormModal.jsx, src/components/FlagIcon.jsx, src/components/DirectionsDetails.jsx, src/components/MovementMap.jsx, src/components/RoutePointInput.jsx, src/pages/Stays.jsx, src/pages/Transport.jsx, src/pages/Itinerary.jsx, src/pages/Places.jsx, src/lib/stayDates.js, src/lib/movements.js, src/lib/googleMapsRoute.js, src/lib/routeService.js, src/data/countries.js, src/data/locationData.js, src/data/placeAliases.js -->
+<!-- criteria-scope: src/App.jsx, src/components/Field.jsx, src/shared/ui/Select.jsx, src/components/FormModal.jsx, src/components/FlagIcon.jsx, src/components/DirectionsDetails.jsx, src/components/MovementMap.jsx, src/components/RoutePointInput.jsx, src/pages/Stays.jsx, src/pages/Transport.jsx, src/pages/Itinerary.jsx, src/pages/Places.jsx, src/lib/stayDates.js, src/lib/movements.js, src/lib/googleMapsRoute.js, src/lib/routeService.js, src/data/countries.js, src/data/locationData.js, src/data/placeAliases.js -->
 
 ## Critérios
 

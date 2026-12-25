@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import Dialog, { DialogActions } from './Dialog.jsx';
+import Dialog, { DialogActions } from '../shared/ui/Dialog.jsx';
 
 const ConfirmContext = createContext(null);
 

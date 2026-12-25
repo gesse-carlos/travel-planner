@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import Icon from './Icon.jsx';
+import Icon from '../../components/Icon.jsx';
 
 const stack = [];
 const blocked = new Set();

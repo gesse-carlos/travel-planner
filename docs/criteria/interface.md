@@ -1,7 +1,7 @@
 # Navegação e apresentação — critérios de aceite
 
 <!-- criteria-area: interface -->
-<!-- criteria-scope: src/lib/routes.js, src/lib/tripIcon.js, src/data/navigation.js, src/components/NavContent.jsx, src/components/ThemeControl.jsx, src/components/Dialog.jsx, src/components/ConfirmDialog.jsx, src/components/IconPicker.jsx, src/components/TripManagerDialog.jsx, src/pages/Overview.jsx, supabase/migrations/ -->
+<!-- criteria-scope: src/lib/routes.js, src/lib/tripIcon.js, src/data/navigation.js, src/components/NavContent.jsx, src/components/ThemeControl.jsx, src/shared/ui/Dialog.jsx, src/components/ConfirmDialog.jsx, src/components/IconPicker.jsx, src/components/TripManagerDialog.jsx, src/pages/Overview.jsx, supabase/migrations/ -->
 
 ## Critérios
 

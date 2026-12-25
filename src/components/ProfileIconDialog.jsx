@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import Dialog, { DialogActions, DialogError } from './Dialog.jsx';
+import Dialog, { DialogActions, DialogError } from '../shared/ui/Dialog.jsx';
 import IconPicker, { profileIcons } from './IconPicker.jsx';
 import { PROFILE_PHOTO_MAX_SIZE } from '../lib/profilePhoto.js';
 import { describeSchemaError } from '../lib/schemaError.js';

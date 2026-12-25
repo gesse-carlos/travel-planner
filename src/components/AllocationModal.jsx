@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import Dialog, { DialogActions } from './Dialog.jsx';
+import Dialog, { DialogActions } from '../shared/ui/Dialog.jsx';
 import Icon from './Icon.jsx';
 import FlagIcon from './FlagIcon.jsx';
 import { fmtDate } from '../lib/format.js';
