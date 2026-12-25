@@ -540,6 +540,81 @@ describe('funcionalidades locais do planejador', () => {
     expect(window.location.pathname).toBe('/');
   });
 
+  it('AC-LOCAL-01 R06: exporta o texto truncado e só o substitui após confirmação explícita', async () => {
+    const user = userEvent.setup();
+    const raw = '{"trip":{"name":"Original"';
+    localStorage.setItem(STORAGE_KEY, raw);
+    let exported;
+    class DownloadURL extends URL {
+      static createObjectURL(blob) { exported = blob; return 'blob:viagem'; }
+      static revokeObjectURL() {}
+    }
+    vi.stubGlobal('URL', DownloadURL);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      render(<App />);
+      await user.click(screen.getByRole('button', { name: 'Baixar conteúdo original' }));
+      const text = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsText(exported);
+      });
+      expect(text).toBe(raw);
+      const restart = screen.getByRole('button', { name: 'Reiniciar viagem local' });
+      await user.click(restart);
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+      expect(localStorage.getItem(STORAGE_KEY)).toBe(raw);
+      await user.click(restart);
+      await user.click(screen.getByRole('button', { name: 'Reiniciar' }));
+      expect(screen.getByRole('heading', { name: 'Eurotrip 2027' })).toBeTruthy();
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).trip.name).toBe('Eurotrip 2027');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('AC-LOCAL-01 R06: protege as áreas válidas quando outra coleção está danificada', () => {
+    const raw = JSON.stringify({ trip: { name: 'Local' }, activities: [null] });
+    localStorage.setItem(STORAGE_KEY, raw);
+    render(<App />);
+    expect(screen.getByRole('alert').textContent).toContain('preservado');
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(raw);
+  });
+
+  it('AC-LOCAL-01 R06: leitura bloqueada permite tentar novamente e impede escrita automática', async () => {
+    const user = userEvent.setup();
+    const raw = JSON.stringify({ trip: { name: 'Local' } });
+    localStorage.setItem(STORAGE_KEY, raw);
+    const get = localStorage.getItem;
+    const read = vi.spyOn(localStorage, 'getItem').mockImplementation((key) => {
+      if (key === STORAGE_KEY) throw new Error('Leitura indisponível');
+      return get(key);
+    });
+    const write = vi.spyOn(localStorage, 'setItem');
+    render(<App />);
+    expect(screen.getByRole('alert').textContent).toContain('bloqueou a leitura');
+    expect(screen.queryByRole('button', { name: 'Reiniciar viagem local' })).toBeNull();
+    read.mockRestore();
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(screen.getByRole('heading', { name: 'Local' })).toBeTruthy();
+    expect(write).not.toHaveBeenCalledWith(STORAGE_KEY, expect.anything());
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(raw);
+  });
+
+  it('AC-LOCAL-01 R06: falta de espaço oferece exportação e conserva a edição em memória', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const original = localStorage.getItem(STORAGE_KEY);
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    await user.type(screen.getByLabelText('Escrever comentário'), 'Nova nota');
+    await user.click(screen.getByRole('button', { name: 'Adicionar nota' }));
+    expect(screen.getByText('Nova nota')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Baixar viagem local' })).toBeTruthy();
+    expect(screen.queryByText('Salvo neste dispositivo')).toBeNull();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(original);
+  });
+
   it('AC-LOCAL-01: carrega os dados demonstrativos e persiste alterações no dispositivo', async () => {
     const user = userEvent.setup();
     render(<App />);
