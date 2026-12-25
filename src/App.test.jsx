@@ -698,6 +698,47 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText('Paris')).toBeTruthy();
   });
 
+  it('AC-TRANSPORTE-04 AC-ORCAMENTO-05: cria despesa separada sem gravar um vínculo falso', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      budgets: [{ id: 'b1', name: 'Outra despesa', estimated: '0', currency: 'BRL' }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Transportes');
+    await user.click(screen.getByRole('button', { name: 'Adicionar trecho' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const link = dialog.getByLabelText('Vincular a custo já cadastrado');
+    const separate = within(link).getByRole('option', { name: 'Criar despesa do deslocamento separadamente' });
+    expect(separate.value).toBe('');
+    expect(link.options).toHaveLength(2);
+    await user.selectOptions(link, 'b1');
+    await user.selectOptions(link, separate);
+    await submitForm(user, { Origem: 'Londres', Destino: 'Paris', 'Valor total (se conhecido)': '100', Moeda: 'BRL' });
+    const [saved] = JSON.parse(window.localStorage.getItem(STORAGE_KEY)).transports;
+    expect(saved.linkedBudgetId).toBe('');
+    await openPage(user, 'Orçamento');
+    expect(screen.getByText('Previsto em reais').parentElement.textContent).toMatch(/R\$\s*100,00/);
+    await openPage(user, 'Visão geral');
+    expect(screen.getByText('Orçamento previsto').parentElement.textContent).toMatch(/R\$\s*100,00/);
+  });
+
+  it('AC-TRANSPORTE-04 AC-ORCAMENTO-05: recupera vínculos legados inválidos e preserva o vínculo real', async () => {
+    const movement = { from: 'A', to: 'B', includeInBudget: true, currency: 'BRL', linkedBudgetId: '[object Object]' };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      budgets: [{ id: 'b1', name: 'Trem', estimated: '10', currency: 'BRL' }],
+      transports: [{ ...movement, id: 't1', price: '60' }, { ...movement, id: 't2', price: '10', linkedBudgetId: 'b1' }],
+      localMovements: [{ ...movement, id: 'm1', priceTotal: '30', preferred: true }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    expect(screen.getByText('Orçamento previsto').parentElement.textContent).toMatch(/R\$\s*100,00/);
+    await openPage(user, 'Orçamento');
+    expect(screen.getByText('Previsto em reais').parentElement.textContent).toMatch(/R\$\s*100,00/);
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    expect(saved.transports.map(item => item.linkedBudgetId)).toEqual(['', 'b1']);
+    expect(saved.localMovements[0].linkedBudgetId).toBe('');
+  });
+
   it('AC-TRANSPORTE-08: identifica as ações dos cartões de transporte', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       transports: [{ id: 'intercity', name: 'Viagem Paris', from: 'Londres', to: 'Paris' }],
@@ -1279,7 +1320,7 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText('Distribuição completa')).toBeTruthy();
   });
 
-  it('AC-CRONO-07: bloqueia botão sem saldo e volta ao formulário ao cancelar excesso na criação', async () => {
+  it('AC-CRONO-07 AC-CRONO-02 AC-DIALOGO-01: bloqueia botão sem saldo e volta ao formulário ao cancelar excesso na criação', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       trip: { startDate: '2027-11-26', totalDays: 2 },
       stops: [{ id: 'a', name: 'A', city: 'A', country: 'uk', type: 'destination', days: 2, startDate: '2027-11-26', endDate: '2027-11-27' }],
@@ -1298,7 +1339,11 @@ describe('funcionalidades locais do planejador', () => {
     await user.click(within(form).getByRole('button', { name: 'Adicionar', exact: true }));
     allocation = screen.getByRole('dialog', { name: 'Redistribuir dias para a nova etapa' });
     expect(within(allocation).getByText(/retirar 300 dia/)).toBeTruthy();
-    await user.click(within(allocation).getByRole('button', { name: 'Cancelar' }));
+    expect(form.closest('[inert]')).toBeTruthy();
+    expect(allocation.contains(document.activeElement)).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(form.closest('[inert]')).toBeNull();
+    expect(form.contains(document.activeElement)).toBe(true);
     expect(within(form).getByLabelText('Dias alocados', { exact: false }).value).toBe('300');
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).stops).toHaveLength(1);
   });
@@ -1514,6 +1559,27 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText('Passaporte revisado')).toBeTruthy();
   });
 
+  it('AC-DIALOGO-01: editar lugar mantém o foco no formulário e Escape devolve o foco sem salvar', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Lugares e atividades');
+    const edit = screen.getAllByRole('button', { name: /^Editar / })[0];
+    await user.click(edit);
+    const dialog = screen.getByRole('dialog');
+    expect(edit.closest('[inert]')).toBeTruthy();
+    expect(document.activeElement).toBe(within(dialog).getByRole('textbox', { name: 'Nome' }));
+    const close = within(dialog).getByRole('button', { name: 'Fechar' });
+    close.focus();
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    await user.tab();
+    expect(document.activeElement).toBe(close);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(edit.closest('[inert]')).toBeNull();
+    expect(document.activeElement).toBe(edit);
+  });
+
   it('AC-DIALOGO-01: remoção de registro exige confirmação e permite cancelar', async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -1582,6 +1648,7 @@ describe('funcionalidades locais do planejador', () => {
 
     await user.click(button);
     dialog = screen.getByRole('dialog', { name: 'Adicionar tarefa' });
+    expect(panel.closest('[inert]')).toBeTruthy();
     const close = within(dialog).getByRole('button', { name: 'Fechar' });
     const submit = within(dialog).getByRole('button', { name: 'Adicionar' });
     close.focus();

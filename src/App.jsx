@@ -8,8 +8,7 @@ import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { setTimeoutAsync } from './lib/asyncTimer.js';
 import {
   getLocationSuggestions,
-  getMovementBudgetValue,
-  getPreferredMovements,
+  getMovementBudgetSummary,
   getMatchingMovements,
   getStayLocation,
   getSuggestedStay,
@@ -556,14 +555,7 @@ function AppContent() {
     item: modal?.kind === 'budget' ? modal.item : null,
   });
   const totalSpend = budgetTotals.actual;
-  const includedMovements = [
-    ...(state.transports || []).filter((item) => item.includeInBudget && !item.linkedBudgetId),
-    ...getPreferredMovements(state.localMovements || []).filter((item) => item.includeInBudget && !item.linkedBudgetId),
-  ];
-  const totalPlanned = budgetTotals.planned + includedMovements.reduce(
-    (sum, item) => sum + getMovementBudgetValue(item, 'BRL', state.trip.travelers?.length || 1),
-    0,
-  );
+  const totalPlanned = budgetTotals.planned + getMovementBudgetSummary(state, state.trip.travelers?.length || 1).total;
   const pendingPrep = state.prepTasks.filter((task) => !task.done).length;
   const pendingBookings = state.stays.filter((stay) => stay.status !== 'Reservado').length + state.reservations.filter((item) => item.status !== 'Reservado').length;
   const dateConflicts = useMemo(() => {

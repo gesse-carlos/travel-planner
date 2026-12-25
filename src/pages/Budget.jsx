@@ -3,7 +3,7 @@ import Icon from '../components/Icon.jsx';
 import Empty from '../components/Empty.jsx';
 import { currency } from '../lib/format.js';
 import { getBudgetTravelerLabel } from '../lib/budgetTravelers.js';
-import { getMovementBudgetValue, getMovementTotal, getPreferredMovements } from '../lib/movements.js';
+import { getMovementBudgetValue, getMovementTotal, getMovementBudgetSummary } from '../lib/movements.js';
 
 export const getBudgetBrlAmount = (item, field) => {
   const amountField = item.currency === 'BRL' ? field : `${field}Brl`;
@@ -26,13 +26,7 @@ export const renderBudget = ({
   budgetMemberStatus = 'ready',
 }) => {
     const { planned: plannedEntries, actual: actualBase } = getBudgetTotals(state.budgets);
-    const preferredLocalMovements = getPreferredMovements(state.localMovements || []);
-    const transportCosts = [
-      ...(state.transports || []).filter((item) => item.includeInBudget && !item.linkedBudgetId),
-      ...preferredLocalMovements.filter((item) => item.includeInBudget && !item.linkedBudgetId),
-    ];
-    const linkedTransportTotal = transportCosts.reduce((sum, item) =>
-      sum + getMovementBudgetValue(item, 'BRL', travelers), 0);
+    const { items: transportCosts, total: linkedTransportTotal } = getMovementBudgetSummary(state, travelers);
     const plannedBase = plannedEntries + linkedTransportTotal;
     return <section className="panel content-panel">
       <div className="section-top"><div><p className="eyebrow">CUSTOS DA VIAGEM</p><h2>Orçamento em reais</h2><p className="muted">Lance e acompanhe os valores em reais (BRL). Converta valores estrangeiros fora do app.</p></div><button className="button primary" onClick={() => openForm('budget')}><Icon name="plus" /> Adicionar custo</button></div>

@@ -5,6 +5,23 @@ import FormModal from './FormModal.jsx';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+it('AC-DIALOGO-01: preserva o formulário durante a gravação e permite Escape após falha', async () => {
+  const modal = { kind: 'activity', title: 'Editar lugar', fields: [{ name: 'name', label: 'Nome' }] };
+  const close = vi.fn();
+  let fail;
+  const save = () => new Promise((_, reject) => { fail = reject; });
+  render(<FormModal modal={modal} onSave={save} onClose={close} />);
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  fireEvent.mouseDown(dialog.parentElement);
+  expect(close).not.toHaveBeenCalled();
+  fail(new Error('Falha ao salvar'));
+  expect((await screen.findByRole('alert')).textContent).toBe('Falha ao salvar');
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(close).toHaveBeenCalledOnce();
+});
+
 describe('AC-TRANSPORTE-07: edição de pontos', () => {
   it('AC-HOSPEDAGEM-04 / AC-TRANSPORTE-03: atualiza cidades do deslocamento sem perder seleção ou opção personalizada', () => {
     const modal = {

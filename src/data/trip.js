@@ -43,6 +43,11 @@ export const initialState = {
   documents: [],
 };
 
+// O seletor antigo serializava a opção de despesa separada como texto de objeto.
+const normalizeMovements = (items) => Array.isArray(items)
+  ? items.map(item => item?.linkedBudgetId === '[object Object]' ? { ...item, linkedBudgetId: '' } : item)
+  : [];
+
 export const normalizeTripState = (saved = {}) => ({
   ...initialState,
   ...saved,
@@ -52,8 +57,8 @@ export const normalizeTripState = (saved = {}) => ({
   stops: normalizeStops(saved.stops, initialState.stops),
   activities: Array.isArray(saved.activities) ? saved.activities : [],
   stays: Array.isArray(saved.stays) ? saved.stays : [],
-  transports: Array.isArray(saved.transports) ? saved.transports : [],
-  localMovements: Array.isArray(saved.localMovements) ? saved.localMovements : [],
+  transports: normalizeMovements(saved.transports),
+  localMovements: normalizeMovements(saved.localMovements),
   reservations: Array.isArray(saved.reservations) ? saved.reservations : [],
   budgets: Array.isArray(saved.budgets) ? saved.budgets : [],
   prepTasks: Array.isArray(saved.prepTasks) ? saved.prepTasks : [],

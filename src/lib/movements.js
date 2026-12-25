@@ -89,6 +89,13 @@ export const getMovementBudgetValue = (movement, budgetCurrency, travelerCount =
   return Number.isFinite(budgetAmount) && budgetAmount >= 0 ? budgetAmount : 0;
 };
 
+export const getMovementBudgetSummary = ({ transports = [], localMovements = [] }, travelerCount) => {
+  const items = [...transports, ...getPreferredMovements(localMovements)]
+    .filter(item => item.includeInBudget && !item.linkedBudgetId);
+  const total = items.reduce((sum, item) => sum + getMovementBudgetValue(item, 'BRL', travelerCount), 0);
+  return { items, total };
+};
+
 export const buildGoogleMapsUrl = (from = '', to = '') => {
   const origin = String(from || '').trim();
   const destination = String(to || '').trim();

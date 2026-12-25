@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import Dialog, { DialogActions } from './Dialog.jsx';
 import Icon from './Icon.jsx';
 import { ChosenIcon, tripIcons } from './IconPicker.jsx';
 import { useConfirm } from './ConfirmDialog.jsx';
@@ -65,9 +66,7 @@ function TripManagerDialog({ trips, activeTripId, userId, inviteToken, blockedRe
     } finally { if (!activeTripDeleted) setDeletingTripId(null); }
   };
 
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <section className="modal trip-manager-modal" role="dialog" aria-modal="true" aria-labelledby="trip-manager-title">
-      <header className="modal-head"><div><p className="eyebrow">CONTA COMPARTILHADA</p><h2 id="trip-manager-title">Minhas viagens</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
+  return <Dialog titleId="trip-manager-title" title="Minhas viagens" eyebrow="CONTA COMPARTILHADA" className="trip-manager-modal" onClose={onClose}>
       <p className="muted">Trocar de viagem não remove seu acesso nem altera os dados. Só o proprietário pode excluir uma viagem.</p>
       {tripIconError && <p className="auth-error" role="status">{tripIconError}</p>}
       {blockedReason && <div className="alert warning trip-manager-warning" role="status"><Icon name="info" /><span>{blockedReason} Troca, criação e aceite de convite aguardam a sincronização; apagar outra viagem não altera esta edição.</span></div>}
@@ -99,9 +98,8 @@ function TripManagerDialog({ trips, activeTripId, userId, inviteToken, blockedRe
         </form>
       </div>
       {(actionError || message) && <p className={actionError ? 'auth-error' : 'auth-message'} role={actionError ? 'alert' : 'status'}>{actionError || message}</p>}
-      <div className="modal-actions"><button className="button secondary" onClick={onClose}>Fechar</button></div>
-    </section>
-  </div>;
+      <DialogActions onClose={onClose} />
+  </Dialog>;
 }
 
 export default TripManagerDialog;

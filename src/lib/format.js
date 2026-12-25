@@ -7,11 +7,12 @@ export const addDays = (date, count) => {
   const result = new Date(Date.UTC(year, month - 1, day + count));
   return `${result.getUTCFullYear()}-${String(result.getUTCMonth() + 1).padStart(2, '0')}-${String(result.getUTCDate()).padStart(2, '0')}`;
 };
-export const dayDiff = (first, last) => {
+export const dayOffset = (first, last) => {
   const [firstYear, firstMonth, firstDay] = first.split('-').map(Number);
   const [lastYear, lastMonth, lastDay] = last.split('-').map(Number);
-  return (Date.UTC(lastYear, lastMonth - 1, lastDay) - Date.UTC(firstYear, firstMonth - 1, firstDay)) / 86400000 + 1;
+  return (Date.UTC(lastYear, lastMonth - 1, lastDay) - Date.UTC(firstYear, firstMonth - 1, firstDay)) / 86400000;
 };
+export const dayDiff = (first, last) => dayOffset(first, last) + 1;
 export const stableStringify = (value) => {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
   if (value && typeof value === 'object') {
