@@ -90,6 +90,18 @@ describe('gestão de várias viagens', () => {
     vi.unstubAllGlobals();
   });
 
+  it('AC-VIAJANTES-01, AC-NAV-01: visão geral e orçamento compartilham uma consulta de participantes', async () => {
+    const user = userEvent.setup();
+    supabaseMock.rpc.mockResolvedValue({ data: [{ user_id: 'user-1', display_name: 'Ana' }], error: null });
+    render(<App />);
+    await screen.findByRole('button', { name: '1 viajante' });
+    await user.click(screen.getByRole('button', { name: 'Orçamento' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar custo' }));
+    expect(screen.getByRole('option', { name: 'Ana' })).toBeTruthy();
+    const queries = supabaseMock.rpc.mock.calls.filter(([name]) => name === 'get_trip_participants');
+    expect(queries).toHaveLength(1);
+  });
+
   const openActivity = async () => {
     const user = userEvent.setup();
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
