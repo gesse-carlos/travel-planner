@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Dialog, { DialogActions, DialogError } from '../shared/ui/Dialog.jsx';
+import Icon from './Icon.jsx';
 import { supabase } from '../lib/supabase.js';
 
 function InviteDialog({ tripId, onClose }) {
@@ -41,7 +42,7 @@ function InviteDialog({ tripId, onClose }) {
         <label className="field"><span>Email da pessoa convidada</span><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
         <button className="button primary" type="submit" disabled={busy}>{busy ? 'Criando link...' : 'Criar convite'}</button>
       </form>
-      <DialogError>{error}</DialogError>
+      <DialogError>{error && <><Icon name="info" size={16} /> {error}</>}</DialogError>
       {message && <p className="auth-message" role="status">{message}</p>}
       {inviteUrl && <label className="field invite-link-field"><span>Link do convite · expira {expiresAt}</span><textarea rows={3} readOnly value={inviteUrl} onFocus={(event) => event.target.select()} /></label>}
       <DialogActions onClose={onClose} />
