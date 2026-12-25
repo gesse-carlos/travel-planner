@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { signIn, signUp } from '../features/account/services/auth.js';
 
 export default function AuthPanel({ supabase, inviteToken, onGuest }) {
   const [mode, setMode] = useState('login');
@@ -15,20 +16,14 @@ export default function AuthPanel({ supabase, inviteToken, onGuest }) {
     setMessage('');
     try {
       if (mode === 'signup') {
-        const { data, error: authError } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: { emailRedirectTo: window.location.href },
-        });
-        if (authError) throw authError;
-        if (!data.session) {
+        const session = await signUp(email, password, window.location.href, supabase);
+        if (!session) {
           setMessage('Conta criada. Confirme seu email para entrar e, se recebeu um convite, abra novamente o link depois da confirmação.');
         } else {
           setMessage('Conta criada e conectada.');
         }
       } else {
-        const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-        if (authError) throw authError;
+        await signIn(email, password, supabase);
       }
     } catch (authError) {
       setError(authError.message || 'Não foi possível autenticar. Verifique os dados e tente novamente.');

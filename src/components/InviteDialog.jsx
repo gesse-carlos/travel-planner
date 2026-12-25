@@ -1,6 +1,6 @@
+import { createTripInvite } from '../features/collaboration/services/invitations.js';
 import React, { useState } from 'react';
 import Icon from './Icon.jsx';
-import { supabase } from '../lib/supabase.js';
 
 function InviteDialog({ tripId, onClose }) {
   const [email, setEmail] = useState('');
@@ -17,8 +17,7 @@ function InviteDialog({ tripId, onClose }) {
     setMessage('');
     setInviteUrl('');
     try {
-      const { data, error: inviteError } = await supabase.rpc('create_trip_invite', { p_trip_id: tripId, p_email: email.trim() });
-      if (inviteError) throw inviteError;
+      const data = await createTripInvite(tripId, email);
       const url = new URL(window.location.href);
       url.searchParams.set('invite', data.token);
       url.hash = '';
