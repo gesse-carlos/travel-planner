@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
+import { activeTripKey, LEGACY_ACTIVE_TRIP_KEY, LEGACY_PENDING_SYNC_KEY, LOCAL_TRIP_KEY, pendingSyncKey } from './trip/storage/storageKeys.js';
 
 const supabaseMock = vi.hoisted(() => ({
-  auth: { onAuthStateChange: vi.fn(), getSession: vi.fn() },
+  auth: { onAuthStateChange: vi.fn(), getSession: vi.fn(), signOut: vi.fn() },
   from: vi.fn(),
   channel: vi.fn(),
   removeChannel: vi.fn(),
@@ -17,7 +18,7 @@ vi.mock('./lib/supabase.js', () => ({
   supabase: supabaseMock,
 }));
 
-const ACTIVE_TRIP_KEY = 'rota-trip-planner-active-trip-v1';
+const ACTIVE_TRIP_KEY = activeTripKey('user-1');
 const session = { user: { id: 'user-1', email: 'owner@example.test' } };
 const trips = [
   {
@@ -64,6 +65,8 @@ describe('gestão de várias viagens', () => {
     window.history.replaceState({}, '', '/');
     vi.clearAllMocks();
 
+    supabaseMock.rpc.mockReset().mockResolvedValue({ data: [], error: null });
+    supabaseMock.auth.signOut.mockReset().mockResolvedValue({ error: null });
     supabaseMock.auth.onAuthStateChange.mockReturnValue({
       data: { subscription: { unsubscribe: vi.fn() } },
     });
@@ -87,6 +90,172 @@ describe('gestão de várias viagens', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const local = JSON.stringify({ trip: { name: 'Local' } });
+  const otherSession = { user: { id: 'user-2', email: 'member@example.test' } };
+  const authEvent = (event, next) => act(() => supabaseMock.auth.onAuthStateChange.mock.calls[0][0](event, next));
+  const logout = async (user) => {
+    await user.click(await screen.findByRole('button', { name: 'Sair da conta' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sair' }));
+  };
+  const comment = async (user, text) => {
+    await user.type(screen.getByLabelText('Escrever comentário'), text);
+    await user.click(screen.getByRole('button', { name: 'Adicionar nota' }));
+  };
+
+  it('AC-CLOUD-01 AC-CLOUD-03 R01: saída externa preserva o local e encerra os diálogos e edições da sessão', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(LOCAL_TRIP_KEY, local);
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Alpha' });
+    await comment(user, 'Privado');
+    await openTripManager(user);
+    authEvent('SIGNED_OUT', null);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(localStorage.getItem(LOCAL_TRIP_KEY)).toBe(local);
+    await user.click(screen.getByRole('button', { name: /Continuar sem conta/ }));
+    expect(screen.getByRole('heading', { name: 'Local' })).toBeTruthy();
+    expect(screen.queryByText('Privado')).toBeNull();
+    expect(JSON.parse(localStorage.getItem(pendingSyncKey('user-1', 'trip-alpha'))).state.comments[0].text).toBe('Privado');
+    expect(supabaseMock.rpc.mock.calls.some(([name]) => name === 'save_shared_trip')).toBe(false);
+  });
+
+  it('AC-CLOUD-03 R01: SIGNED_OUT prevalece sobre consultas e eventos iniciais atrasados', async () => {
+    const initial = Promise.withResolvers();
+    supabaseMock.auth.getSession.mockReturnValueOnce(initial.promise);
+    render(<App />);
+    authEvent('SIGNED_OUT', null);
+    authEvent('INITIAL_SESSION', session);
+    await act(async () => initial.resolve({ data: { session } }));
+    expect(screen.getByRole('heading', { name: 'Entre na sua conta' })).toBeTruthy();
+    expect(localStorage.getItem(LOCAL_TRIP_KEY)).toBeNull();
+    expect(supabaseMock.from).not.toHaveBeenCalled();
+  });
+
+  it('AC-CLOUD-03 R02: aguarda a saída e, em erro, envia apenas o documento e a versão da viagem aberta', async () => {
+    const user = userEvent.setup();
+    const exit = Promise.withResolvers();
+    supabaseMock.auth.signOut.mockReturnValueOnce(exit.promise);
+    supabaseMock.rpc.mockImplementation(async (name) => ({ data: name === 'save_shared_trip' ? { version: 2 } : [] }));
+    localStorage.setItem(LOCAL_TRIP_KEY, local);
+    render(<App />);
+    await logout(user);
+    expect(screen.queryByLabelText('Escrever comentário')).toBeNull();
+    await act(async () => exit.resolve({ error: new Error('Erro ao sair') }));
+    expect(await screen.findByText('Erro ao sair')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Alpha' })).toBeTruthy();
+    await comment(user, 'Nota');
+    await waitFor(() => expect(supabaseMock.rpc).toHaveBeenCalledWith('save_shared_trip', expect.objectContaining({
+      p_trip_id: 'trip-alpha',
+      p_expected_version: 1,
+      p_state: expect.objectContaining({
+        trip: expect.objectContaining({ name: 'Alpha' }),
+        comments: [expect.objectContaining({ text: 'Nota', authorId: 'user-1' })],
+      }),
+    })), { timeout: 2000 });
+    expect(localStorage.getItem(LOCAL_TRIP_KEY)).toBe(local);
+  });
+
+  it('AC-CLOUD-03 R02: saída rejeitada mantém a edição e nova tentativa bem-sucedida encerra a sessão', async () => {
+    const user = userEvent.setup();
+    supabaseMock.auth.signOut.mockRejectedValueOnce(new Error('Sem conexão'));
+    localStorage.setItem(LOCAL_TRIP_KEY, local);
+    render(<App />);
+    await logout(user);
+    expect(await screen.findByText('Sem conexão')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Alpha' })).toBeTruthy();
+    await logout(user);
+    expect(await screen.findByRole('heading', { name: 'Entre na sua conta' })).toBeTruthy();
+    expect(localStorage.getItem(LOCAL_TRIP_KEY)).toBe(local);
+    authEvent('SIGNED_IN', session);
+    expect(await screen.findByRole('heading', { name: 'Alpha' })).toBeTruthy();
+    expect(localStorage.getItem(LOCAL_TRIP_KEY)).toBe(local);
+  });
+
+  it('AC-CLOUD-03 R02: uma saída anterior confirmada com atraso não encerra a sessão seguinte', async () => {
+    const exit = Promise.withResolvers();
+    supabaseMock.auth.signOut.mockReturnValueOnce(exit.promise);
+    localStorage.setItem(activeTripKey('user-2'), 'trip-beta');
+    render(<App />);
+    await logout(userEvent.setup());
+    authEvent('SIGNED_IN', otherSession);
+    await screen.findByRole('heading', { name: 'Beta' });
+    await act(async () => exit.resolve({ error: null }));
+    expect(screen.getByRole('heading', { name: 'Beta' })).toBeTruthy();
+    expect(localStorage.getItem(ACTIVE_TRIP_KEY)).toBe('trip-alpha');
+    expect(localStorage.getItem(activeTripKey('user-2'))).toBe('trip-beta');
+  });
+
+  it('AC-GESTAO-02 R05: uma confirmação de Alpha não remove pendências de Beta nem de outra conta', async () => {
+    const user = userEvent.setup();
+    const beta = pendingSyncKey('user-1', 'trip-beta');
+    const otherAlpha = pendingSyncKey('user-2', 'trip-alpha');
+    const backup = (userId, tripId) => JSON.stringify({ userId, tripId, baseVersion: 1, state: { trip: { name: 'Pendente' } } });
+    localStorage.setItem(beta, backup('user-1', 'trip-beta'));
+    localStorage.setItem(otherAlpha, backup('user-2', 'trip-alpha'));
+    supabaseMock.rpc.mockImplementation(async (name) => ({ data: name === 'save_shared_trip' ? { version: 3 } : [] }));
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Alpha' });
+    const update = supabaseMock.channel.mock.results[0].value.on.mock.calls[0][2];
+    act(() => update({ new: { ...trips[0], version: 2 } }));
+    await comment(user, 'Nota');
+    const alpha = pendingSyncKey('user-1', 'trip-alpha');
+    expect(JSON.parse(localStorage.getItem(alpha))).toMatchObject({ userId: 'user-1', tripId: 'trip-alpha', baseVersion: 2 });
+    await waitFor(() => expect(localStorage.getItem(alpha)).toBeNull(), { timeout: 2000 });
+    expect(localStorage.getItem(beta)).toBe(backup('user-1', 'trip-beta'));
+    expect(localStorage.getItem(otherAlpha)).toBe(backup('user-2', 'trip-alpha'));
+  });
+
+  it('AC-GESTAO-02 R05: troca de conta na mesma viagem invalida a RPC e o canal anteriores', async () => {
+    const user = userEvent.setup();
+    const save = Promise.withResolvers();
+    supabaseMock.rpc.mockImplementation((name) => name === 'save_shared_trip' ? save.promise : Promise.resolve({ data: [] }));
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Alpha' });
+    const update = supabaseMock.channel.mock.results[0].value.on.mock.calls[0][2];
+    await comment(user, 'Só da primeira conta');
+    await waitFor(() => expect(supabaseMock.rpc.mock.calls.some(([name]) => name === 'save_shared_trip')).toBe(true), { timeout: 2000 });
+    const key = pendingSyncKey('user-1', 'trip-alpha');
+    const original = localStorage.getItem(key);
+    expect(original).toContain('Só da primeira conta');
+    authEvent('SIGNED_IN', otherSession);
+    await screen.findByText('member@example.test');
+    act(() => update({ new: { ...trips[0], version: 2, state: { trip: { name: 'Antiga' } } } }));
+    await act(async () => save.resolve({ data: { version: 2 } }));
+    expect(screen.getByRole('heading', { name: 'Alpha' })).toBeTruthy();
+    expect(screen.queryByText('Só da primeira conta')).toBeNull();
+    expect(localStorage.getItem(key)).toBe(original);
+    await comment(user, 'Só da segunda conta');
+    expect(JSON.parse(localStorage.getItem(pendingSyncKey('user-2', 'trip-alpha'))).state.comments)
+      .toEqual([expect.objectContaining({ authorId: 'user-2', text: 'Só da segunda conta' })]);
+  });
+
+  it('AC-GESTAO-02 R05: seleção antiga acessível permite baixar a pendência sem atribuí-la à nova conta', async () => {
+    localStorage.removeItem(ACTIVE_TRIP_KEY);
+    localStorage.setItem(LEGACY_ACTIVE_TRIP_KEY, 'trip-beta');
+    const legacy = JSON.stringify({ tripId: 'trip-beta', baseVersion: 1, state: { trip: { name: 'Antiga' } } });
+    localStorage.setItem(LEGACY_PENDING_SYNC_KEY, legacy);
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Beta' });
+    expect(screen.getByRole('button', { name: 'Baixar cópia antiga' })).toBeTruthy();
+    expect(localStorage.getItem(ACTIVE_TRIP_KEY)).toBe('trip-beta');
+    expect(localStorage.getItem(LEGACY_PENDING_SYNC_KEY)).toBe(legacy);
+    expect(localStorage.getItem(pendingSyncKey('user-1', 'trip-beta'))).toBeNull();
+    expect(supabaseMock.rpc.mock.calls.some(([name]) => name === 'save_shared_trip')).toBe(false);
+  });
+
+  it('AC-CLOUD-01 AC-LOCAL-01 R06: recusa importar cópia inválida sem substituí-la pelo documento compartilhado', async () => {
+    localStorage.setItem(LOCAL_TRIP_KEY, '{');
+    const user = userEvent.setup();
+    render(<App />);
+    const dialog = within(await openTripManager(user));
+    await user.click(dialog.getByRole('checkbox', { name: /Importar minha cópia local/ }));
+    await user.click(dialog.getByRole('button', { name: 'Criar viagem compartilhada' }));
+    expect(await dialog.findByText(/Não foi possível importar/)).toBeTruthy();
+    expect(supabaseMock.rpc.mock.calls.some(([name]) => name === 'create_shared_trip')).toBe(false);
+    expect(localStorage.getItem(LOCAL_TRIP_KEY)).toBe('{');
   });
 
   it('AC-HIST-01: atualização remota mantém notificação e mostra o autor e resumo recebidos', async () => {

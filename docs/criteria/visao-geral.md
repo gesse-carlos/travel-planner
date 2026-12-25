@@ -1,7 +1,7 @@
 # Dados locais e visão geral — critérios de aceite
 
 <!-- criteria-area: visao-geral -->
-<!-- criteria-scope: src/pages/Overview.jsx, src/lib/dashboard.js -->
+<!-- criteria-scope: src/pages/Overview.jsx, src/lib/dashboard.js, src/components/LocalTripRecovery.jsx, src/trip/storage/localTripStorage.js, src/trip/storage/downloadJson.js -->
 
 ## Critérios
 
@@ -9,7 +9,7 @@
 
 Sem sessão compartilhada ativa, o estado do planejador é salvo no `localStorage` deste navegador. O primeiro uso mostra uma viagem e tarefas/atividades demonstrativas. A visão geral resume datas, dias, etapas, países, hospedagens, orçamento, próximos registros e pendências. Comentários são anotações simples e locais; no modo compartilhado ficam no estado JSON da viagem, sem autoria individual ou conversa em tempo real própria.
 
-- **AC-LOCAL-01 — Persistência local:** alterações feitas sem conta aparecem novamente no mesmo navegador; os dados iniciais demonstrativos são identificáveis pelo conteúdo de exemplo. **Automatizado:** `src/App.test.jsx`.
+- **AC-LOCAL-01 — Persistência local.** Alterações sem conta reaparecem neste navegador. Somente a ausência de dados inicia automaticamente a demonstração. Uma leitura bloqueada permite tentar de novo sem gravar. Se o conteúdo for inválido, preservar o original para download e exigir confirmação antes de reiniciar. Em falha de gravação, sinalizar o erro e permitir baixar a edição em memória. **Automatizado** em `src/App.test.jsx` e `src/TripManager.test.jsx`.
 - **AC-VISAO-01 — Resumo e comentários:** a visão geral deriva seus totais e próximos itens dos registros; comentário vazio não é incluído e uma anotação adicionada pode ser removida. **Automatizado:** `src/App.test.jsx` cobre adicionar/remover comentário. Dias atribuídos e a barra de dias por etapa não contam bate-voltas nem voos/transportes, que aparecem na lista como "bate-volta" e "voo" (AC-CRONO-11 e AC-CRONO-12).
 - **AC-VISAO-04 — Totais do orçamento:** os resumos na visão geral usam reais (BRL), inclusive quando a viagem mantém uma referência monetária legada diferente; custos de deslocamento seguem as mesmas regras de inclusão e vínculo da página de orçamento. **Automatizado:** `src/App.test.jsx`.
 - **AC-VISAO-02 — Identidade da viagem:** o ícone vetorial ou personalizado da viagem ativa aparece na visão geral e na navegação; a imagem de viagens compartilhadas é assinada e sincronizada para membros autorizados, enquanto viagens locais e antigas preservam o ícone/fallback existente. **Automatizado:** `src/IconsIntegration.test.jsx`; **integração local:** `tests/integration/shared-trips.test.js`.
@@ -18,9 +18,10 @@ Sem sessão compartilhada ativa, o estado do planejador é salvo no `localStorag
 
 ## Matriz de rastreabilidade
 
-| Crit?rio | Teste automatizado |
+| Critério | Teste automatizado |
 |---|---|
-| AC-LOCAL-01, AC-VISAO-01 | `src/App.test.jsx` |
+| AC-LOCAL-01 | `src/App.test.jsx`, `src/TripManager.test.jsx` |
+| AC-VISAO-01 | `src/App.test.jsx` |
 | AC-VISAO-04 | `src/App.test.jsx` |
 | AC-VISAO-01 | `src/lib/dashboard.test.js` |
 | AC-VISAO-02 | `src/IconsIntegration.test.jsx`; `tests/integration/shared-trips.test.js` |
