@@ -1,108 +1,64 @@
-# Contexto do projeto para agentes
+# Rota — guia para agentes
 
-Este arquivo é a entrada curta para agentes que precisam entender e continuar o
-Rota sem depender de um modelo ou plataforma específicos. `AGENTS.md` é um
-formato amplamente reconhecido, mas nem toda ferramenta o carrega
-automaticamente. Ao iniciar em outro agente, peça que leia este arquivo e as
-referências relevantes abaixo. Os detalhes completos devem permanecer nas
-respectivas fontes do repositório, não duplicados aqui.
+O Rota é um planejador de viagens em português brasileiro. Usa React 18, Vite 6,
+CSS, History API e Supabase opcional. Sem conta, os dados ficam no navegador.
+Os dados iniciais são demonstrativos.
 
-## Projeto
+## Como retomar uma tarefa
 
-Rota é um planejador responsivo de viagens em português brasileiro, feito com
-React 18, Vite 6, CSS, `@supabase/supabase-js` e History API. Leaflet e
-`iso-3166-1` apoiam mapas e dados geográficos. Pode funcionar localmente, sem
-conta, ou usar Supabase para contas e viagens compartilhadas. O produto cobre
-visão geral, cronograma, roteiro e lugares, hospedagens, transportes, reservas,
-orçamento, checklists, documentos/notas e impressão para PDF pelo navegador.
-Os dados iniciais são
-demonstrativos; não representam preços ou reservas verificados.
+1. Para a refatoração, confira [progresso](docs/refactoring/progress.md) e
+   a etapa relevante do [plano](docs/refactoring/roadmap.md). Confira o estado
+   da branch com `git status` e o diff com a base `main`.
+2. Localize a área em [Funcionalidades](FUNCIONALIDADES.md). Leia o critério,
+   a matriz de testes e os arquivos relacionados em `criteria-scope`. Busque
+   pelo ID do critério ou símbolo antes de carregar arquivos grandes.
+3. Consulte a [visão da arquitetura](docs/architecture/overview.md) para localizar
+   responsabilidades e as [convenções](docs/architecture/conventions.md) ao extrair
+   código. Para sessão ou gravação, leia o [contrato de estado](docs/architecture/state-management.md).
+   Registre escolhas duradouras nas [decisões](docs/architecture/decisions.md).
 
-`src/main.jsx` inicializa a aplicação. `src/App.jsx` coordena estado, telas,
-navegação, persistência e sincronização. Telas ficam em `src/pages/`,
-componentes reutilizáveis em `src/components/`, dados iniciais e de navegação
-em `src/data/`, regras e integrações em `src/lib/`, estilos em `src/assets/`,
-e a função HTTP de rotas em `api/route-service.js`. A navegação usa caminhos
-do navegador; o fallback da SPA está em `vercel.json`.
+Prefira os trechos diretamente envolvidos. [PROGRESS.md](PROGRESS.md) é um
+histórico geral. Reserve sua leitura para investigar uma decisão passada.
+Ao concluir uma etapa, atualize o progresso da refatoração com evidências e pendências.
 
-## Fluxos e dados
+## Limites da arquitetura
 
-- Sem Supabase configurado, o planejamento permanece neste navegador (`localStorage`).
-- No modo compartilhado, Supabase Auth identifica a pessoa; Postgres, RLS e
-  funções RPC controlam viagens, membros, convites e gravações. O estado de
-  planejamento é um documento JSONB versionado por viagem. Conflitos de versão
-  preservam a edição local para uma escolha explícita; Supabase Realtime
-  transmite atualizações compartilhadas.
-- Migrations versionadas em `supabase/migrations/` definem o schema e políticas.
-  Elas são aplicadas automaticamente apenas ao Supabase local iniciado para
-  desenvolvimento/testes; merge ou deploy da aplicação não aplica migrations
-  remotas.
-- A busca de lugares e o cálculo de caminhadas passam por
-  `api/route-service.js`; dependem de sessão Supabase e de `ORS_API_KEY`
-  configurada somente no servidor. Consulte o README para limites, serviços
-  externos e privacidade.
+- `src/main.jsx` inicia a aplicação. `src/App.jsx` ainda concentra navegação,
+  estado, persistência e telas. Extraia por fluxo, com ações nomeadas, regras
+  puras e serviços para efeitos externos. Preserve o visual e a compatibilidade.
+- Mantenha a cópia local separada de cada conta e viagem. Importar é uma ação
+  explícita. Preserve rascunhos, controle de versão da RPC, RLS e Realtime.
+- O catálogo de cidades é local. `api/maps-link.js` expande links curtos do
+  Google Maps. O preenchimento manual funciona mesmo sem a função Vercel.
 
-## Setup e validação
+## Desenvolvimento e validação
 
-Requisitos documentados: Node.js 22+ e npm. Na raiz do projeto:
+Use Node.js 22+ e npm. Veja o [README](README.md) para configuração,
+`.env.example`, privacidade e testes de integração.
 
-```powershell
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-Variáveis locais de exemplo estão em `.env.example`; consulte o README para
-configuração segura. Não registre arquivos de ambiente locais nem exponha
-credenciais privilegiadas. A chave ORS é exclusivamente de servidor e nunca
-deve usar o prefixo `VITE_`.
+Para mudanças funcionais, atualize no mesmo PR os critérios das áreas afetadas,
+o `criteria-scope` e a matriz. Preserve IDs ou crie novos. Inclua cada ID
+alterado no nome de um teste novo ou modificado. Para código compartilhado,
+atualize ao menos uma área relevante. Use `main` como base de cada PR.
 
-Comandos de validação:
-
-```powershell
+```sh
 npm test
 npm run build
 npm run check:criteria -- origin/main
 ```
 
-O check de critérios exige a referência Git `origin/main` atualizada. Os testes
-de integração (`npm run test:integration` e `npx supabase test db`) requerem
-Docker e Supabase CLI local; use somente a instância local descartável e siga
-o procedimento do README. Não aponte testes para banco remoto. CI também executa
-integração contra Supabase local.
+O verificador compara commits até `HEAD`. Execute após o commit com a referência
+`origin/main` atualizada. A CI também executa `npm run test:integration` e
+`npx supabase test db` em Supabase local descartável com Docker e Supabase CLI.
+Nunca aponte testes para serviços remotos.
 
-## Critérios e convenções de mudança
-
-Antes de alterar comportamento, localize a área correspondente no índice
-[`FUNCIONALIDADES.md`](FUNCIONALIDADES.md) e leia seu documento em
-[`docs/criteria/`](docs/criteria/). Atualize os critérios e a matriz de testes
-na mesma mudança, mantenha IDs estáveis (ou crie novos) e inclua o ID no nome
-do teste relacionado. Se adicionar um arquivo funcional à área, atualize seu
-`criteria-scope`. Mudanças compartilhadas devem atualizar pelo menos um
-documento de área relevante. O check de critérios valida esses vínculos; não
-trate uma falha como mero detalhe documental.
-
-Para migrations, leia [`MIGRATIONS.md`](MIGRATIONS.md) e as instruções do README.
-Crie uma nova versão única; não reescreva migrations já distribuídas nem
-presuma que o estado do banco remoto corresponde ao Git. Não acesse ou altere
-bancos remotos sem pedido e autorização explícitos. Ao não conseguir verificar
-um detalhe, declare a incerteza em vez de inferi-lo.
-
-## Referências canônicas
-
-- [`README.md`](README.md): instalação, funcionalidades, configuração, dados,
-  integrações externas, Supabase e testes.
-- [`FUNCIONALIDADES.md`](FUNCIONALIDADES.md): índice de critérios de aceite e
-  limites do produto; links por área para `docs/criteria/`.
-- [`MIGRATIONS.md`](MIGRATIONS.md): inventário, evidências e reconciliação segura
-  de migrations; não representa estado remoto verificado.
-- [`PROGRESS.md`](PROGRESS.md): histórico/checkpoints, não fonte autoritativa
-  para estado atual de branches, PRs ou serviços.
-- [`.github/copilot-instructions.md`](.github/copilot-instructions.md):
-  instrução adicional específica do repositório para Copilot, inclusive base
-  `main` para PRs; não substitui este contexto nos demais agentes.
-
-Mantenha este guia como índice conciso: altere-o quando arquitetura, setup,
-fluxos ou referências principais mudarem; atualize detalhes na fonte canônica
-correspondente. Revise links relativos e execute os comandos de validação
-pertinentes após mudanças. Não inclua segredos, dados de usuário ou estado de
-infraestrutura que não tenha sido confirmado.
+Não exponha credenciais, tokens ou dados pessoais. Consulte o
+[inventário de migrations](MIGRATIONS.md) antes de alterar o banco. Use uma
+versão nova e única, preserve as já distribuídas e confirme o ambiente.
+Merge e deploy não aplicam SQL remoto. Acesso ou mudanças em banco remoto
+exigem pedido e autorização explícitos. Registre o que não pôde verificar.
