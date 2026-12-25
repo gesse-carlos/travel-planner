@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function useSession(supabase) {
+  const mounted = useRef(true);
   const current = useRef({ scopeId: 0, userId: null });
   const [session, setSession] = useState({ authReady: !supabase, authSession: null, scopeId: 0 });
   const [guestMode, setGuestMode] = useState(false);
@@ -17,6 +18,7 @@ export function useSession(supabase) {
 
   useEffect(() => {
     if (!supabase) return undefined;
+    mounted.current = true;
     let active = true;
     let receivedEvent = false;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, next) => {
@@ -35,11 +37,12 @@ export function useSession(supabase) {
     load();
     return () => {
       active = false;
+      mounted.current = false;
       subscription.unsubscribe();
     };
   }, [supabase, applySession]);
 
-  const isCurrentSession = useCallback(() => current.current.scopeId === session.scopeId, [session.scopeId]);
+  const isCurrentSession = useCallback(() => mounted.current && current.current.scopeId === session.scopeId, [session.scopeId]);
   const signOut = async () => {
     if (!isCurrentSession()) return;
     const { error } = await supabase.auth.signOut();

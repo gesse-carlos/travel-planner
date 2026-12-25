@@ -265,9 +265,10 @@ function AppContent({ session, localTrip }) {
   }, [authSession?.user?.id, cloudReady, cloudTrips, cloudVersion]);
 
   const saveProfileIcon = async ({ icon, photo, useExistingPhoto, displayName }) => {
-    const userId = authSession.user.id;
     const photoPath = photo ? await uploadProfilePhoto(supabase, userId, photo) : useExistingPhoto ? profileIconsByUser[userId]?.photoPath : null;
+    if (!isCurrentSession()) return;
     const { error } = await supabase.from('user_profiles').upsert({ user_id: userId, icon: photoPath ? null : icon || null, photo_path: photoPath || null, display_name: displayName || null });
+    if (!isCurrentSession()) return;
     if (error) {
       if (photo) {
         const { error: cleanupError } = await supabase.storage.from(PROFILE_PHOTO_BUCKET).remove([photoPath]);
@@ -409,7 +410,6 @@ function AppContent({ session, localTrip }) {
       versionRef.current = incomingVersion;
       setCloudVersion(incomingVersion);
       setLocalState(normalizeTripState(incoming.state));
-      removePendingSync(userId, cloudTripId);
       setNotice('Viagem atualizada');
     };
     const channel = supabase.channel(`shared-trip-${cloudTripId}`)
@@ -605,10 +605,10 @@ function AppContent({ session, localTrip }) {
     const { data, error } = await supabase.rpc('create_shared_trip', { p_name: name.trim(), p_state: sharedState });
     if (!isCurrentSession() || tripIdRef.current !== cloudTripId) return;
     if (error) throw error;
+    writeActiveTrip(userId, data.id);
     tripIdRef.current = data.id;
     versionRef.current = Number(data.version);
     dirtyRef.current = false;
-    writeActiveTrip(userId, data.id);
     setLegacyCopy(null);
     setCloudTrips((current) => [{ ...data, owner_id: authSession.user.id }, ...current]);
     setLocalState(normalizeTripState(data.state));
@@ -691,12 +691,12 @@ function AppContent({ session, localTrip }) {
     return true;
   };
   const signOut = async () => {
-    if (dirtyRef.current || syncConflict) {
+    if (dirtyRef.current || pendingWriteRef.current || syncConflict) {
       setCloudError('Resolva ou baixe a cópia de alterações pendentes antes de sair da conta.');
       return;
     }
     if (!await confirm({ title: 'Sair da conta', confirmLabel: 'Sair', message: 'Sair da conta? As alterações salvas já estão na viagem compartilhada.' })) return;
-    if (dirtyRef.current || syncConflictRef.current) {
+    if (dirtyRef.current || pendingWriteRef.current || syncConflictRef.current) {
       setCloudError('Resolva ou baixe a cópia de alterações pendentes antes de sair da conta.');
       return;
     }
@@ -939,6 +939,7 @@ function AppContent({ session, localTrip }) {
         try {
           if (values.tripIconFile) {
             uploadedIconPath = await uploadTripIcon(supabase, cloudTripId, values.tripIconFile);
+            if (!isCurrentSession() || tripIdRef.current !== cloudTripId) return;
             nextIconPath = uploadedIconPath;
           } else {
             nextIconPath = null;
@@ -949,6 +950,7 @@ function AppContent({ session, localTrip }) {
               p_expected_version: versionRef.current,
               p_icon_path: nextIconPath,
             });
+            if (!isCurrentSession() || tripIdRef.current !== cloudTripId) return;
             if (error) throw error;
             if (data?.conflict) throw new Error('A viagem mudou. Recarregue a versão compartilhada antes de alterar o ícone.');
             versionRef.current = Number(data.version);
@@ -967,7 +969,7 @@ function AppContent({ session, localTrip }) {
             }
           }
         } catch (saveError) {
-          if (uploadedIconPath) {
+          if (isCurrentSession() && uploadedIconPath) {
             try { await removeTripIcon(supabase, uploadedIconPath); }
             catch (cleanupError) {
               throw new Error(`${describeSchemaError(saveError)} Não foi possível remover a nova imagem enviada: ${describeSchemaError(cleanupError)}`);
@@ -976,6 +978,7 @@ function AppContent({ session, localTrip }) {
           throw saveError;
         }
       }
+      if (!isCurrentSession() || tripIdRef.current !== cloudTripId) return;
       updateTrip({ name: values.name, icon: values.icon || '' });
       setModal(null);
       return;
@@ -1497,12 +1500,12 @@ function AppContent({ session, localTrip }) {
         : <div className="trip-switcher"><ChosenIcon value={{ icon: state.trip.icon, photoUrl: tripIconUrlsByTrip[cloudTripId] }} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div></div>}
       <p className="nav-caption">PLANEJAMENTO</p><NavContent page={page} onSelect={(nextPage) => { setPage(nextPage); setMobileNav(false); }} />
       <div className="sidebar-bottom">
-        <div className="local-save"><span className="save-dot" /><div><strong>{cloudReady ? 'Salvo na viagem compartilhada' : 'Salvo neste dispositivo'}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
+        <div className="local-save"><span className="save-dot" /><div><strong>{cloudReady ? 'Salvo na viagem compartilhada' : localSaveFailed ? 'Alterações não salvas' : 'Salvo neste dispositivo'}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
       </div>
     </aside>
     {mobileNav && <button className="mobile-backdrop" aria-label="Fechar menu" onClick={() => setMobileNav(false)} />}
     <main className="main-area">
-      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><nav className="breadcrumbs" aria-label="Caminho da página">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span aria-hidden="true">›</span>{page === 'overview' ? <strong className="breadcrumb-trip">{state.trip.name}</strong> : <a className="breadcrumb-trip breadcrumb-trip-link" href={getPathForPage('overview')} onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); setPage('overview'); } }}>{state.trip.name}</a>}<span aria-hidden="true">›</span><b aria-current="page">{activeNav?.label}</b></nav><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : notice || 'Salvo neste dispositivo'}</span>{cloudReady && <TripChangeHistory key={cloudTripId} supabase={supabase} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} profileRevision={historyProfileRevision} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
+      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><nav className="breadcrumbs" aria-label="Caminho da página">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span aria-hidden="true">›</span>{page === 'overview' ? <strong className="breadcrumb-trip">{state.trip.name}</strong> : <a className="breadcrumb-trip breadcrumb-trip-link" href={getPathForPage('overview')} onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); setPage('overview'); } }}>{state.trip.name}</a>}<span aria-hidden="true">›</span><b aria-current="page">{activeNav?.label}</b></nav><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : localSaveFailed ? 'Alterações não salvas' : notice || 'Salvo neste dispositivo'}</span>{cloudReady && <TripChangeHistory key={cloudTripId} supabase={supabase} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} profileRevision={historyProfileRevision} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
       <div className="page-content">
         {localSaveFailed && <div className="alert warning cloud-alert" role="alert">
           <p>Não foi possível salvar neste dispositivo. Baixe a viagem antes de sair.</p>
