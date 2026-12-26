@@ -93,6 +93,70 @@ describe('gestão de várias viagens', () => {
     vi.unstubAllGlobals();
   });
 
+  it('AC-VIAJANTES-01, AC-NAV-01: visão geral e orçamento compartilham uma consulta de participantes', async () => {
+    const user = userEvent.setup();
+    supabaseMock.rpc.mockResolvedValue({ data: [{ user_id: 'user-1', display_name: 'Ana' }], error: null });
+    render(<App />);
+    await screen.findByRole('button', { name: '1 viajante' });
+    await user.click(screen.getByRole('button', { name: 'Orçamento' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar custo' }));
+    expect(screen.getByRole('option', { name: 'Ana' })).toBeTruthy();
+    const queries = supabaseMock.rpc.mock.calls.filter(([name]) => name === 'get_trip_participants');
+    expect(queries).toHaveLength(1);
+  });
+
+  const openActivity = async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, '', '/lugares');
+    let send;
+    supabaseMock.channel.mockImplementation(() => {
+      const channel = {
+        on: (_event, _filter, callback) => { send = callback; return channel; },
+        subscribe: () => channel,
+      };
+      return channel;
+    });
+    supabaseMock.rpc.mockImplementation(async (name) =>
+      ({ data: name === 'save_shared_trip' ? { version: 4, conflict: false } : [] }));
+    const activity = { ...trips[0].state.activities[0], city: 'Roma', notes: 'Original' };
+    const receive = (version, activities) => act(() => {
+      send({ new: { ...trips[0], version, state: { ...trips[0].state, activities } } });
+    });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Lugar Alpha' });
+    receive(2, [activity]);
+    await user.click(screen.getByRole('button', { name: 'Editar Lugar Alpha' }));
+    const editor = within(screen.getByRole('dialog'));
+    const input = editor.getByLabelText(/Nome/);
+    await user.type(input, ' editado');
+    return { activity, receive, editor, input, save: () => user.click(editor.getByText('Salvar alterações')) };
+  };
+
+  it('AC-CLOUD-05: editar o nome mantém a nota recebida pelo Realtime com o formulário aberto', async () => {
+    const { activity, receive, save } = await openActivity();
+    receive(3, [{ ...activity, notes: 'Outra pessoa' }]);
+    await save();
+    await waitFor(() => expect(supabaseMock.rpc).toHaveBeenCalledWith('save_shared_trip', expect.objectContaining({
+      p_expected_version: 3,
+      p_state: expect.objectContaining({
+        activities: [{ ...activity, name: 'Lugar Alpha editado', notes: 'Outra pessoa' }],
+      }),
+    })), { timeout: 2500 });
+  });
+
+  it('AC-CLOUD-05: conserva o texto e pede revisão se outra pessoa alterar ou excluir o mesmo registro', async () => {
+    const { activity, receive, editor, input, save } = await openActivity();
+    receive(3, [{ ...activity, name: 'Alteração remota' }]);
+    await save();
+    expect(editor.getByText(/mesmo campo/)).toBeTruthy();
+    expect(input.value).toBe('Lugar Alpha editado');
+    receive(4, []);
+    await save();
+    expect(editor.getByText(/registro foi removido/)).toBeTruthy();
+    expect(input.value).toBe('Lugar Alpha editado');
+    expect(supabaseMock.rpc.mock.calls.some(([name]) => name === 'save_shared_trip')).toBe(false);
+  });
+
   const local = JSON.stringify({ trip: { name: 'Local' } });
   const otherSession = { user: { id: 'user-2', email: 'member@example.test' } };
   const authEvent = (event, next) => act(() => supabaseMock.auth.onAuthStateChange.mock.calls[0][0](event, next));

@@ -9,8 +9,8 @@ de recuperação abaixo foram consultadas; elas não foram mergeadas.
 | --- | --- | --- | --- |
 | 01 | Concluído | — | PR #58 mergeado; documentação arquitetural e roadmap. |
 | 02 | Concluído | 01 | PR #59 mergeado; sessão, seleção e armazenamento local isolados. |
-| 03 | Parcialmente implementado | 02 | Branch `recovery/onda1-03-servicos`, commit `25b9cf7` (19 arquivos, serviços de Auth, colaboração, viagens e Realtime). Não aplicar diretamente; selecionar alterações a partir da `main` atual. |
-| 04 | Parcialmente implementado | 03 | Branch `recovery/onda1-04-sincronizacao`, commit agregador `6ee38dd`, com originais `296ef61`, `f4e5365` e `df43826`. Não aplicar diretamente; revisar conflitos e selecionar alterações. |
+| 03 | Concluído | 02 | PR #63 mergeado em `origin/main` (`27c675a`); contratos de Auth, colaboração, viagens, ícones e Realtime cobertos por testes de serviço. |
+| 04 | Em revisão | 03 | Branch `refactor/onda1-04-sincronizacao`, baseada em `origin/main` (`882405e`). Recuperação seletiva de `296ef61`, `f4e5365` e `df43826`; o agregador `6ee38dd` não foi mergeado. Reducer/hook de sincronização, pendência, edição concorrente, participantes compartilhados e exportação foram integrados. Validação local: `npm test` (255 testes), `npm run build`, `npm run check:criteria -- origin/main` e `git diff --check`. Próxima ação: abrir PR contra `main` e aguardar CI/merge humano. |
 | 05 | Concluído | 01 | PR #60 mergeado; `shared/ui` e correções de diálogo/seleção. |
 | 06–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
 
@@ -28,8 +28,19 @@ de recuperação abaixo foram consultadas; elas não foram mergeadas.
 4. Rode testes direcionados, registre falhas e continue em branch do PR; não
    dependa do histórico desta conversa.
 
+## Recuperação após interrupção
+
+Para retomar o PR 04 sem depender desta conversa, atualize a `origin/main`,
+confira o branch `refactor/onda1-04-sincronizacao` e leia
+`tasks/PR-04.md`. O estado de sincronização está em
+`src/trip/model/tripReducer.js`, `src/trip/hooks/useTripSync.js` e
+`src/trip/sync/`; as consultas compartilhadas estão em
+`src/trip/hooks/useTripParticipants.js`. Preserve a branch e a cópia local de
+pendências, rode os testes direcionados antes de qualquer alteração e não
+reaplique a branch de recovery nem altere o Supabase remoto.
+
 ## Próxima ação
 
-O próximo PR elegível continua sendo o 03. A execução deve partir da `main`
-atual, validar o commit `25b9cf7` seletivamente e não iniciar o PR-04 na mesma
-conversa. Recomendação: GPT-5.6, raciocínio Médio.
+O PR 04 aguarda revisão e merge humano. Depois do merge, o próximo PR elegível
+é o 06, conforme o roadmap; não o inicie automaticamente. Recomendação inicial:
+GPT-5.6, raciocínio Extra-alto para o PR 04 e Médio para o PR 06.
