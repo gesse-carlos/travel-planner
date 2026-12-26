@@ -13,8 +13,9 @@ de recuperação abaixo foram consultadas; elas não foram mergeadas.
 | 04 | Concluído | 03 | PR #64 mergeado em `origin/main` (`e30f3cb`); reducer/hook de sincronização, pendência, edição concorrente, participantes compartilhados e exportação integrados. |
 | 05 | Concluído | 01 | PR #60 mergeado; `shared/ui` e correções de diálogo/seleção. |
 | 06 | Concluído | 04 | PR #65 mergeado em `origin/main` (`4638c21`); totais e saldo usam `src/lib/budget.js`, e a regra R16 usa somente `trip.travelers`, com mínimo de um, sem contar membros colaboradores. |
-| 07 | Em revisão | 04, 06 | PR em preparação na branch `refactor/onda2-07-cronograma`, baseada em `origin/main` (`4638c21`). `src/lib/schedule.js` centraliza a derivação da linha do tempo e resolve atividades/reservas pela ocorrência correta em visitas repetidas à mesma cidade; testes de regra e página cobrem AC-CRONO-04/08. Validação local: `npm test` (261 testes) e `npm run build` passaram; falta executar o gate de critérios após o commit e aguardar CI/revisão humana. |
-| 08–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
+| 07 | Concluído | 04, 06 | PR #66 mergeado em `origin/main` (`e2837a1`); visitas repetidas e bate-voltas reconciliados no cronograma. |
+| 08 | Em revisão | 04 | Branch `refactor/onda2-08-checklists`, baseada em `origin/main` (`e2837a1`). Ações nomeadas por lista e handlers de edição extraídos em `src/pages/Checklists.jsx` e `src/components/Checklist.jsx`, preservando o formato do documento e a proteção contra edição concorrente. Testes direcionados: `npm test -- --run src/components/Checklist.test.jsx src/App.test.jsx` (85 testes). Validações finais pendentes; abrir PR contra `main` e aguardar merge humano. |
+| 09–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
 
 ## Recuperação dos trabalhos parciais
 
@@ -43,5 +44,5 @@ reaplique a branch de recovery nem altere o Supabase remoto.
 
 ## Próxima ação
 
-O PR-07 aguarda revisão, CI e merge humano. Não iniciar o PR-08 automaticamente.
-Recomendação: GPT-5.6, raciocínio Alto.
+O PR-08 aguarda validação, revisão e merge humano. Não iniciar o PR-09
+automaticamente. Recomendação: GPT-5.6, raciocínio Baixo.
