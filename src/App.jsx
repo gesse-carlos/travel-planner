@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { useSession } from './features/account/hooks/useSession.js';
 import { readLocalTrip, writeLocalTrip } from './trip/storage/localTripStorage.js';
 import { readActiveTrip, writeActiveTrip, removeActiveTrip } from './trip/storage/activeTripStorage.js';
-import { readLegacyPendingCopy, readPendingSync, writePendingSync, removePendingSync } from './trip/storage/pendingSyncStorage.js';
+import { readLegacyPendingCopy, readPendingSync } from './trip/storage/pendingSyncStorage.js';
 import { downloadJson } from './trip/storage/downloadJson.js';
 import LocalTripRecovery from './components/LocalTripRecovery.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
@@ -11,7 +11,7 @@ import { getPageFromPath, getPathForPage } from './lib/routes.js';
 import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, inferParentStopId, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate, sumAllocatedDays } from './lib/stops.js';
 import { findStayStop, stayFitsStop } from './lib/stayDates.js';
 import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
-import { setTimeoutAsync } from './lib/asyncTimer.js';
+import { useTripSync } from './trip/hooks/useTripSync.js';
 import {
   getLocationSuggestions,
   getMovementBudgetValue,
@@ -22,7 +22,7 @@ import {
   locationsMatch,
 } from './lib/movements.js';
 import { cloudConfigured, supabase } from './lib/supabase.js';
-import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement.js';
+import { selectActiveTrip } from './lib/tripManagement.js';
 import { PROFILE_PHOTO_BUCKET, profilePhotoUrl, uploadProfilePhoto } from './lib/profilePhoto.js';
 import { createTripIconUrl, removeTripIcon, uploadTripIcon } from './lib/tripIcon.js';
 import { describeSchemaError } from './lib/schemaError.js';
@@ -31,7 +31,7 @@ import {
   getBudgetTravelerSelection,
   resolveBudgetTravelerSelection,
 } from './lib/budgetTravelers.js';
-import { normalizeTripState, createEmptyTripState } from './data/trip.js';
+import { createEmptyTripState } from './data/trip.js';
 import { countryMatches, getCountryCode, sameCity } from './data/countries.js';
 import { ensureEuropeanLocations, fallbackEuropeanLocations } from './data/locationData.js';
 import { getPageTitle, navItems } from './data/navigation.js';
@@ -76,37 +76,30 @@ function AppContent({ session, localTrip }) {
   const confirm = useConfirm();
   const { authSession, guestMode, setGuestMode, isCurrentSession } = session;
   const userId = authSession?.user.id;
-  const [state, setLocalState] = useState(() => localTrip?.state ?? createEmptyTripState(''));
   const [localSaveFailed, setLocalSaveFailed] = useState(false);
   const [legacyCopy, setLegacyCopy] = useState(null);
   const [signingOut, setSigningOut] = useState(false);
-  const stateRef = useRef(state);
-  const dirtyRef = useRef(false);
-  const versionRef = useRef(0);
-  const tripIdRef = useRef(null);
-  const pendingWriteRef = useRef(null);
   const invitePromisesRef = useRef(new Map());
   const [cloudLoading, setCloudLoading] = useState(Boolean(supabase));
   const [needsTripSetup, setNeedsTripSetup] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
-  const [cloudTripId, setCloudTripId] = useState(null);
-  const [cloudVersion, setCloudVersion] = useState(0);
   const [cloudError, setCloudError] = useState('');
-  const [syncConflict, setSyncConflict] = useState(null);
-  const syncConflictRef = useRef(syncConflict);
-  syncConflictRef.current = syncConflict;
-  const [syncRetry, setSyncRetry] = useState(0);
   const [workspaceRetry, setWorkspaceRetry] = useState(0);
   const [cloudTrips, setCloudTrips] = useState([]);
   const [tripIconUrlsByTrip, setTripIconUrlsByTrip] = useState({});
   const [tripIconError, setTripIconError] = useState('');
   const [tripManagerOpen, setTripManagerOpen] = useState(false);
   const [inviteModal, setInviteModal] = useState(false);
+  const [notice, setNotice] = useState('');
+  const {
+    state, setState, stateRef, tripIdRef, cloudTripId, cloudVersion, openSharedTrip, closeSharedTrip,
+    syncConflict, syncError, saveStatus, retrySync, reloadSharedTrip, downloadConflictCopy,
+    tripChangeBlockReason, hasPendingChanges, isCurrentTrip, confirmIconVersion,
+  } = useTripSync({ userId, isCurrentSession, localTrip, setCloudTrips, setNotice });
   const [totalDaysDraft, setTotalDaysDraft] = useState(String(state.trip.totalDays));
   const [page, setPageState] = useState(() => getPageFromPath(window.location.pathname));
   const [modal, setModal] = useState(null);
   const [taskGroup, setTaskGroup] = useState(null);
-  const [notice, setNotice] = useState('');
   const [allocation, setAllocation] = useState(null);
   const [desiredEnd, setDesiredEnd] = useState('');
   const [mobileNav, setMobileNav] = useState(false);
@@ -150,11 +143,6 @@ function AppContent({ session, localTrip }) {
     };
   }, []);
 
-  const setState = (updater) => {
-    if (cloudReady && authSession && !guestMode) dirtyRef.current = true;
-    setLocalState(updater);
-  };
-
   const setPage = (nextPage) => {
     const resolvedPage = typeof nextPage === 'function' ? nextPage(page) : nextPage;
     const path = getPathForPage(resolvedPage);
@@ -179,8 +167,6 @@ function AppContent({ session, localTrip }) {
   }, []);
 
   useEffect(() => { document.title = getPageTitle(page); }, [page]);
-
-  useEffect(() => { stateRef.current = state; }, [state]);
 
   useEffect(() => {
     if (!supabase || !authSession?.user?.id || !cloudReady) {
@@ -350,25 +336,7 @@ function AppContent({ session, localTrip }) {
       const selectedTrip = selectActiveTrip(trips, readActiveTrip(userId, trips));
       writeActiveTrip(userId, selectedTrip.id);
       setLegacyCopy(readLegacyPendingCopy(userId, selectedTrip.id));
-      const cloudState = normalizeTripState(selectedTrip.state);
-      let stateToShow = cloudState;
-      const pendingBackup = readPendingSync(userId, selectedTrip.id);
-      if (pendingBackup) {
-        stateToShow = normalizeTripState(pendingBackup.state);
-        if (Number(pendingBackup.baseVersion) === Number(selectedTrip.version)) {
-          dirtyRef.current = true;
-        } else {
-          dirtyRef.current = false;
-          setSyncConflict({ localState: stateToShow, remote: selectedTrip });
-        }
-      } else {
-        dirtyRef.current = false;
-      }
-      tripIdRef.current = selectedTrip.id;
-      versionRef.current = Number(selectedTrip.version);
-      setLocalState(stateToShow);
-      setCloudTripId(selectedTrip.id);
-      setCloudVersion(Number(selectedTrip.version));
+      openSharedTrip(selectedTrip);
       setCloudReady(true);
       setCloudLoading(false);
     };
@@ -380,122 +348,7 @@ function AppContent({ session, localTrip }) {
       setCloudLoading(false);
     });
     return () => { active = false; };
-  }, [userId, workspaceRetry, isCurrentSession]);
-
-  useEffect(() => {
-    if (!supabase || !cloudReady || !cloudTripId || !authSession) return undefined;
-    let active = true;
-    const reconcileTrip = (incoming) => {
-      if (!active || !isCurrentSession() || !incoming || incoming.id !== tripIdRef.current) return;
-      const incomingVersion = Number(incoming.version);
-      if (incomingVersion <= versionRef.current) return;
-      setCloudTrips((current) => current.map((trip) => trip.id === incoming.id ? { ...trip, ...incoming } : trip));
-      const sameAsSubmitted = pendingWriteRef.current
-        && Number(pendingWriteRef.current.version) === incomingVersion
-        && stableStringify(pendingWriteRef.current.state) === stableStringify(incoming.state);
-      if (sameAsSubmitted) {
-        versionRef.current = incomingVersion;
-        setCloudVersion(incomingVersion);
-        if (stableStringify(stateRef.current) === stableStringify(incoming.state)) {
-          dirtyRef.current = false;
-          removePendingSync(userId, cloudTripId);
-        }
-        return;
-      }
-      if (dirtyRef.current) {
-        setSyncConflict({ localState: stateRef.current, remote: incoming });
-        return;
-      }
-      versionRef.current = incomingVersion;
-      setCloudVersion(incomingVersion);
-      setLocalState(normalizeTripState(incoming.state));
-      removePendingSync(userId, cloudTripId);
-      setNotice('Viagem atualizada');
-    };
-    const channel = supabase.channel(`shared-trip-${cloudTripId}`)
-      .on('postgres_changes', {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'trips',
-        filter: `id=eq.${cloudTripId}`,
-      }, (payload) => reconcileTrip(payload.new))
-      .subscribe((status) => {
-        if (!active) return;
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setCloudError('Conexão em tempo real indisponível. As alterações salvas ainda podem ser recarregadas.');
-        } else if (status === 'SUBSCRIBED') {
-          setCloudError('');
-          supabase.from('trips')
-            .select('id, name, state, version, updated_at, owner_id, icon_path')
-            .eq('id', cloudTripId)
-            .maybeSingle()
-            .then(({ data, error }) => {
-              if (!active) return;
-              if (error) {
-                setCloudError(`Canal conectado, mas não foi possível confirmar a versão atual: ${error.message}`);
-              } else if (!data) {
-                setCloudError('A viagem compartilhada não está mais disponível para esta conta.');
-              } else {
-                reconcileTrip(data);
-              }
-            })
-            .catch((error) => {
-              if (active) setCloudError(`Não foi possível confirmar a versão atual: ${error.message}`);
-            });
-        }
-      });
-    return () => { active = false; supabase.removeChannel(channel); };
-  }, [cloudReady, cloudTripId, userId, isCurrentSession]);
-
-  useEffect(() => {
-    if (!cloudReady || !cloudTripId || !userId || !isCurrentSession() || !dirtyRef.current) return undefined;
-    try {
-      writePendingSync(userId, cloudTripId, {
-        baseVersion: versionRef.current,
-        state,
-        savedAt: new Date().toISOString(),
-      });
-    } catch (error) {
-      setCloudError(`Não foi possível guardar a cópia pendente neste navegador: ${error.message}`);
-    }
-    if (syncConflict || pendingWriteRef.current) return undefined;
-    const snapshot = state;
-    const expectedVersion = versionRef.current;
-    const tripId = cloudTripId;
-    const timer = setTimeoutAsync(async () => {
-      if (!isCurrentSession() || !dirtyRef.current || syncConflict || pendingWriteRef.current || tripIdRef.current !== tripId) return;
-      pendingWriteRef.current = { state: snapshot, version: expectedVersion + 1 };
-      const { data, error } = await supabase.rpc('save_shared_trip', {
-        p_trip_id: tripId,
-        p_expected_version: expectedVersion,
-        p_state: snapshot,
-      });
-      if (!isCurrentSession() || tripIdRef.current !== tripId) return;
-      pendingWriteRef.current = null;
-      if (error) {
-        setCloudError(`Não foi possível sincronizar. A edição foi preservada neste navegador. ${error.message}`);
-        return;
-      }
-      if (data.conflict) {
-        setSyncConflict({ localState: stateRef.current, remote: data });
-        setCloudError('');
-        return;
-      }
-      versionRef.current = Number(data.version);
-      setCloudVersion(Number(data.version));
-      setCloudError('');
-      if (JSON.stringify(stateRef.current) === JSON.stringify(snapshot)) {
-        dirtyRef.current = false;
-        removePendingSync(userId, cloudTripId);
-        setNotice('Sincronizado com a viagem compartilhada');
-      }
-    }, 500, (error) => {
-      if (!isCurrentSession() || tripIdRef.current !== tripId) return;
-      pendingWriteRef.current = null;
-      setCloudError(`Falha ao sincronizar; a edição local foi preservada. ${error.message}`);
-    });
-    return () => window.clearTimeout(timer);
-  }, [state, cloudReady, cloudTripId, cloudVersion, userId, isCurrentSession, syncConflict, syncRetry]);
+  }, [userId, workspaceRetry, isCurrentSession, openSharedTrip]);
 
   const editingTotalDays = useRef(false);
   useEffect(() => {
@@ -575,21 +428,6 @@ function AppContent({ session, localTrip }) {
       stops: shiftStopDates(current.stops, current.trip.startDate, shift),
     }));
   };
-  const tripChangeBlockReason = () => {
-    const reason = getTripSwitchBlockReason({
-      dirty: dirtyRef.current,
-      writePending: Boolean(pendingWriteRef.current),
-      conflict: Boolean(syncConflict),
-    });
-    if (reason) return reason;
-    try {
-      return cloudTripId && readPendingSync(userId, cloudTripId)
-        ? 'Há uma cópia local de alterações ainda pendente. Sincronize ou resolva o conflito antes de trocar de viagem.'
-        : '';
-    } catch {
-      return 'Não foi possível verificar a cópia pendente desta viagem. Recarregue e resolva a sincronização antes de trocar.';
-    }
-  };
   const createSharedTrip = async (name, importLocal) => {
     const blockedReason = tripChangeBlockReason();
     if (blockedReason) throw new Error(blockedReason);
@@ -603,18 +441,12 @@ function AppContent({ session, localTrip }) {
       sharedState = createEmptyTripState(name.trim());
     }
     const { data, error } = await supabase.rpc('create_shared_trip', { p_name: name.trim(), p_state: sharedState });
-    if (!isCurrentSession() || tripIdRef.current !== cloudTripId) return;
+    if (!isCurrentTrip()) return;
     if (error) throw error;
-    tripIdRef.current = data.id;
-    versionRef.current = Number(data.version);
-    dirtyRef.current = false;
     writeActiveTrip(userId, data.id);
     setLegacyCopy(null);
     setCloudTrips((current) => [{ ...data, owner_id: authSession.user.id }, ...current]);
-    setLocalState(normalizeTripState(data.state));
-    setCloudTripId(data.id);
-    setCloudVersion(Number(data.version));
-    setSyncConflict(null);
+    openSharedTrip(data);
     setNeedsTripSetup(false);
     setCloudReady(true);
     setTripManagerOpen(false);
@@ -624,7 +456,7 @@ function AppContent({ session, localTrip }) {
     const blockedReason = tripChangeBlockReason();
     if (blockedReason) throw new Error(blockedReason);
     const { data, error } = await supabase.rpc('accept_trip_invite', { p_token: token.trim() });
-    if (!isCurrentSession() || tripIdRef.current !== cloudTripId) return;
+    if (!isCurrentTrip()) return;
     if (error) throw error;
     if (!data?.id) throw new Error('O convite foi aceito, mas não foi possível identificar a viagem.');
     writeActiveTrip(userId, data.id);
@@ -651,10 +483,7 @@ function AppContent({ session, localTrip }) {
     setTripManagerOpen(false);
     setCloudLoading(true);
     setCloudReady(false);
-    setCloudTripId(null);
-    tripIdRef.current = null;
-    versionRef.current = 0;
-    setSyncConflict(null);
+    closeSharedTrip();
     setWorkspaceRetry((value) => value + 1);
     return '';
   };
@@ -667,7 +496,7 @@ function AppContent({ session, localTrip }) {
       if (blockedReason) throw new Error(blockedReason);
     }
     const { data, error } = await supabase.rpc('delete_shared_trip', { p_trip_id: tripId });
-    if (!isCurrentSession() || tripIdRef.current !== cloudTripId) return;
+    if (!isCurrentTrip()) return;
     if (error) throw error;
     if (data?.id !== tripId || data?.deleted !== true) throw new Error('Não foi possível confirmar a exclusão da viagem.');
 
@@ -682,21 +511,17 @@ function AppContent({ session, localTrip }) {
     setCloudError('');
     setCloudReady(false);
     setCloudLoading(true);
-    setCloudTripId(null);
-    tripIdRef.current = null;
-    versionRef.current = 0;
-    dirtyRef.current = false;
-    setSyncConflict(null);
+    closeSharedTrip();
     setWorkspaceRetry((value) => value + 1);
     return true;
   };
   const signOut = async () => {
-    if (dirtyRef.current || syncConflict) {
+    if (hasPendingChanges()) {
       setCloudError('Resolva ou baixe a cópia de alterações pendentes antes de sair da conta.');
       return;
     }
     if (!await confirm({ title: 'Sair da conta', confirmLabel: 'Sair', message: 'Sair da conta? As alterações salvas já estão na viagem compartilhada.' })) return;
-    if (dirtyRef.current || syncConflictRef.current) {
+    if (!isCurrentTrip() || hasPendingChanges()) {
       setCloudError('Resolva ou baixe a cópia de alterações pendentes antes de sair da conta.');
       return;
     }
@@ -709,29 +534,9 @@ function AppContent({ session, localTrip }) {
       setCloudError(error.message || 'Não foi possível sair da conta.');
     }
   };
-  const reloadSharedTrip = async () => {
-    if (!syncConflict) return;
-    const snapshot = stableStringify(stateRef.current);
-    if (!await confirm({ title: 'Recarregar versão compartilhada', confirmLabel: 'Recarregar', message: 'Recarregar a versão compartilhada? As alterações locais ainda não sincronizadas serão substituídas. Baixe uma cópia antes se quiser preservá-las.' })) return;
-    if (!isCurrentSession() || cloudTripId !== tripIdRef.current) return;
-    if (syncConflictRef.current !== syncConflict || stableStringify(stateRef.current) !== snapshot) return setCloudError('Os dados mudaram. Revise o conflito antes de recarregar.');
-    const remote = syncConflict.remote;
-    dirtyRef.current = false;
-    versionRef.current = Number(remote.version);
-    setCloudVersion(Number(remote.version));
-    setLocalState(normalizeTripState(remote.state));
-    setSyncConflict(null);
-    setCloudError('');
-    removePendingSync(userId, cloudTripId);
-    setNotice('Versão compartilhada recarregada');
-  };
-  const downloadConflictCopy = () => {
-    if (!syncConflict?.localState) return;
-    downloadJson(JSON.stringify(syncConflict.localState, null, 2), 'copia-local-viagem.json');
-  };
   const retryCloudSave = () => {
     setCloudError('');
-    setSyncRetry((value) => value + 1);
+    retrySync();
   };
   const inviteTokenInUrl = new URLSearchParams(window.location.search).get('invite');
 
@@ -944,16 +749,17 @@ function AppContent({ session, localTrip }) {
             nextIconPath = null;
           }
           if (nextIconPath !== currentIconPath) {
+            if (!isCurrentTrip()) return;
+            if (hasPendingChanges()) throw new Error('Aguarde a sincronização da viagem antes de alterar o ícone.');
             const { data, error } = await supabase.rpc('set_shared_trip_icon', {
               p_trip_id: cloudTripId,
-              p_expected_version: versionRef.current,
+              p_expected_version: cloudVersion,
               p_icon_path: nextIconPath,
             });
+            if (!isCurrentTrip()) return;
             if (error) throw error;
+            confirmIconVersion(data);
             if (data?.conflict) throw new Error('A viagem mudou. Recarregue a versão compartilhada antes de alterar o ícone.');
-            versionRef.current = Number(data.version);
-            setCloudVersion(Number(data.version));
-            setCloudTrips((current) => current.map((trip) => trip.id === cloudTripId ? { ...trip, ...data } : trip));
             setTripIconUrlsByTrip((current) => {
               const next = { ...current };
               delete next[cloudTripId];
@@ -976,6 +782,7 @@ function AppContent({ session, localTrip }) {
           throw saveError;
         }
       }
+      if (!isCurrentTrip()) return;
       updateTrip({ name: values.name, icon: values.icon || '' });
       setModal(null);
       return;
@@ -1478,6 +1285,8 @@ function AppContent({ session, localTrip }) {
     onSignOut={signOut}
   />;
 
+  const saveMessage = cloudReady ? saveStatus : localSaveFailed ? 'Falha ao salvar' : '';
+  const syncMessage = syncError || cloudError;
   return <div className="app-shell">
     {printing && <TripPrintDocument state={state} stopDates={stopDates} tripEnd={tripEnd} />}
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
@@ -1497,12 +1306,12 @@ function AppContent({ session, localTrip }) {
         : <div className="trip-switcher"><ChosenIcon value={{ icon: state.trip.icon, photoUrl: tripIconUrlsByTrip[cloudTripId] }} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div></div>}
       <p className="nav-caption">PLANEJAMENTO</p><NavContent page={page} onSelect={(nextPage) => { setPage(nextPage); setMobileNav(false); }} />
       <div className="sidebar-bottom">
-        <div className="local-save"><span className="save-dot" /><div><strong>{cloudReady ? 'Salvo na viagem compartilhada' : 'Salvo neste dispositivo'}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
+        <div className="local-save"><span className="save-dot" /><div><strong>{saveMessage || (cloudReady ? 'Salvo na viagem compartilhada' : 'Salvo neste dispositivo')}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
       </div>
     </aside>
     {mobileNav && <button className="mobile-backdrop" aria-label="Fechar menu" onClick={() => setMobileNav(false)} />}
     <main className="main-area">
-      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><nav className="breadcrumbs" aria-label="Caminho da página">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span aria-hidden="true">›</span>{page === 'overview' ? <strong className="breadcrumb-trip">{state.trip.name}</strong> : <a className="breadcrumb-trip breadcrumb-trip-link" href={getPathForPage('overview')} onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); setPage('overview'); } }}>{state.trip.name}</a>}<span aria-hidden="true">›</span><b aria-current="page">{activeNav?.label}</b></nav><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : notice || 'Salvo neste dispositivo'}</span>{cloudReady && <TripChangeHistory key={cloudTripId} supabase={supabase} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} profileRevision={historyProfileRevision} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
+      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><nav className="breadcrumbs" aria-label="Caminho da página">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span aria-hidden="true">›</span>{page === 'overview' ? <strong className="breadcrumb-trip">{state.trip.name}</strong> : <a className="breadcrumb-trip breadcrumb-trip-link" href={getPathForPage('overview')} onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); setPage('overview'); } }}>{state.trip.name}</a>}<span aria-hidden="true">›</span><b aria-current="page">{activeNav?.label}</b></nav><div className="topbar-actions"><span className="save-status"><i /> {saveMessage || notice || (cloudReady ? 'Compartilhado em tempo real' : 'Salvo neste dispositivo')}</span>{cloudReady && <TripChangeHistory key={cloudTripId} supabase={supabase} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} profileRevision={historyProfileRevision} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
       <div className="page-content">
         {localSaveFailed && <div className="alert warning cloud-alert" role="alert">
           <p>Não foi possível salvar neste dispositivo. Baixe a viagem antes de sair.</p>
@@ -1512,8 +1321,8 @@ function AppContent({ session, localTrip }) {
           <p>Há uma cópia antiga desta viagem neste navegador. Não foi possível identificar a conta que a editou. A cópia não será sincronizada.</p>
           <button className="button secondary" onClick={() => downloadJson(legacyCopy, 'copia-antiga.json')}>Baixar cópia antiga</button>
         </div>}
-        {cloudError && <div className="alert warning cloud-alert" role="status"><Icon name="info" /><div><strong>Sincronização indisponível</strong><p>{cloudError}</p><button className="button secondary" onClick={retryCloudSave}>Tentar sincronizar novamente</button></div></div>}
-        {syncConflict && <div className="alert warning cloud-alert conflict-banner" role="alert"><Icon name="info" /><div><strong>Outra pessoa salvou alterações nesta viagem.</strong><p>Para evitar sobrescrever os dados, suas mudanças ficaram preservadas neste navegador. Baixe uma cópia antes de recarregar a versão compartilhada.</p><div className="conflict-actions"><button className="button secondary" onClick={downloadConflictCopy}>Baixar minha cópia</button><button className="button primary" onClick={reloadSharedTrip}>Recarregar versão compartilhada</button></div></div></div>}
+        {syncMessage && <div className="alert warning cloud-alert" role="status"><Icon name="info" /><div><strong>Sincronização indisponível</strong><p>{syncMessage}</p>{syncError && !syncConflict && hasPendingChanges() && <button className="button secondary" onClick={downloadConflictCopy}>Baixar minha cópia</button>}<button className="button secondary" onClick={retryCloudSave}>Tentar sincronizar novamente</button></div></div>}
+        {syncConflict && <div className="alert warning cloud-alert conflict-banner" role="alert"><Icon name="info" /><div><strong>Outra pessoa salvou alterações nesta viagem.</strong><p>Suas alterações continuam abertas. Baixe uma cópia antes de recarregar a versão compartilhada {syncConflict.remote.version}.</p><div className="conflict-actions"><button className="button secondary" onClick={downloadConflictCopy}>Baixar minha cópia</button><button className="button primary" onClick={() => reloadSharedTrip(confirm)}>Recarregar versão compartilhada</button></div></div></div>}
         {page !== 'overview' && <div className="page-heading"><div><p className="eyebrow">{page === 'schedule' ? 'DATAS E DESTINOS' : 'SUA VIAGEM'}</p><h1>{activeNav?.label}</h1></div><div className="heading-date"><Icon name="calendar" size={16} /> {fmtDate(state.trip.startDate, { day: '2-digit', month: 'short', year: 'numeric' })} – {fmtDate(tripEnd, { day: '2-digit', month: 'short', year: 'numeric' })}</div></div>}
         {content}
         <footer className="app-footer"><span>{cloudReady ? 'Rota · viagem compartilhada via Supabase.' : 'Rota · seus planos ficam neste dispositivo.'}</span><button onClick={() => addNotice('Consulte o README para detalhes de armazenamento e configuração.')}>Sobre armazenamento e serviços externos</button></footer>
