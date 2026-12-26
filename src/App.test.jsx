@@ -228,6 +228,25 @@ describe('funcionalidades locais do planejador', () => {
     expect(within(screen.getByRole('dialog')).getByLabelText('Etapa à qual pertence', { exact: false }).value).toBe('florence');
   });
 
+  it('AC-CRONO-08: atividades e reservas seguem a visita correta quando a cidade se repete', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-11-26', totalDays: 12 },
+      stops: [
+        { id: 'first-london', name: 'Londres', city: 'Londres', country: 'uk', type: 'destination', days: 3, startDate: '2027-11-26', endDate: '2027-11-28' },
+        { id: 'paris', name: 'Paris', city: 'Paris', country: 'fr', type: 'destination', days: 3, startDate: '2027-11-29', endDate: '2027-12-01' },
+        { id: 'later-london', name: 'Londres', city: 'Londres', country: 'uk', type: 'destination', days: 3, startDate: '2027-12-02', endDate: '2027-12-04' },
+      ],
+      activities: [{ id: 'later-activity', name: 'Museu na segunda visita', city: 'Londres', date: '2027-12-03' }],
+      reservations: [{ id: 'later-reservation', name: 'Jantar na segunda visita', destination: 'Londres', date: '2027-12-03' }],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+
+    await openPage(user, 'Cronograma');
+
+    expect(screen.queryByText('Há registros fora das novas datas. Eles foram preservados:')).toBeNull();
+  });
+
   it('AC-CRONO-11: remover a etapa-pai preserva o bate-volta e limpa o vínculo', async () => {
     seedFlorence([{ id: 'pisa', name: 'Pisa', city: 'Pisa', country: 'it', type: 'day-trip', days: 1, parentStopId: 'florence', startDate: '2027-11-27', endDate: '2027-11-27' }]);
     const user = userEvent.setup();
