@@ -8,7 +8,7 @@ import { downloadJson } from './trip/storage/downloadJson.js';
 import LocalTripRecovery from './components/LocalTripRecovery.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
-import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, inferParentStopId, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate, sumAllocatedDays } from './lib/stops.js';
+import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate, sumAllocatedDays } from './lib/stops.js';
 import { findStayStop, stayFitsStop } from './lib/stayDates.js';
 import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { useTripSync } from './trip/hooks/useTripSync.js';
@@ -36,6 +36,8 @@ import { countryMatches, getCountryCode, sameCity } from './data/countries.js';
 import { ensureEuropeanLocations, fallbackEuropeanLocations } from './data/locationData.js';
 import { getPageTitle, navItems } from './data/navigation.js';
 import { addDays, dayDiff, fmtDate, stableStringify, newId } from './lib/format.js';
+import { mergeRecordEdit, stopFormValues } from './trip/model/editRecord.js';
+import { useTripParticipants } from './trip/hooks/useTripParticipants.js';
 import Icon from './components/Icon.jsx';
 import FormModal from './components/FormModal.jsx';
 import ChecklistTaskModal from './components/ChecklistTaskModal.jsx';
@@ -109,13 +111,11 @@ function AppContent({ session, localTrip }) {
   const [profileError, setProfileError] = useState('');
   const [profileRetry, setProfileRetry] = useState(0);
   const [historyProfileRevision, setHistoryProfileRevision] = useState(0);
-  const [budgetMembersState, setBudgetMembersState] = useState({ tripId: null, members: [], status: 'idle', error: '' });
-  const [budgetMembersRetry, setBudgetMembersRetry] = useState(0);
+  const participants = useTripParticipants(supabase, cloudReady ? cloudTripId : null, cloudVersion);
   const [europeanLocations, setEuropeanLocations] = useState(fallbackEuropeanLocations);
   const [locationStatus, setLocationStatus] = useState('idle');
   const [locationRetry, setLocationRetry] = useState(0);
   const profileRequestRef = useRef(0);
-  const budgetMembersRequestRef = useRef(0);
 
   useEffect(() => {
     if (!['activity', 'stay', 'stop', 'newStop', 'localMovement'].includes(modal?.kind)) return undefined;
@@ -187,41 +187,6 @@ function AppContent({ session, localTrip }) {
     loadProfiles().catch((error) => { if (active && request === profileRequestRef.current) setProfileError(`Não foi possível carregar os ícones de perfil: ${describeSchemaError(error)}`); });
     return () => { active = false; };
   }, [authSession?.user?.id, cloudReady, cloudTripId, cloudVersion, profileRetry]);
-
-  useEffect(() => {
-    if (!supabase || !authSession?.user?.id || !cloudReady || !cloudTripId || guestMode) {
-      setBudgetMembersState({ tripId: null, members: [], status: 'idle', error: '' });
-      return undefined;
-    }
-
-    let active = true;
-    const request = ++budgetMembersRequestRef.current;
-    setBudgetMembersState({ tripId: cloudTripId, members: [], status: 'loading', error: '' });
-    const loadMembers = async () => {
-      const { data, error } = await supabase.rpc('get_trip_participants', { p_trip_id: cloudTripId });
-      if (error) throw error;
-      if (!Array.isArray(data)) throw new Error('A resposta de participantes da viagem é inválida.');
-      if (active && request === budgetMembersRequestRef.current) {
-        setBudgetMembersState({
-          tripId: cloudTripId,
-          members: data.filter((member) => String(member?.user_id || '').trim()),
-          status: 'ready',
-          error: '',
-        });
-      }
-    };
-    loadMembers().catch((error) => {
-      if (active && request === budgetMembersRequestRef.current) {
-        setBudgetMembersState({
-          tripId: cloudTripId,
-          members: [],
-          status: 'error',
-          error: `Não foi possível carregar os viajantes da viagem: ${describeSchemaError(error)}`,
-        });
-      }
-    });
-    return () => { active = false; };
-  }, [authSession?.user?.id, budgetMembersRetry, cloudReady, cloudTripId, cloudVersion, guestMode]);
 
   useEffect(() => {
     if (!supabase || !authSession?.user?.id || !cloudReady) {
@@ -369,12 +334,7 @@ function AppContent({ session, localTrip }) {
   const destinationStops = stopDates.filter((stop) => stop.type !== 'flight');
   const budgetTotals = getBudgetTotals(state.budgets);
   const sharedBudgetTrip = Boolean(cloudReady && cloudTripId && authSession && !guestMode);
-  const hasCurrentBudgetMembers = sharedBudgetTrip && budgetMembersState.tripId === cloudTripId;
-  const budgetMembers = hasCurrentBudgetMembers ? budgetMembersState.members : [];
-  const budgetMemberStatus = sharedBudgetTrip
-    ? hasCurrentBudgetMembers ? budgetMembersState.status : 'loading'
-    : 'ready';
-  const budgetMemberError = hasCurrentBudgetMembers ? budgetMembersState.error : '';
+  const { members: budgetMembers, status: budgetMemberStatus, error: budgetMemberError } = participants;
   const budgetTravelerOptions = buildBudgetTravelerOptions({
     sharedTrip: sharedBudgetTrip,
     members: budgetMembers,
@@ -668,12 +628,7 @@ function AppContent({ session, localTrip }) {
   const openForm = (kind, item = null, initialValues = null) => {
     const config = modalConfigs[kind];
     const formItem = kind === 'stop' && item
-      ? {
-        ...state.stops.find((stop) => stop.id === item.id),
-        startDate: stopDates.find((stop) => stop.id === item.id)?.startDate,
-        endDate: stopDates.find((stop) => stop.id === item.id)?.endDate,
-        ...(item.type === 'day-trip' ? { parentStopId: inferParentStopId({ ...state.stops.find((stop) => stop.id === item.id), startDate: stopDates.find((stop) => stop.id === item.id)?.startDate }, stopDates) } : {}),
-      }
+      ? stopFormValues(state, stopDates, item.id)
       : kind === 'budget' && item
         ? { ...item, travelerSelection: getBudgetTravelerSelection(item) }
       : item;
@@ -726,13 +681,22 @@ function AppContent({ session, localTrip }) {
       fields: resolvedFields,
       kind,
       item: formItem,
+      tripId: cloudTripId,
       initialValues: nextInitialValues,
       locationSuggestions,
       suggestOrigin: kind === 'activity' ? suggestedOrigin : undefined,
       title: item ? (config.title.startsWith('Editar') ? config.title : `Editar ${config.title.toLowerCase().replace(/^adicionar /, '')}`) : config.title,
     });
   };
-  const saveForm = async (values) => {
+  const saveForm = async (draft) => {
+    if (modal.tripId !== tripIdRef.current) throw new Error('A viagem mudou. Reabra o formulário.');
+    const latest = stateRef.current;
+    const collection = collections[modal.kind];
+    const record = modal.kind === 'trip' ? latest.trip
+      : modal.item && latest[collection].find((item) => item.id === modal.item.id);
+    const currentValues = modal.kind === 'budget' && record
+      ? { ...record, travelerSelection: getBudgetTravelerSelection(record) } : record;
+    const values = modal.item ? mergeRecordEdit(modal.item, draft, currentValues) : draft;
     if (modal.kind === 'trip') {
       const currentIconPath = activeCloudTrip?.icon_path || null;
       let nextIconPath = currentIconPath;
@@ -783,11 +747,13 @@ function AppContent({ session, localTrip }) {
         }
       }
       if (!isCurrentTrip()) return;
-      updateTrip({ name: values.name, icon: values.icon || '' });
+      // A imagem pode ter levado alguns segundos para subir. Revalide o texto
+      // antes de aplicar o rascunho e preserve alterações remotas independentes.
+      const edited = mergeRecordEdit(modal.item, draft, stateRef.current.trip);
+      updateTrip({ name: edited.name, icon: edited.icon || '' });
       setModal(null);
       return;
     }
-    const collection = collections[modal.kind];
     let formValues = values;
     if (modal.kind === 'budget') {
       const { travelerSelection, ...budgetValues } = values;
@@ -795,7 +761,7 @@ function AppContent({ session, localTrip }) {
         ...budgetValues,
         ...resolveBudgetTravelerSelection({
           selection: travelerSelection,
-          item: modal.item,
+          item: record,
           sharedTrip: sharedBudgetTrip,
           members: budgetMembers,
           localTravelers: stateRef.current.trip.travelers,
@@ -803,9 +769,9 @@ function AppContent({ session, localTrip }) {
         }),
       };
     }
+    const id = modal.item?.id || newId();
     setState((current) => {
       const existing = current[collection] || [];
-      const id = modal.item?.id || newId();
       const rateChanged = !modal.item || String(modal.item.exchangeRate ?? '') !== String(values.exchangeRate ?? '');
       let storedValues = formValues;
       if (modal.kind === 'budget' && (!modal.item || modal.item.currency === 'BRL')) {
@@ -932,9 +898,11 @@ function AppContent({ session, localTrip }) {
     if (!applied) return addNotice('O saldo mudou. Revise a alocação antes de salvar.');
     setModal(null);
   };
-  const saveStop = (values) => {
-    const days = values.type === 'flight' ? 1 : Number(values.days);
+  const saveStop = (draft) => {
+    if (modal.tripId !== tripIdRef.current) throw new Error('A viagem mudou. Reabra o formulário.');
     const current = stateRef.current;
+    const values = mergeRecordEdit(modal.item, draft, stopFormValues(current, stopDates, modal.item.id));
+    const days = values.type === 'flight' ? 1 : Number(values.days);
     const target = current.stops.find((stop) => stop.id === modal.item.id);
     if (!target) return addNotice('A etapa não está mais disponível.');
     const available = Number(current.trip.totalDays) - sumAllocatedDays(current.stops);
@@ -946,7 +914,7 @@ function AppContent({ session, localTrip }) {
     const requested = allocatedDays({ ...values, days });
     const increase = requested - allocatedDays(target);
     if (increase > 0 && increase > available) {
-      setAllocation({ stopId: target.id, pending: { ...values, days }, amount: increase - available, mode: 'edit' });
+      setAllocation({ stopId: target.id, original: target, pending: { ...values, days }, amount: increase - available, mode: 'edit' });
       return;
     }
     if (values.type !== 'flight' && days > getMaxAllocatedDays(values.startDate, values.endDate)) {
@@ -1015,6 +983,9 @@ function AppContent({ session, localTrip }) {
   const applyAllocation = (transfers) => {
     const current = stateRef.current;
     const target = current.stops.find((stop) => stop.id === allocation.stopId);
+    if (allocation.mode === 'edit' && stableStringify(allocation.original) !== stableStringify(target)) {
+      return addNotice('A etapa mudou durante a distribuição. Cancele e revise antes de salvar.');
+    }
     const currentBalance = Number(current.trip.totalDays) - sumAllocatedDays(current.stops);
     const needed = allocation.mode === 'date' ? -currentBalance + Number(current.trip.totalDays) - allocation.requestedDays
       : allocation.mode === 'add' ? allocatedDays(allocation.pending) - currentBalance
@@ -1144,7 +1115,7 @@ function AppContent({ session, localTrip }) {
   const exportPdf = () => window.print();
 
   const renderSchedulePage = () => renderSchedule({ state, totalDaysDraft, changeTotalDays, commitTotalDays, tripEnd: scheduleEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, updateTrip, askAllocation, reorderStop, openForm, removeStop });
-  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId: authSession?.user?.id, profileIconsByUser, supabase, cloudTripId, cloudVersion, tripIconUrl: tripIconUrlsByTrip[cloudTripId] });
+  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId: authSession?.user?.id, profileIconsByUser, participants, cloudTripId, tripIconUrl: tripIconUrlsByTrip[cloudTripId] });
   const renderPlacesPage = () => renderPlaces({ state, setState, openForm, removeItem, travelers: state.trip.travelers?.length || 1 });
   const renderStaysPage = () => renderStays({ state, stopDates, dateConflicts, openForm, removeItem, updateStayDates, destinationStops, travelers: state.trip.travelers?.length || 1 });
   const preferMovement = (movementId) => setState((current) => {
@@ -1329,7 +1300,7 @@ function AppContent({ session, localTrip }) {
       </div>
     </main>
     {taskGroup && <ChecklistTaskModal onClose={() => setTaskGroup(null)} onSave={addTask} />}
-    {modal && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'newStop' ? saveNewStop : modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} locations={europeanLocations} locationStatus={locationStatus} onRetryLocations={() => setLocationRetry((value) => value + 1)} budgetTravelerOptions={budgetTravelerOptions} budgetSharedTrip={sharedBudgetTrip} budgetMemberStatus={budgetMemberStatus} budgetMemberError={budgetMemberError} budgetMemberCount={budgetMembers.length} onRetryBudgetMembers={() => setBudgetMembersRetry((value) => value + 1)} />}
+    {modal && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'newStop' ? saveNewStop : modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} locations={europeanLocations} locationStatus={locationStatus} onRetryLocations={() => setLocationRetry((value) => value + 1)} budgetTravelerOptions={budgetTravelerOptions} budgetSharedTrip={sharedBudgetTrip} budgetMemberStatus={budgetMemberStatus} budgetMemberError={budgetMemberError} budgetMemberCount={budgetMembers.length} onRetryBudgetMembers={participants.refresh} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}
     {profileDialogOpen && <ProfileIconDialog value={profileIconsByUser[authSession.user.id]} loadError={profileError} onRetry={() => setProfileRetry((value) => value + 1)} onSave={saveProfileIcon} onClose={() => setProfileDialogOpen(false)} />}

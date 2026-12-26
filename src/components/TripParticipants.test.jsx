@@ -2,7 +2,13 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import TripParticipants from './TripParticipants.jsx';
+import ParticipantsList from './TripParticipants.jsx';
+import { useTripParticipants } from '../trip/hooks/useTripParticipants.js';
+
+function TripParticipants({ supabase, tripId, version, localTravelers }) {
+  const query = useTripParticipants(supabase, tripId, version);
+  return <ParticipantsList query={query} tripId={tripId} localTravelers={localTravelers} />;
+}
 
 afterEach(cleanup);
 
