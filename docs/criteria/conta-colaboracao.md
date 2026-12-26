@@ -1,7 +1,7 @@
 # Conta e viagem compartilhada — critérios de aceite
 
 <!-- criteria-area: conta-colaboracao -->
-<!-- criteria-scope: src/components/AuthPanel.jsx, src/components/InviteDialog.jsx, src/components/ProfileIconDialog.jsx, src/components/TripChangeHistory.jsx, src/components/TripManagerDialog.jsx, src/components/TripParticipants.jsx, src/components/TripWorkspaceSetup.jsx, src/lib/asyncTimer.js, src/lib/profilePhoto.js, src/lib/schemaError.js, src/lib/supabase.js, src/lib/tripManagement.js, src/features/account/hooks/useSession.js, src/trip/storage/activeTripStorage.js, src/trip/storage/pendingSyncStorage.js, src/trip/storage/storageKeys.js, supabase/migrations/ -->
+<!-- criteria-scope: src/components/AuthPanel.jsx, src/components/InviteDialog.jsx, src/components/ProfileIconDialog.jsx, src/components/TripChangeHistory.jsx, src/components/TripManagerDialog.jsx, src/components/TripParticipants.jsx, src/components/TripWorkspaceSetup.jsx, src/lib/asyncTimer.js, src/lib/profilePhoto.js, src/lib/schemaError.js, src/lib/supabase.js, src/lib/tripManagement.js, src/features/account/hooks/useSession.js, src/features/account/services/, src/features/collaboration/services/, src/trip/storage/activeTripStorage.js, src/trip/storage/pendingSyncStorage.js, src/trip/storage/storageKeys.js, src/trip/storage/sharedTrips.js, src/trip/storage/tripIcons.js, src/trip/storage/realtime.js, supabase/migrations/ -->
 
 ## Critérios
 
@@ -35,6 +35,27 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 - **AC-GESTAO-04 — Excluir viagem própria:** exclusão exige confirmação. O diálogo de confirmação bloqueia a gestão de viagens até a escolha e devolve o foco ao botão Excluir ao cancelar. Somente o proprietário pode excluir, e o banco rejeita tentativa de membro não proprietário. **Integração automatizada:** `supabase/tests/shared_trip_deletion.test.sql`; a confirmação visual é exercitada em `src/TripManager.test.jsx`.
 - **AC-ICONES-03 — Autorização de imagem da viagem:** Storage privado permite leitura somente a membros, e upload, troca e remoção exigem que a conta seja proprietária tanto na política do Storage quanto na RPC versionada. Caminhos são vinculados à viagem e ao UUID do arquivo; MIME e tamanho são limitados no bucket, a imagem atual não pode ser removida antes da troca/limpeza do caminho salvo. **Automatizado:** `supabase/tests/trip_icons.test.sql`; **integração local:** `tests/integration/shared-trips.test.js`.
 
+### Serviços Supabase
+
+A interface chama serviços para autenticação, colaboração e armazenamento. Os
+testes usam um cliente simulado; a autorização real continua a cargo das
+políticas e funções existentes do banco.
+
+- **AC-SERVICOS-01 — Conta e perfil:** preservar senha e endereço de retorno no
+  cadastro, acompanhar a sessão e propagar erros ao sair ou carregar perfis. Se
+  a conta mudar durante o envio da foto, interromper a gravação do perfil.
+- **AC-SERVICOS-02 — Colaboração:** validar link, validade do convite e
+  identificação da viagem aceita. Distinguir falha de consulta de lista vazia
+  de participantes. Consultar histórico por viagem e versão decrescente, em
+  páginas de 20 registros.
+- **AC-SERVICOS-03 — Viagens compartilhadas:** listar por atualização, reler por
+  ID e conferir respostas de criação e exclusão. Enviar versão esperada ao
+  gravar documento ou trocar ícone. Distinguir conflito, falha de gravação e
+  confirmação válida; uma URL assinada inválida não impede os demais ícones.
+- **AC-SERVICOS-04 — Realtime:** assinar apenas a viagem selecionada, reler a
+  versão a cada conexão, informar falha do canal ou releitura, ignorar respostas
+  antigas e interromper eventos após remover o canal.
+
 ## Limites conhecidos
 
 - Datas, taxas, tarifas, distâncias, horários, endereços, reservas e links são inseridos pela pessoa usuária; não há integração de mapas, geocodificação, dados de transporte ou câmbio.
@@ -49,6 +70,10 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 
 | Critério | Teste automatizado |
 |---|---|
+| AC-SERVICOS-01 | `src/features/account/services/account.test.js` |
+| AC-SERVICOS-02 | `src/features/collaboration/services/collaboration.test.js` |
+| AC-SERVICOS-03 | `src/trip/storage/sharedTrips.test.js` |
+| AC-SERVICOS-04 | `src/trip/storage/realtime.test.js` |
 | AC-AUTH-01 | `src/components/AuthPanel.test.jsx` |
 | AC-CLOUD-01, AC-CLOUD-03 | `src/TripManager.test.jsx` (cliente simulado) |
 | AC-CLOUD-02 | Verificação manual com Supabase Auth e Realtime |

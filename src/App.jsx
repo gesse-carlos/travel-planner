@@ -20,10 +20,20 @@ import {
   getSuggestedStay,
   locationsMatch,
 } from './lib/movements.js';
-import { cloudConfigured, supabase } from './lib/supabase.js';
+import { cloudConfigured } from './lib/supabase.js';
 import { getTripSwitchBlockReason, selectActiveTrip } from './lib/tripManagement.js';
-import { PROFILE_PHOTO_BUCKET, profilePhotoUrl, uploadProfilePhoto } from './lib/profilePhoto.js';
-import { createTripIconUrl, removeTripIcon, uploadTripIcon } from './lib/tripIcon.js';
+import { fetchProfiles, saveProfile } from './features/account/services/profiles.js';
+import { acceptTripInvite } from './features/collaboration/services/invitations.js';
+import { fetchTripParticipants } from './features/collaboration/services/participants.js';
+import {
+  createSharedTrip as createTrip,
+  deleteSharedTrip as deleteTrip,
+  listSharedTrips,
+  saveSharedTrip,
+  setSharedTripIcon,
+} from './trip/storage/sharedTrips.js';
+import { subscribeToTrip } from './trip/storage/realtime.js';
+import { fetchTripIconUrls, removeIcon, uploadIcon } from './trip/storage/tripIcons.js';
 import { describeSchemaError } from './lib/schemaError.js';
 import {
   buildBudgetTravelerOptions,
@@ -66,7 +76,7 @@ function SessionWorkspace({ session }) {
   if (localTrip && !localTrip.state) return <LocalTripRecovery
     localTrip={localTrip}
     onRetry={() => setLocalTrip(readLocalTrip())}
-    onLogin={supabase ? () => session.setGuestMode(false) : null}
+    onLogin={cloudConfigured ? () => session.setGuestMode(false) : null}
   />;
   return <AppContent session={session} localTrip={localTrip} />;
 }
@@ -85,7 +95,7 @@ function AppContent({ session, localTrip }) {
   const tripIdRef = useRef(null);
   const pendingWriteRef = useRef(null);
   const invitePromisesRef = useRef(new Map());
-  const [cloudLoading, setCloudLoading] = useState(Boolean(supabase));
+  const [cloudLoading, setCloudLoading] = useState(cloudConfigured);
   const [needsTripSetup, setNeedsTripSetup] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudTripId, setCloudTripId] = useState(null);
@@ -182,7 +192,7 @@ function AppContent({ session, localTrip }) {
   useEffect(() => { stateRef.current = state; }, [state]);
 
   useEffect(() => {
-    if (!supabase || !authSession?.user?.id || !cloudReady) {
+    if (!cloudConfigured || !authSession?.user?.id || !cloudReady) {
       setProfileIconsByUser({});
       setProfileError('');
       return undefined;
@@ -190,10 +200,9 @@ function AppContent({ session, localTrip }) {
     let active = true;
     const request = ++profileRequestRef.current;
     const loadProfiles = async () => {
-      const { data, error } = await supabase.from('user_profiles').select('user_id, icon, photo_path, display_name');
-      if (error) throw error;
+      const profiles = await fetchProfiles();
       if (active && request === profileRequestRef.current) {
-        setProfileIconsByUser(Object.fromEntries((data || []).map((profile) => [profile.user_id, { icon: profile.icon, photoPath: profile.photo_path, photoUrl: profilePhotoUrl(supabase, profile.photo_path), displayName: profile.display_name }])));
+        setProfileIconsByUser(profiles);
         setProfileError('');
       }
     };
@@ -202,7 +211,7 @@ function AppContent({ session, localTrip }) {
   }, [authSession?.user?.id, cloudReady, cloudTripId, cloudVersion, profileRetry]);
 
   useEffect(() => {
-    if (!supabase || !authSession?.user?.id || !cloudReady || !cloudTripId || guestMode) {
+    if (!cloudConfigured || !authSession?.user?.id || !cloudReady || !cloudTripId || guestMode) {
       setBudgetMembersState({ tripId: null, members: [], status: 'idle', error: '' });
       return undefined;
     }
@@ -211,13 +220,11 @@ function AppContent({ session, localTrip }) {
     const request = ++budgetMembersRequestRef.current;
     setBudgetMembersState({ tripId: cloudTripId, members: [], status: 'loading', error: '' });
     const loadMembers = async () => {
-      const { data, error } = await supabase.rpc('get_trip_participants', { p_trip_id: cloudTripId });
-      if (error) throw error;
-      if (!Array.isArray(data)) throw new Error('A resposta de participantes da viagem é inválida.');
+      const members = await fetchTripParticipants(cloudTripId);
       if (active && request === budgetMembersRequestRef.current) {
         setBudgetMembersState({
           tripId: cloudTripId,
-          members: data.filter((member) => String(member?.user_id || '').trim()),
+          members,
           status: 'ready',
           error: '',
         });
@@ -237,24 +244,18 @@ function AppContent({ session, localTrip }) {
   }, [authSession?.user?.id, budgetMembersRetry, cloudReady, cloudTripId, cloudVersion, guestMode]);
 
   useEffect(() => {
-    if (!supabase || !authSession?.user?.id || !cloudReady) {
+    if (!cloudConfigured || !authSession?.user?.id || !cloudReady) {
       setTripIconUrlsByTrip({});
       setTripIconError('');
       return undefined;
     }
     let active = true;
     const loadTripIcons = async () => {
-      const results = await Promise.all(cloudTrips
-        .filter((trip) => trip.icon_path)
-        .map(async (trip) => {
-          try { return { id: trip.id, url: await createTripIconUrl(supabase, trip.icon_path) }; }
-          catch (error) { return { id: trip.id, error }; }
-        }));
+      const { urls, error } = await fetchTripIconUrls(cloudTrips);
       if (!active) return;
-      setTripIconUrlsByTrip(Object.fromEntries(results.filter((result) => result.url).map(({ id, url }) => [id, url])));
-      const failed = results.find((result) => result.error);
-      setTripIconError(failed
-        ? `Não foi possível carregar um ícone de viagem: ${describeSchemaError(failed.error)}`
+      setTripIconUrlsByTrip(urls);
+      setTripIconError(error
+        ? `Não foi possível carregar um ícone de viagem: ${describeSchemaError(error)}`
         : '');
     };
     loadTripIcons().catch((error) => {
@@ -264,19 +265,13 @@ function AppContent({ session, localTrip }) {
   }, [authSession?.user?.id, cloudReady, cloudTrips, cloudVersion]);
 
   const saveProfileIcon = async ({ icon, photo, useExistingPhoto, displayName }) => {
-    const photoPath = photo ? await uploadProfilePhoto(supabase, userId, photo) : useExistingPhoto ? profileIconsByUser[userId]?.photoPath : null;
+    const profile = await saveProfile(userId, {
+      icon, photo, displayName,
+      existingPhotoPath: useExistingPhoto ? profileIconsByUser[userId]?.photoPath : null,
+    }, isCurrentSession);
     if (!isCurrentSession()) return;
-    const { error } = await supabase.from('user_profiles').upsert({ user_id: userId, icon: photoPath ? null : icon || null, photo_path: photoPath || null, display_name: displayName || null });
-    if (!isCurrentSession()) return;
-    if (error) {
-      if (photo) {
-        const { error: cleanupError } = await supabase.storage.from(PROFILE_PHOTO_BUCKET).remove([photoPath]);
-        if (cleanupError) throw new Error(`${describeSchemaError(error)} Não foi possível remover a foto enviada: ${cleanupError.message}`);
-      }
-      throw error;
-    }
     profileRequestRef.current += 1;
-    setProfileIconsByUser((current) => ({ ...current, [userId]: { icon: photoPath ? null : icon, photoPath, photoUrl: profilePhotoUrl(supabase, photoPath), displayName } }));
+    setProfileIconsByUser((current) => ({ ...current, [userId]: profile }));
     setHistoryProfileRevision((value) => value + 1);
     setProfileError('');
   };
@@ -297,7 +292,7 @@ function AppContent({ session, localTrip }) {
   }, [state, localTrip, isCurrentSession]);
 
   useEffect(() => {
-    if (!supabase || !authSession?.user?.id) {
+    if (!cloudConfigured || !authSession?.user?.id) {
       setCloudLoading(false);
       return undefined;
     }
@@ -308,15 +303,7 @@ function AppContent({ session, localTrip }) {
     setNeedsTripSetup(false);
 
     const loadWorkspace = async () => {
-      const loadTrips = async () => {
-        const { data, error } = await supabase
-          .from('trips')
-          .select('id, name, state, version, updated_at, owner_id, icon_path')
-          .order('updated_at', { ascending: false });
-        if (error) throw error;
-        return data || [];
-      };
-      let trips = await loadTrips();
+      let trips = await listSharedTrips();
       if (!active || !isCurrentSession()) return;
       const inviteToken = new URLSearchParams(window.location.search).get('invite');
       if (inviteToken) {
@@ -327,17 +314,16 @@ function AppContent({ session, localTrip }) {
           try {
             let acceptPromise = invitePromisesRef.current.get(inviteToken);
             if (!acceptPromise) {
-              acceptPromise = supabase.rpc('accept_trip_invite', { p_token: inviteToken });
+              acceptPromise = acceptTripInvite(inviteToken);
               invitePromisesRef.current.set(inviteToken, acceptPromise);
             }
-            const { data: acceptedTrip, error: inviteError } = await acceptPromise;
+            const acceptedTrip = await acceptPromise;
             if (!active || !isCurrentSession()) return;
-            if (inviteError) throw inviteError;
-            if (!acceptedTrip?.id) throw new Error('O convite foi aceito, mas não foi possível identificar a viagem.');
             writeActiveTrip(userId, acceptedTrip.id);
             window.history.replaceState({}, '', window.location.pathname);
-            trips = await loadTrips();
+            trips = await listSharedTrips();
           } catch (inviteError) {
+            if (!active || !isCurrentSession()) return;
             setCloudError(inviteError.message || 'Não foi possível aceitar o convite.');
           }
         }
@@ -387,10 +373,9 @@ function AppContent({ session, localTrip }) {
   }, [userId, workspaceRetry, isCurrentSession]);
 
   useEffect(() => {
-    if (!supabase || !cloudReady || !cloudTripId || !authSession) return undefined;
-    let active = true;
+    if (!cloudConfigured || !cloudReady || !cloudTripId || !authSession) return undefined;
     const reconcileTrip = (incoming) => {
-      if (!active || !isCurrentSession() || !incoming || incoming.id !== tripIdRef.current) return;
+      if (!isCurrentSession() || !incoming || incoming.id !== tripIdRef.current) return;
       const incomingVersion = Number(incoming.version);
       if (incomingVersion <= versionRef.current) return;
       setCloudTrips((current) => current.map((trip) => trip.id === incoming.id ? { ...trip, ...incoming } : trip));
@@ -415,39 +400,11 @@ function AppContent({ session, localTrip }) {
       setLocalState(normalizeTripState(incoming.state));
       setNotice('Viagem atualizada');
     };
-    const channel = supabase.channel(`shared-trip-${cloudTripId}`)
-      .on('postgres_changes', {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'trips',
-        filter: `id=eq.${cloudTripId}`,
-      }, (payload) => reconcileTrip(payload.new))
-      .subscribe((status) => {
-        if (!active) return;
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setCloudError('Conexão em tempo real indisponível. As alterações salvas ainda podem ser recarregadas.');
-        } else if (status === 'SUBSCRIBED') {
-          setCloudError('');
-          supabase.from('trips')
-            .select('id, name, state, version, updated_at, owner_id, icon_path')
-            .eq('id', cloudTripId)
-            .maybeSingle()
-            .then(({ data, error }) => {
-              if (!active) return;
-              if (error) {
-                setCloudError(`Canal conectado, mas não foi possível confirmar a versão atual: ${error.message}`);
-              } else if (!data) {
-                setCloudError('A viagem compartilhada não está mais disponível para esta conta.');
-              } else {
-                reconcileTrip(data);
-              }
-            })
-            .catch((error) => {
-              if (active) setCloudError(`Não foi possível confirmar a versão atual: ${error.message}`);
-            });
-        }
-      });
-    return () => { active = false; supabase.removeChannel(channel); };
+    return subscribeToTrip(cloudTripId, {
+      onTrip: reconcileTrip,
+      onConnected: () => { if (isCurrentSession()) setCloudError(''); },
+      onError: (message) => { if (isCurrentSession()) setCloudError(message); },
+    });
   }, [cloudReady, cloudTripId, userId, isCurrentSession]);
 
   useEffect(() => {
@@ -468,17 +425,9 @@ function AppContent({ session, localTrip }) {
     const timer = setTimeoutAsync(async () => {
       if (!isCurrentSession() || !dirtyRef.current || syncConflict || pendingWriteRef.current || tripIdRef.current !== tripId) return;
       pendingWriteRef.current = { state: snapshot, version: expectedVersion + 1 };
-      const { data, error } = await supabase.rpc('save_shared_trip', {
-        p_trip_id: tripId,
-        p_expected_version: expectedVersion,
-        p_state: snapshot,
-      });
+      const data = await saveSharedTrip(tripId, expectedVersion, snapshot);
       if (!isCurrentSession() || tripIdRef.current !== tripId) return;
       pendingWriteRef.current = null;
-      if (error) {
-        setCloudError(`Não foi possível sincronizar. A edição foi preservada neste navegador. ${error.message}`);
-        return;
-      }
       if (data.conflict) {
         setSyncConflict({ localState: stateRef.current, remote: data });
         setCloudError('');
@@ -495,7 +444,7 @@ function AppContent({ session, localTrip }) {
     }, 500, (error) => {
       if (!isCurrentSession() || tripIdRef.current !== tripId) return;
       pendingWriteRef.current = null;
-      setCloudError(`Falha ao sincronizar; a edição local foi preservada. ${error.message}`);
+      setCloudError(`Não foi possível sincronizar. A edição foi preservada neste navegador. ${error.message}`);
     });
     return () => window.clearTimeout(timer);
   }, [state, cloudReady, cloudTripId, cloudVersion, userId, isCurrentSession, syncConflict, syncRetry]);
@@ -598,9 +547,8 @@ function AppContent({ session, localTrip }) {
     } else {
       sharedState = createEmptyTripState(name.trim());
     }
-    const { data, error } = await supabase.rpc('create_shared_trip', { p_name: name.trim(), p_state: sharedState });
+    const data = await createTrip(name, sharedState);
     if (!isCurrentSession() || tripIdRef.current !== cloudTripId) return;
-    if (error) throw error;
     writeActiveTrip(userId, data.id);
     tripIdRef.current = data.id;
     versionRef.current = Number(data.version);
@@ -619,10 +567,8 @@ function AppContent({ session, localTrip }) {
   const acceptInvite = async (token) => {
     const blockedReason = tripChangeBlockReason();
     if (blockedReason) throw new Error(blockedReason);
-    const { data, error } = await supabase.rpc('accept_trip_invite', { p_token: token.trim() });
+    const data = await acceptTripInvite(token);
     if (!isCurrentSession() || tripIdRef.current !== cloudTripId) return;
-    if (error) throw error;
-    if (!data?.id) throw new Error('O convite foi aceito, mas não foi possível identificar a viagem.');
     writeActiveTrip(userId, data.id);
     window.history.replaceState({}, '', window.location.pathname);
     setCloudError('');
@@ -662,10 +608,8 @@ function AppContent({ session, localTrip }) {
       const blockedReason = tripChangeBlockReason();
       if (blockedReason) throw new Error(blockedReason);
     }
-    const { data, error } = await supabase.rpc('delete_shared_trip', { p_trip_id: tripId });
+    await deleteTrip(tripId);
     if (!isCurrentSession() || tripIdRef.current !== cloudTripId) return;
-    if (error) throw error;
-    if (data?.id !== tripId || data?.deleted !== true) throw new Error('Não foi possível confirmar a exclusão da viagem.');
 
     const remainingTrips = cloudTrips.filter((item) => item.id !== tripId);
     setCloudTrips(remainingTrips);
@@ -934,21 +878,15 @@ function AppContent({ session, localTrip }) {
         }
         try {
           if (values.tripIconFile) {
-            uploadedIconPath = await uploadTripIcon(supabase, cloudTripId, values.tripIconFile);
+            uploadedIconPath = await uploadIcon(cloudTripId, values.tripIconFile);
             if (!isCurrentSession() || tripIdRef.current !== cloudTripId) return;
             nextIconPath = uploadedIconPath;
           } else {
             nextIconPath = null;
           }
           if (nextIconPath !== currentIconPath) {
-            const { data, error } = await supabase.rpc('set_shared_trip_icon', {
-              p_trip_id: cloudTripId,
-              p_expected_version: versionRef.current,
-              p_icon_path: nextIconPath,
-            });
+            const data = await setSharedTripIcon(cloudTripId, versionRef.current, nextIconPath);
             if (!isCurrentSession() || tripIdRef.current !== cloudTripId) return;
-            if (error) throw error;
-            if (data?.conflict) throw new Error('A viagem mudou. Recarregue a versão compartilhada antes de alterar o ícone.');
             versionRef.current = Number(data.version);
             setCloudVersion(Number(data.version));
             setCloudTrips((current) => current.map((trip) => trip.id === cloudTripId ? { ...trip, ...data } : trip));
@@ -958,7 +896,7 @@ function AppContent({ session, localTrip }) {
               return next;
             });
             if (currentIconPath) {
-              try { await removeTripIcon(supabase, currentIconPath); }
+              try { await removeIcon(currentIconPath); }
               catch (cleanupError) {
                 setNotice(`Ícone atualizado, mas o arquivo anterior não foi removido: ${describeSchemaError(cleanupError)}`);
               }
@@ -966,7 +904,7 @@ function AppContent({ session, localTrip }) {
           }
         } catch (saveError) {
           if (isCurrentSession() && uploadedIconPath) {
-            try { await removeTripIcon(supabase, uploadedIconPath); }
+            try { await removeIcon(uploadedIconPath); }
             catch (cleanupError) {
               throw new Error(`${describeSchemaError(saveError)} Não foi possível remover a nova imagem enviada: ${describeSchemaError(cleanupError)}`);
             }
@@ -1336,7 +1274,7 @@ function AppContent({ session, localTrip }) {
   const exportPdf = () => window.print();
 
   const renderSchedulePage = () => renderSchedule({ state, totalDaysDraft, changeTotalDays, commitTotalDays, tripEnd: scheduleEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, updateTrip, askAllocation, reorderStop, openForm, removeStop });
-  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId: authSession?.user?.id, profileIconsByUser, supabase, cloudTripId, cloudVersion, tripIconUrl: tripIconUrlsByTrip[cloudTripId] });
+  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId: authSession?.user?.id, profileIconsByUser, cloudTripId, cloudVersion, tripIconUrl: tripIconUrlsByTrip[cloudTripId] });
   const renderPlacesPage = () => renderPlaces({ state, setState, openForm, removeItem, travelers: state.trip.travelers?.length || 1 });
   const renderStaysPage = () => renderStays({ state, stopDates, dateConflicts, openForm, removeItem, updateStayDates, destinationStops, travelers: state.trip.travelers?.length || 1 });
   const preferMovement = (movementId) => setState((current) => {
@@ -1460,8 +1398,8 @@ function AppContent({ session, localTrip }) {
   const profileName = profileIconsByUser[authSession?.user?.id]?.displayName?.trim() || authSession?.user?.email || 'Viajante';
 
   if (signingOut) return <LoadingPage message="Saindo da conta..." />;
-  if (supabase && authSession && cloudLoading) return <LoadingPage message="Carregando viagem compartilhada..." />;
-  if (supabase && authSession && needsTripSetup) return <TripWorkspaceSetup
+  if (cloudConfigured && authSession && cloudLoading) return <LoadingPage message="Carregando viagem compartilhada..." />;
+  if (cloudConfigured && authSession && needsTripSetup) return <TripWorkspaceSetup
     email={authSession.user.email}
     inviteToken={inviteTokenInUrl}
     error={cloudError}
@@ -1470,7 +1408,7 @@ function AppContent({ session, localTrip }) {
     onRetry={() => { setCloudError(''); setWorkspaceRetry((value) => value + 1); }}
     onSignOut={signOut}
   />;
-  if (supabase && authSession && !cloudReady) return <LoadingPage
+  if (cloudConfigured && authSession && !cloudReady) return <LoadingPage
     message={cloudError ? 'Não foi possível carregar sua viagem.' : 'Conectando à viagem compartilhada...'}
     error={cloudError}
     onRetry={() => { setCloudError(''); setWorkspaceRetry((value) => value + 1); }}
@@ -1501,7 +1439,7 @@ function AppContent({ session, localTrip }) {
     </aside>
     {mobileNav && <button className="mobile-backdrop" aria-label="Fechar menu" onClick={() => setMobileNav(false)} />}
     <main className="main-area">
-      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><nav className="breadcrumbs" aria-label="Caminho da página">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span aria-hidden="true">›</span>{page === 'overview' ? <strong className="breadcrumb-trip">{state.trip.name}</strong> : <a className="breadcrumb-trip breadcrumb-trip-link" href={getPathForPage('overview')} onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); setPage('overview'); } }}>{state.trip.name}</a>}<span aria-hidden="true">›</span><b aria-current="page">{activeNav?.label}</b></nav><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : localSaveFailed ? 'Alterações não salvas' : notice || 'Salvo neste dispositivo'}</span>{cloudReady && <TripChangeHistory key={cloudTripId} supabase={supabase} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} profileRevision={historyProfileRevision} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
+      <header className="topbar"><button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button><nav className="breadcrumbs" aria-label="Caminho da página">{cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}<span aria-hidden="true">›</span>{page === 'overview' ? <strong className="breadcrumb-trip">{state.trip.name}</strong> : <a className="breadcrumb-trip breadcrumb-trip-link" href={getPathForPage('overview')} onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); setPage('overview'); } }}>{state.trip.name}</a>}<span aria-hidden="true">›</span><b aria-current="page">{activeNav?.label}</b></nav><div className="topbar-actions"><span className="save-status"><i /> {cloudReady ? syncConflict ? 'Conflito de edição' : cloudError ? 'Sincronização pendente' : notice || 'Compartilhado em tempo real' : localSaveFailed ? 'Alterações não salvas' : notice || 'Salvo neste dispositivo'}</span>{cloudReady && <TripChangeHistory key={cloudTripId} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} profileRevision={historyProfileRevision} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div></header>
       <div className="page-content">
         {localSaveFailed && <div className="alert warning cloud-alert" role="alert">
           <p>Não foi possível salvar neste dispositivo. Baixe a viagem antes de sair.</p>
@@ -1540,12 +1478,12 @@ function AppContent({ session, localTrip }) {
 }
 
 export default function App() {
-  const session = useSession(supabase);
+  const session = useSession();
   let content;
   if (!session.authReady) {
     content = <LoadingPage message="Verificando sua conta..." />;
-  } else if (supabase && !session.authSession && !session.guestMode) {
-    content = <AuthPanel supabase={supabase} inviteToken={new URLSearchParams(window.location.search).get('invite')} onGuest={() => session.setGuestMode(true)} />;
+  } else if (cloudConfigured && !session.authSession && !session.guestMode) {
+    content = <AuthPanel inviteToken={new URLSearchParams(window.location.search).get('invite')} onGuest={() => session.setGuestMode(true)} />;
   } else {
     content = <SessionWorkspace session={session} />;
   }

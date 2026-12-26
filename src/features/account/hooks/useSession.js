@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { cloudConfigured } from '../../../lib/supabase.js';
+import { readSession, signOut as endSession, subscribeToAuth } from '../services/auth.js';
 
-export function useSession(supabase) {
+export function useSession() {
   const mounted = useRef(true);
   const current = useRef({ scopeId: 0, userId: null });
-  const [session, setSession] = useState({ authReady: !supabase, authSession: null, scopeId: 0 });
+  const [session, setSession] = useState({ authReady: !cloudConfigured, authSession: null, scopeId: 0 });
   const [guestMode, setGuestMode] = useState(false);
 
   // Invalide respostas antigas imediatamente, inclusive em uma sequência A → B → A.
@@ -17,19 +19,19 @@ export function useSession(supabase) {
   }, []);
 
   useEffect(() => {
-    if (!supabase) return undefined;
+    if (!cloudConfigured) return undefined;
     mounted.current = true;
     let active = true;
     let receivedEvent = false;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, next) => {
+    const unsubscribe = subscribeToAuth((event, next) => {
       if (!active || (event === 'INITIAL_SESSION' && receivedEvent)) return;
       receivedEvent = true;
       applySession(event === 'SIGNED_OUT' ? null : next);
     });
     const load = async () => {
       try {
-        const { data, error } = await supabase.auth.getSession();
-        if (active && !receivedEvent) applySession(error ? null : data?.session);
+        const initial = await readSession();
+        if (active && !receivedEvent) applySession(initial);
       } catch {
         if (active && !receivedEvent) applySession(null);
       }
@@ -38,15 +40,14 @@ export function useSession(supabase) {
     return () => {
       active = false;
       mounted.current = false;
-      subscription.unsubscribe();
+      unsubscribe();
     };
-  }, [supabase, applySession]);
+  }, [applySession]);
 
   const isCurrentSession = useCallback(() => mounted.current && current.current.scopeId === session.scopeId, [session.scopeId]);
   const signOut = async () => {
     if (!isCurrentSession()) return;
-    const { error } = await supabase.auth.signOut();
-    if (error) throw error;
+    await endSession();
     if (isCurrentSession()) applySession(null);
   };
 

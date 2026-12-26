@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { describeSchemaError } from '../lib/schemaError.js';
-
-const PAGE_SIZE = 20;
+import { fetchTripHistory } from '../features/collaboration/services/history.js';
 
 export default function TripChangeHistory({ supabase, tripId, version, profileRevision }) {
   const [entries, setEntries] = useState([]);
@@ -17,16 +16,10 @@ export default function TripChangeHistory({ supabase, tripId, version, profileRe
     setLoading(true);
     setError('');
     try {
-      const { data, error: queryError } = await supabase.from('trip_change_history')
-        .select('version, author_name, changed_at, changes')
-        .eq('trip_id', tripId)
-        .order('version', { ascending: false })
-        .range(offset, offset + PAGE_SIZE);
-      if (queryError) throw queryError;
+      const page = await fetchTripHistory(tripId, offset, supabase);
       if (request !== requestRef.current) return;
-      const page = data || [];
-      setEntries((previous) => offset ? [...previous, ...page.slice(0, PAGE_SIZE)] : page.slice(0, PAGE_SIZE));
-      setHasMore(page.length > PAGE_SIZE);
+      setEntries((previous) => offset ? [...previous, ...page.entries] : page.entries);
+      setHasMore(page.hasMore);
     } catch (loadError) {
       if (request === requestRef.current) setError(`Não foi possível carregar o histórico: ${describeSchemaError(loadError)}`);
     } finally {

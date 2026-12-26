@@ -138,7 +138,7 @@ describe('gestão de várias viagens', () => {
     const user = userEvent.setup();
     const exit = Promise.withResolvers();
     supabaseMock.auth.signOut.mockReturnValueOnce(exit.promise);
-    supabaseMock.rpc.mockImplementation(async (name) => ({ data: name === 'save_shared_trip' ? { version: 2 } : [] }));
+    supabaseMock.rpc.mockImplementation(async (name) => ({ data: name === 'save_shared_trip' ? { version: 2, conflict: false } : [] }));
     localStorage.setItem(LOCAL_TRIP_KEY, local);
     render(<App />);
     await logout(user);
@@ -195,7 +195,7 @@ describe('gestão de várias viagens', () => {
     const backup = (userId, tripId) => JSON.stringify({ userId, tripId, baseVersion: 1, state: { trip: { name: 'Pendente' } } });
     localStorage.setItem(beta, backup('user-1', 'trip-beta'));
     localStorage.setItem(otherAlpha, backup('user-2', 'trip-alpha'));
-    supabaseMock.rpc.mockImplementation(async (name) => ({ data: name === 'save_shared_trip' ? { version: 3 } : [] }));
+    supabaseMock.rpc.mockImplementation(async (name) => ({ data: name === 'save_shared_trip' ? { version: 3, conflict: false } : [] }));
     render(<App />);
     await screen.findByRole('heading', { name: 'Alpha' });
     const update = supabaseMock.channel.mock.results[0].value.on.mock.calls[0][2];
@@ -223,7 +223,7 @@ describe('gestão de várias viagens', () => {
     authEvent('SIGNED_IN', otherSession);
     await screen.findByText('member@example.test');
     act(() => update({ new: { ...trips[0], version: 2, state: { trip: { name: 'Antiga' } } } }));
-    await act(async () => save.resolve({ data: { version: 2 } }));
+    await act(async () => save.resolve({ data: { version: 2, conflict: false } }));
     expect(screen.getByRole('heading', { name: 'Alpha' })).toBeTruthy();
     expect(screen.queryByText('Só da primeira conta')).toBeNull();
     expect(localStorage.getItem(key)).toBe(original);
