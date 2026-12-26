@@ -10,7 +10,7 @@ de recuperação abaixo foram consultadas; elas não foram mergeadas.
 | 01 | Concluído | — | PR #58 mergeado; documentação arquitetural e roadmap. |
 | 02 | Concluído | 01 | PR #59 mergeado; sessão, seleção e armazenamento local isolados. |
 | 03 | Concluído | 02 | PR #63 mergeado em `origin/main` (`27c675a`); contratos de Auth, colaboração, viagens, ícones e Realtime cobertos por testes de serviço. |
-| 04 | Em revisão | 03 | PR #64 aberto a partir da branch `refactor/onda1-04-sincronizacao`, baseada em `origin/main` (`882405e`), commit `ae18aff`. Recuperação seletiva de `296ef61`, `f4e5365` e `df43826`; o agregador `6ee38dd` não foi mergeado. Reducer/hook de sincronização, pendência, edição concorrente, participantes compartilhados e exportação foram integrados. Validação local: `npm test` (255 testes), `npm run build`, `npm run check:criteria -- origin/main` e `git diff --check`. Próxima ação: acompanhar CI e aguardar merge humano. |
+| 04 | Em revisão | 03 | PR #64 aberto a partir da branch `refactor/onda1-04-sincronizacao`, baseada em `origin/main` (`882405e`), SHA atual `0f9052a`. Recuperação seletiva de `296ef61`, `f4e5365` e `df43826`; o agregador `6ee38dd` não foi mergeado. Reducer/hook de sincronização, pendência, edição concorrente, participantes compartilhados e exportação foram integrados. Validação local: `npm test` (255 testes), `npm run build`, `npm run check:criteria -- origin/main` e `git diff --check`; Vercel passou no PR. Próxima ação: aguardar revisão e merge humano. |
 | 05 | Concluído | 01 | PR #60 mergeado; `shared/ui` e correções de diálogo/seleção. |
 | 06–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
 
