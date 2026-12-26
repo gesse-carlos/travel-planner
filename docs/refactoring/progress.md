@@ -10,9 +10,10 @@ de recuperação abaixo foram consultadas; elas não foram mergeadas.
 | 01 | Concluído | — | PR #58 mergeado; documentação arquitetural e roadmap. |
 | 02 | Concluído | 01 | PR #59 mergeado; sessão, seleção e armazenamento local isolados. |
 | 03 | Concluído | 02 | PR #63 mergeado em `origin/main` (`27c675a`); contratos de Auth, colaboração, viagens, ícones e Realtime cobertos por testes de serviço. |
-| 04 | Em revisão | 03 | PR #64 aberto a partir da branch `refactor/onda1-04-sincronizacao`, baseada em `origin/main` (`882405e`), SHA atual `0f9052a`. Recuperação seletiva de `296ef61`, `f4e5365` e `df43826`; o agregador `6ee38dd` não foi mergeado. Reducer/hook de sincronização, pendência, edição concorrente, participantes compartilhados e exportação foram integrados. Validação local: `npm test` (255 testes), `npm run build`, `npm run check:criteria -- origin/main` e `git diff --check`; Vercel passou no PR. Próxima ação: aguardar revisão e merge humano. |
+| 04 | Concluído | 03 | PR #64 mergeado em `origin/main` (`e30f3cb`); reducer/hook de sincronização, pendência, edição concorrente, participantes compartilhados e exportação integrados. |
 | 05 | Concluído | 01 | PR #60 mergeado; `shared/ui` e correções de diálogo/seleção. |
-| 06–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
+| 06 | Em revisão | 04 | PR #65 aberto contra `main`, implementado na branch `refactor/onda2-06-orcamento` a partir de `origin/main` (`e30f3cb`). Totais e saldo usam `src/lib/budget.js`; a regra R16 usa somente `trip.travelers`, com mínimo de um, sem contar membros colaboradores. `npm test` (258 testes), `npm run build` e `git diff --check` passaram. O verificador de critérios ficou limitado por `spawnSync git EPERM` no Node; aguardar revisão e merge humano. |
+| 07–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
 
 ## Recuperação dos trabalhos parciais
 
@@ -41,6 +42,5 @@ reaplique a branch de recovery nem altere o Supabase remoto.
 
 ## Próxima ação
 
-O PR 04 aguarda revisão e merge humano. Depois do merge, o próximo PR elegível
-é o 06, conforme o roadmap; não o inicie automaticamente. Recomendação inicial:
-GPT-5.6, raciocínio Extra-alto para o PR 04 e Médio para o PR 06.
+O PR-06 aguarda revisão e merge humano. Não iniciar o PR-07 automaticamente.
+Recomendação: GPT-5.6, raciocínio Médio.
