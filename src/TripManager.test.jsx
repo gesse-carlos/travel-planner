@@ -389,8 +389,11 @@ describe('gestão de várias viagens', () => {
 
     await user.click(deleteButton);
     const confirmDialog = screen.getByRole('dialog', { name: 'Excluir viagem' });
+    expect(dialog.closest('[inert]')).toBeTruthy();
     expect(confirmDialog.textContent).toContain('Todos os dados, membros e convites serão removidos.');
     await user.click(within(confirmDialog).getByRole('button', { name: 'Cancelar' }));
+    expect(dialog.closest('[inert]')).toBeNull();
+    expect(document.activeElement).toBe(deleteButton);
     expect(supabaseMock.rpc.mock.calls.some(([name]) => name === 'delete_shared_trip')).toBe(false);
     expect(within(dialog).getByText('Beta')).toBeTruthy();
     supabaseMock.rpc.mockResolvedValueOnce({ data: { id: 'trip-beta', deleted: true }, error: null });

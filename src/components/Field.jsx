@@ -1,4 +1,5 @@
 import React from 'react';
+import Select from '../shared/ui/Select.jsx';
 
 function Field({ field, value, onChange }) {
   const common = {
@@ -13,7 +14,7 @@ function Field({ field, value, onChange }) {
     {field.type === 'checkbox'
       ? <input {...common} type="checkbox" checked={Boolean(value)} />
       : field.type === 'select'
-      ? <select {...common}><option value="">Selecione</option>{field.options.map((option) => <option key={option.value || option} value={option.value || option} disabled={option.disabled}>{option.label || option}</option>)}</select>
+      ? <Select {...common} options={field.options} />
       : field.type === 'textarea'
         ? <textarea {...common} rows={3} placeholder={field.placeholder || ''} />
         : <><input {...common} type={field.type || 'text'} list={field.suggestions?.length ? `${field.name}-suggestions` : undefined} placeholder={field.placeholder || ''} min={field.min} max={field.max} step={field.step} />

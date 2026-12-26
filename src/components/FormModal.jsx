@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import Icon from './Icon.jsx';
+import Dialog, { DialogActions, DialogError } from '../shared/ui/Dialog.jsx';
 import Field from './Field.jsx';
 import IconPicker, { tripIcons } from './IconPicker.jsx';
 import { getCountryCode } from '../data/countries.js';
@@ -104,9 +104,7 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
       setSaving(false);
     }
   };
-  return <div className="modal-backdrop" role="presentation" aria-hidden={hidden || undefined} onMouseDown={(event) => !saving && event.target === event.currentTarget && onClose()}>
-    <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <header className="modal-head"><div><p className="eyebrow">{modal.eyebrow || 'PLANEJAMENTO DA VIAGEM'}</p><h2 id="modal-title">{modal.title}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar" disabled={saving}><Icon name="close" /></button></header>
+  return <Dialog titleId="modal-title" title={modal.title} eyebrow={modal.eyebrow || undefined} hidden={hidden} busy={saving} onClose={onClose}>
       {(modal.kind === 'stop' || modal.kind === 'newStop') && <p className="stop-date-help">Destinos incluem as datas inicial e final. O check-out é opcional, não conta como dia alocado e, se vazio, considera o dia seguinte ao fim. Voos e transportes só têm partida e chegada (ex.: 26→27) e não consomem dias da viagem. Bate-volta acontece dentro dos dias de outra etapa (escolha-a no seletor), com ida e retorno na mesma data e sem pernoite; não consome dias da distribuição da viagem. Ao mudar dias, a data final e as etapas consecutivas seguintes são ajustadas.</p>}
       {modal.kind === 'budget' && budgetSharedTrip && budgetMemberStatus === 'loading' && <p className="stop-date-help" role="status">Carregando os participantes da viagem. A opção Compartilhado continua disponível.</p>}
       {modal.kind === 'budget' && budgetSharedTrip && budgetMemberStatus === 'error' && <div className="stop-date-help" role="alert">
@@ -161,12 +159,9 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
             if (modal.kind === 'budget' && field.name === 'travelerSelection') {
               resolvedField = { ...resolvedField, options: budgetTravelerOptions };
             }
-            const legacyOption = value => resolvedField.type === 'select' && value && !resolvedField.options?.some(option => (option.value || option) === value)
-              ? [{ value, label: value }, ...resolvedField.options]
-              : resolvedField.options;
             if (modal.kind === 'localMovement' && ['country', 'city'].includes(field.name)) {
               const name = field.name;
-              const options = [...legacyOption(values[name]), { value: '__custom__', label: name === 'country' ? 'Outro país...' : 'Outra cidade...' }];
+              const options = [...resolvedField.options, { value: '__custom__', label: name === 'country' ? 'Outro país...' : 'Outra cidade...' }];
               return <React.Fragment key={name}>
                 <Field field={{ ...resolvedField, options }} value={customLocation[name] ? '__custom__' : values[name]} onChange={(_, value) => {
                   setCustomLocation((current) => ({ ...current, [name]: value === '__custom__', ...(name === 'country' ? { city: false } : {}) }));
@@ -184,7 +179,7 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
                   && <button type="button" className="inline-action" onClick={() => setValues((current) => applyPoints(current, importedPoints))}>Usar locais identificados</button>}
               </div>}
             </React.Fragment>;
-            return <Field key={field.name} field={{ ...resolvedField, options: legacyOption(values[field.name]) }} value={values[field.name]} onChange={setValue} />;
+            return <Field key={field.name} field={resolvedField} value={values[field.name]} onChange={setValue} />;
           })}</div>
         {modal.kind === 'localMovement' && <fieldset className="route-waypoints">
           <legend>Paradas intermediárias (em ordem)</legend>
@@ -230,11 +225,10 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
             </div>
           </div>}
         </>}
-        {error && <p className="auth-error" role="alert">{error}</p>}
-        <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose} disabled={saving}>Cancelar</button><button type="submit" className="button primary" disabled={saving}>{saving ? 'Salvando...' : modal.item ? 'Salvar alterações' : 'Adicionar'}</button></div>
+        <DialogError>{error}</DialogError>
+        <DialogActions onClose={onClose} busy={saving}><button type="submit" className="button primary" disabled={saving}>{saving ? 'Salvando...' : modal.item ? 'Salvar alterações' : 'Adicionar'}</button></DialogActions>
       </form>
-    </section>
-  </div>;
+  </Dialog>;
 }
 
 export default FormModal;

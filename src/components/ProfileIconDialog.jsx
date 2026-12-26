@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import Icon from './Icon.jsx';
+import Dialog, { DialogActions, DialogError } from '../shared/ui/Dialog.jsx';
 import IconPicker, { profileIcons } from './IconPicker.jsx';
 import { PROFILE_PHOTO_MAX_SIZE } from '../lib/profilePhoto.js';
 import { describeSchemaError } from '../lib/schemaError.js';
@@ -33,8 +33,8 @@ function ProfileIconForm({ value, onSave, onClose }) {
         <span id="profile-photo-status" className="profile-photo-status" aria-live="polite">{photo ? `Foto selecionada: ${photo.name}` : useExistingPhoto ? 'Foto atual selecionada' : 'Nenhum arquivo selecionado'}</span>
       </div>
     </div>
-    {error && <p className="auth-error" role="alert">{error}</p>}
-    <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose} disabled={busy}>Cancelar</button><button type="submit" className="button primary" disabled={busy}>{busy ? 'Salvando...' : 'Salvar perfil'}</button></div>
+    <DialogError>{error}</DialogError>
+    <DialogActions onClose={onClose} busy={busy}><button type="submit" className="button primary" disabled={busy}>{busy ? 'Salvando...' : 'Salvar perfil'}</button></DialogActions>
   </form>;
 }
 
@@ -45,13 +45,10 @@ export default function ProfileIconDialog({ value, loadError, onRetry, onSave, o
     try { await onSave(choice); }
     finally { setBusy(false); }
   };
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => !busy && event.target === event.currentTarget && onClose()}>
-    <section className="modal" role="dialog" aria-modal="true" aria-labelledby="profile-icon-title">
-      <header className="modal-head"><h2 id="profile-icon-title">Editar perfil</h2><button className="icon-btn" type="button" aria-label="Fechar" onClick={onClose} disabled={busy}><Icon name="close" /></button></header>
+  return <Dialog titleId="profile-icon-title" title="Editar perfil" eyebrow={null} busy={busy} onClose={onClose}>
       <p className="muted">Seu perfil é visível para pessoas que compartilham suas viagens. Fotos enviadas ficam acessíveis publicamente pelo link, mesmo após trocar o ícone.</p>
       {loadError
         ? <div className="auth-error" role="alert">{loadError} <button type="button" onClick={onRetry}>Tentar novamente</button></div>
         : <ProfileIconForm value={value} onSave={save} onClose={onClose} />}
-    </section>
-  </div>;
+  </Dialog>;
 }

@@ -1,3 +1,7 @@
+import { addDays as addCalendarDays, dayOffset } from './format.js';
+
+export { addCalendarDays };
+
 export const normalizeStops = (stops, fallback = []) => {
   if (!Array.isArray(stops)) return fallback;
   return stops.filter((stop) => stop !== null && typeof stop === 'object' && !Array.isArray(stop));
@@ -52,12 +56,6 @@ export const insertStopBeforeReturn = (stops, newStop) => {
   return [...currentStops, newStop];
 };
 
-export const addCalendarDays = (date, count) => {
-  const [year, month, day] = date.split('-').map(Number);
-  const result = new Date(Date.UTC(year, month - 1, day + count));
-  return `${result.getUTCFullYear()}-${String(result.getUTCMonth() + 1).padStart(2, '0')}-${String(result.getUTCDate()).padStart(2, '0')}`;
-};
-
 const isDate = (value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
   const [year, month, day] = value.split('-').map(Number);
@@ -66,11 +64,6 @@ const isDate = (value) => {
     && `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}` === value;
 };
 const stageDays = (stop) => Math.max(1, Number(stop.days) || 1);
-const dayOffset = (first, last) => {
-  const [firstYear, firstMonth, firstDay] = first.split('-').map(Number);
-  const [lastYear, lastMonth, lastDay] = last.split('-').map(Number);
-  return (Date.UTC(lastYear, lastMonth - 1, lastDay) - Date.UTC(firstYear, firstMonth - 1, firstDay)) / 86400000;
-};
 const isContiguous = (stop, nextStop) => nextStop.startDate === addCalendarDays(stop.endDate, 1);
 const endDateForAllocation = (startDate, days) => addCalendarDays(startDate, days - 1);
 

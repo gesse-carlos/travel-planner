@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useSession } from './features/account/hooks/useSession.js';
-import { readLocalTrip, writeLocalTrip } from './trip/storage/localTripStorage.js';
+import { persistLocalRepair, readLocalTrip, writeLocalTrip } from './trip/storage/localTripStorage.js';
 import { readActiveTrip, writeActiveTrip, removeActiveTrip } from './trip/storage/activeTripStorage.js';
 import { readLegacyPendingCopy, readPendingSync, writePendingSync, removePendingSync } from './trip/storage/pendingSyncStorage.js';
 import { downloadJson } from './trip/storage/downloadJson.js';
@@ -14,8 +14,7 @@ import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import { setTimeoutAsync } from './lib/asyncTimer.js';
 import {
   getLocationSuggestions,
-  getMovementBudgetValue,
-  getPreferredMovements,
+  getMovementBudgetSummary,
   getMatchingMovements,
   getStayLocation,
   getSuggestedStay,
@@ -284,9 +283,13 @@ function AppContent({ session, localTrip }) {
 
   useEffect(() => {
     if (!localTrip || !isCurrentSession()) return;
-    if (localTrip.status === 'ready' && state === localTrip.state) return;
     try {
-      writeLocalTrip(state);
+      if (localTrip.status === 'ready' && state === localTrip.state) {
+        if (!localTrip.repair) return;
+        persistLocalRepair(localTrip.repair);
+      } else {
+        writeLocalTrip(state);
+      }
       setLocalSaveFailed(false);
     } catch {
       setLocalSaveFailed(true);
@@ -530,14 +533,7 @@ function AppContent({ session, localTrip }) {
     item: modal?.kind === 'budget' ? modal.item : null,
   });
   const totalSpend = budgetTotals.actual;
-  const includedMovements = [
-    ...(state.transports || []).filter((item) => item.includeInBudget && !item.linkedBudgetId),
-    ...getPreferredMovements(state.localMovements || []).filter((item) => item.includeInBudget && !item.linkedBudgetId),
-  ];
-  const totalPlanned = budgetTotals.planned + includedMovements.reduce(
-    (sum, item) => sum + getMovementBudgetValue(item, 'BRL', state.trip.travelers?.length || 1),
-    0,
-  );
+  const totalPlanned = budgetTotals.planned + getMovementBudgetSummary(state, state.trip.travelers?.length || 1).total;
   const pendingPrep = state.prepTasks.filter((task) => !task.done).length;
   const pendingBookings = state.stays.filter((stay) => stay.status !== 'Reservado').length + state.reservations.filter((item) => item.status !== 'Reservado').length;
   const dateConflicts = useMemo(() => {
