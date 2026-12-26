@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { fetchTripParticipants } from '../features/collaboration/services/participants.js';
 import Icon from './Icon.jsx';
 import { ChosenIcon, profileIcons } from './IconPicker.jsx';
-import { profilePhotoUrl } from '../lib/profilePhoto.js';
+import { profileAvatarUrl } from '../features/account/services/profiles.js';
 import { describeSchemaError } from '../lib/schemaError.js';
 
 export default function TripParticipants({ supabase, tripId, version, localTravelers }) {
@@ -20,9 +21,7 @@ export default function TripParticipants({ supabase, tripId, version, localTrave
     setError('');
     setParticipants([]);
     try {
-      const { data, error: queryError } = await supabase.rpc('get_trip_participants', { p_trip_id: tripId });
-      if (queryError) throw queryError;
-      if (!Array.isArray(data)) throw new Error('Resposta inválida do servidor.');
+      const data = await fetchTripParticipants(tripId, supabase);
       if (request === requestRef.current) setParticipants(data);
     } catch (loadError) {
       if (request === requestRef.current) setError(`Não foi possível carregar os viajantes: ${describeSchemaError(loadError)}`);
@@ -65,7 +64,7 @@ export default function TripParticipants({ supabase, tripId, version, localTrave
       {error && tripId && <p role="alert">{error} <button type="button" onClick={load}>Tentar novamente</button></p>}
       {!loading && !error && !list.length && <p>Nenhum viajante encontrado.</p>}
       {!loading && !error && <ul>{list.map((participant) => <li key={participant.user_id}>
-        <ChosenIcon value={{ icon: participant.icon, photoUrl: tripId ? profilePhotoUrl(supabase, participant.photo_path) : null }} options={profileIcons} fallback={(participant.display_name || 'V').slice(0, 1).toUpperCase()} className="profile-avatar" />
+        <ChosenIcon value={{ icon: participant.icon, photoUrl: tripId ? profileAvatarUrl(participant.photo_path, supabase) : null }} options={profileIcons} fallback={(participant.display_name || 'V').slice(0, 1).toUpperCase()} className="profile-avatar" />
         <span>{participant.display_name || 'Usuário sem nome'}</span>
       </li>)}</ul>}
     </section>}
