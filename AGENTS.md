@@ -6,20 +6,27 @@ Os dados iniciais são demonstrativos.
 
 ## Como retomar uma tarefa
 
-1. Para a refatoração, confira [progresso](docs/refactoring/progress.md) e
-   a etapa relevante do [plano](docs/refactoring/roadmap.md). Confira o estado
-   da branch com `git status` e o diff com a base `main`.
-2. Localize a área em [Funcionalidades](FUNCIONALIDADES.md). Leia o critério,
-   a matriz de testes e os arquivos relacionados em `criteria-scope`. Busque
-   pelo ID do critério ou símbolo antes de carregar arquivos grandes.
-3. Consulte a [visão da arquitetura](docs/architecture/overview.md) para localizar
-   responsabilidades e as [convenções](docs/architecture/conventions.md) ao extrair
-   código. Para sessão ou gravação, leia o [contrato de estado](docs/architecture/state-management.md).
-   Registre escolhas duradouras nas [decisões](docs/architecture/decisions.md).
+1. Atualize `origin/main`. Leia o [progresso](docs/refactoring/progress.md), o
+   [roadmap](docs/refactoring/roadmap.md) e somente a especificação relevante
+   em `docs/refactoring/tasks/`.
+2. Identifique o próximo PR elegível ou valide o PR solicitado; confirme suas
+   dependências e merges no GitHub. Consulte a arquitetura existente antes de
+   propor decisões novas.
+3. Siga `docs/refactoring/execution-policy.md`, `model-policy.md` e a skill em
+   `.agents/skills/refactoring/SKILL.md`. Recupere trabalho parcial, crie uma
+   branch a partir de `main` e execute somente o escopo selecionado.
+4. Para mudanças funcionais, consulte `FUNCIONALIDADES.md`, `docs/criteria/`,
+   `criteria-scope` e os arquivos diretamente envolvidos. Valide e atualize
+   `progress.md` ao concluir; não inicie automaticamente o PR seguinte.
 
 Prefira os trechos diretamente envolvidos. [PROGRESS.md](PROGRESS.md) é um
 histórico geral. Reserve sua leitura para investigar uma decisão passada.
 Ao concluir uma etapa, atualize o progresso da refatoração com evidências e pendências.
+
+Não refaça a auditoria, não use subagentes por padrão e não altere código,
+testes, dependências, migrations, schema ou Supabase remoto fora do escopo
+explícito. Use `main` como base, abra PR contra `main` e aguarde aprovação
+humana para merge.
 
 ## Limites da arquitetura
 
