@@ -13,7 +13,6 @@ import { findStayStop, stayFitsStop } from './lib/stayDates.js';
 import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import {
   getLocationSuggestions,
-  getMovementBudgetSummary,
   getMatchingMovements,
   getStayLocation,
   getSuggestedStay,
@@ -41,6 +40,7 @@ import { countryMatches, getCountryCode, sameCity } from './data/countries.js';
 import { ensureEuropeanLocations, fallbackEuropeanLocations } from './data/locationData.js';
 import { getPageTitle, navItems } from './data/navigation.js';
 import { addDays, dayDiff, fmtDate, stableStringify, newId } from './lib/format.js';
+import { getBudgetSummary } from './lib/budget.js';
 import { mergeRecordEdit, stopFormValues } from './trip/model/editRecord.js';
 import { useTripSync } from './trip/hooks/useTripSync.js';
 import { useTripParticipants } from './trip/hooks/useTripParticipants.js';
@@ -65,7 +65,7 @@ import { renderOverview } from './pages/Overview.jsx';
 import { renderPlaces } from './pages/Places.jsx';
 import { renderStays } from './pages/Stays.jsx';
 import Transport from './pages/Transport.jsx';
-import { getBudgetTotals, renderBudget } from './pages/Budget.jsx';
+import { renderBudget } from './pages/Budget.jsx';
 import { renderReservations } from './pages/Reservations.jsx';
 import { renderChecklists } from './pages/Checklists.jsx';
 import { renderDocuments } from './pages/Documents.jsx';
@@ -322,7 +322,7 @@ function AppContent({ session, localTrip }) {
   const scheduleEnd = editingTotalDays.current && validDraftDays
     ? addDays(state.trip.startDate, draftDays - 1) : tripEnd;
   const destinationStops = stopDates.filter((stop) => stop.type !== 'flight');
-  const budgetTotals = getBudgetTotals(state.budgets);
+  const budgetSummary = getBudgetSummary(state);
   const sharedBudgetTrip = Boolean(cloudReady && cloudTripId && authSession && !guestMode);
   const { members: budgetMembers, status: budgetMemberStatus, error: budgetMemberError } = participants;
   const budgetTravelerOptions = buildBudgetTravelerOptions({
@@ -332,8 +332,8 @@ function AppContent({ session, localTrip }) {
     status: budgetMemberStatus,
     item: modal?.kind === 'budget' ? modal.item : null,
   });
-  const totalSpend = budgetTotals.actual;
-  const totalPlanned = budgetTotals.planned + getMovementBudgetSummary(state, state.trip.travelers?.length || 1).total;
+  const totalSpend = budgetSummary.actual;
+  const totalPlanned = budgetSummary.planned;
   const pendingPrep = state.prepTasks.filter((task) => !task.done).length;
   const pendingBookings = state.stays.filter((stay) => stay.status !== 'Reservado').length + state.reservations.filter((item) => item.status !== 'Reservado').length;
   const dateConflicts = useMemo(() => {
@@ -1165,7 +1165,6 @@ function AppContent({ session, localTrip }) {
     updateTrip,
     openForm,
     removeItem,
-    travelers: state.trip.travelers?.length || 1,
     budgetMembers,
     sharedBudgetTrip,
     budgetMemberStatus,

@@ -3,31 +3,19 @@ import Icon from '../components/Icon.jsx';
 import Empty from '../components/Empty.jsx';
 import { currency } from '../lib/format.js';
 import { getBudgetTravelerLabel } from '../lib/budgetTravelers.js';
-import { getMovementBudgetValue, getMovementTotal, getMovementBudgetSummary } from '../lib/movements.js';
-
-export const getBudgetBrlAmount = (item, field) => {
-  const amountField = item.currency === 'BRL' ? field : `${field}Brl`;
-  const amount = Number(item[amountField]);
-  return Number.isFinite(amount) && amount >= 0 ? amount : 0;
-};
-
-export const getBudgetTotals = (items = []) => items.reduce((totals, item) => ({
-  planned: totals.planned + getBudgetBrlAmount(item, 'estimated'),
-  actual: totals.actual + getBudgetBrlAmount(item, 'actual'),
-}), { planned: 0, actual: 0 });
+import { getBudgetBrlAmount, getBudgetSummary } from '../lib/budget.js';
+import { getMovementBudgetValue, getMovementTotal } from '../lib/movements.js';
 
 export const renderBudget = ({
   state,
   openForm,
   removeItem,
-  travelers = 1,
   budgetMembers = [],
   sharedBudgetTrip = false,
   budgetMemberStatus = 'ready',
 }) => {
-    const { planned: plannedEntries, actual: actualBase } = getBudgetTotals(state.budgets);
-    const { items: transportCosts, total: linkedTransportTotal } = getMovementBudgetSummary(state, travelers);
-    const plannedBase = plannedEntries + linkedTransportTotal;
+    const summary = getBudgetSummary(state);
+    const { planned: plannedBase, actual: actualBase, movementItems: transportCosts, travelerCount } = summary;
     return <section className="panel content-panel">
       <div className="section-top"><div><p className="eyebrow">CUSTOS DA VIAGEM</p><h2>Orçamento em reais</h2><p className="muted">Lance e acompanhe os valores em reais (BRL). Converta valores estrangeiros fora do app.</p></div><button className="button primary" onClick={() => openForm('budget')}><Icon name="plus" /> Adicionar custo</button></div>
       <div className="budget-totals"><div><span>Previsto em reais</span><strong>{currency(plannedBase, 'BRL')}</strong></div><div><span>Realizado em reais</span><strong>{currency(actualBase, 'BRL')}</strong></div><div><span>Saldo em reais (previsto − realizado)</span><strong>{currency(plannedBase - actualBase, 'BRL')}</strong></div></div>
@@ -39,8 +27,8 @@ export const renderBudget = ({
           <strong>{item.name || `${item.from} → ${item.to}`}</strong>
           <span>{item.city || item.to || item.destination || 'Destino não informado'}</span>
           {item.currency && item.currency !== 'BRL'
-            ? <small>{currency(getMovementTotal(item, travelers), item.currency)} na moeda original{Number(item.budgetAmountBrl) > 0 ? ` · incluído: ${currency(item.budgetAmountBrl, 'BRL')}` : ' · fora do total em reais até informar o equivalente'}</small>
-            : <small>Incluído no orçamento: {currency(getMovementBudgetValue(item, 'BRL', travelers), 'BRL')}</small>}
+            ? <small>{currency(getMovementTotal(item, travelerCount), item.currency)} na moeda original{Number(item.budgetAmountBrl) > 0 ? ` · incluído: ${currency(item.budgetAmountBrl, 'BRL')}` : ' · fora do total em reais até informar o equivalente'}</small>
+            : <small>Incluído no orçamento: {currency(getMovementBudgetValue(item, 'BRL', travelerCount), 'BRL')}</small>}
         </div>)}</div> : <p className="muted">Nenhum custo de deslocamento foi marcado para inclusão no orçamento.</p>}
       </section>
       {state.budgets.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Descrição</th><th>Destino / categoria</th><th>Viajante</th><th>Previsto (R$)</th><th>Realizado (R$)</th><th>Status</th><th></th></tr></thead><tbody>{state.budgets.map((item) => {
