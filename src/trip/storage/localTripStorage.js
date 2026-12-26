@@ -29,9 +29,26 @@ export function readLocalTrip() {
   if (raw === null) return { status: 'missing', state: initialState };
   try {
     const saved = JSON.parse(raw);
-    if (isTripDocument(saved)) return { status: 'ready', state: normalizeTripState(saved) };
+    if (isTripDocument(saved)) {
+      const state = normalizeTripState(saved);
+      const repaired = ['transports', 'localMovements'].filter(key =>
+        saved[key]?.some((item, index) => item.linkedBudgetId !== state[key][index].linkedBudgetId));
+      if (!repaired.length) return { status: 'ready', state };
+
+      // Preserve o documento original, inclusive áreas ausentes em versões antigas.
+      for (const key of repaired) saved[key] = state[key];
+      return { status: 'ready', state, repair: { raw, saved } };
+    }
   } catch { /* Ofereça o texto original para recuperação. */ }
   return { status: 'invalid', raw };
+}
+
+export function persistLocalRepair({ raw, saved }) {
+  const current = localStorage.getItem(LOCAL_TRIP_KEY);
+  const repaired = JSON.stringify(saved);
+  if (current === repaired) return;
+  if (current !== raw) throw new Error('A cópia local mudou durante a leitura.');
+  localStorage.setItem(LOCAL_TRIP_KEY, repaired);
 }
 
 export function writeLocalTrip(state) {

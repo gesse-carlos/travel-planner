@@ -1,3 +1,4 @@
+import { readLocalTrip, persistLocalRepair } from './trip/storage/localTripStorage.js';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -797,7 +798,18 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByText('Orçamento previsto').parentElement.textContent).toMatch(/R\$\s*100,00/);
   });
 
-  it('AC-TRANSPORTE-04 AC-ORCAMENTO-05: recupera vínculos legados inválidos e preserva o vínculo real', async () => {
+  it('AC-LOCAL-01: a correção de vínculo não sobrescreve uma viagem alterada em outra aba', () => {
+    const original = JSON.stringify({ transports: [{ linkedBudgetId: '[object Object]' }] });
+    const newer = JSON.stringify({ transports: [{ linkedBudgetId: 'b2' }] });
+    window.localStorage.setItem(STORAGE_KEY, original);
+    const { repair } = readLocalTrip();
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(original);
+    window.localStorage.setItem(STORAGE_KEY, newer);
+    expect(() => persistLocalRepair(repair)).toThrow(/cópia local mudou/);
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(newer);
+  });
+
+  it('AC-LOCAL-01 AC-TRANSPORTE-04 AC-ORCAMENTO-05: recupera vínculos legados inválidos e preserva o vínculo real', async () => {
     const movement = { from: 'A', to: 'B', includeInBudget: true, currency: 'BRL', linkedBudgetId: '[object Object]' };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       budgets: [{ id: 'b1', name: 'Trem', estimated: '10', currency: 'BRL' }],
@@ -812,6 +824,8 @@ describe('funcionalidades locais do planejador', () => {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
     expect(saved.transports.map(item => item.linkedBudgetId)).toEqual(['', 'b1']);
     expect(saved.localMovements[0].linkedBudgetId).toBe('');
+    expect(Object.keys(saved).sort()).toEqual(['budgets', 'localMovements', 'transports']);
+    expect(saved.budgets[0].id).toBe('b1');
   });
 
   it('AC-TRANSPORTE-08: identifica as ações dos cartões de transporte', async () => {

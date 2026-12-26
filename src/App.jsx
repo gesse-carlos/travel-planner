@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useSession } from './features/account/hooks/useSession.js';
-import { readLocalTrip, writeLocalTrip } from './trip/storage/localTripStorage.js';
+import { persistLocalRepair, readLocalTrip, writeLocalTrip } from './trip/storage/localTripStorage.js';
 import { readActiveTrip, writeActiveTrip, removeActiveTrip } from './trip/storage/activeTripStorage.js';
 import { readLegacyPendingCopy, readPendingSync, writePendingSync, removePendingSync } from './trip/storage/pendingSyncStorage.js';
 import { downloadJson } from './trip/storage/downloadJson.js';
@@ -283,9 +283,13 @@ function AppContent({ session, localTrip }) {
 
   useEffect(() => {
     if (!localTrip || !isCurrentSession()) return;
-    if (localTrip.status === 'ready' && state === localTrip.state) return;
     try {
-      writeLocalTrip(state);
+      if (localTrip.status === 'ready' && state === localTrip.state) {
+        if (!localTrip.repair) return;
+        persistLocalRepair(localTrip.repair);
+      } else {
+        writeLocalTrip(state);
+      }
       setLocalSaveFailed(false);
     } catch {
       setLocalSaveFailed(true);
