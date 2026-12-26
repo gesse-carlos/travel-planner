@@ -8,7 +8,8 @@ import { downloadJson } from './trip/storage/downloadJson.js';
 import LocalTripRecovery from './components/LocalTripRecovery.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
-import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sortStopsByDate, sumAllocatedDays } from './lib/stops.js';
+import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sumAllocatedDays } from './lib/stops.js';
+import { deriveSchedule, findScheduleStop } from './lib/schedule.js';
 import { findStayStop, stayFitsStop } from './lib/stayDates.js';
 import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import {
@@ -310,12 +311,8 @@ function AppContent({ session, localTrip }) {
     if (!editingTotalDays.current) setTotalDaysDraft(String(state.trip.totalDays));
   }, [state.trip.totalDays]);
 
-  const stopDates = useMemo(() => {
-    return sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
-  }, [state.stops, state.trip.startDate]);
-  const sumDays = sumAllocatedDays(state.stops);
-  const balance = state.trip.totalDays - sumDays;
-  const tripEnd = addDays(state.trip.startDate, state.trip.totalDays - 1);
+  const schedule = useMemo(() => deriveSchedule(state), [state.stops, state.trip]);
+  const { stopDates, sumDays, balance, tripEnd } = schedule;
   const draftDays = Number(totalDaysDraft);
   const validDraftDays = Number.isSafeInteger(draftDays) && draftDays >= 1
     && draftDays <= dayDiff(state.trip.startDate, '9999-12-31');
@@ -345,8 +342,8 @@ function AppContent({ session, localTrip }) {
       else if (stop && !stayFitsStop(stay, stop)) conflicts.push(`${stay.name}: estadia ${fmtDate(stay.checkIn)}–${fmtDate(stay.checkOut)} fora das datas de ${stop.city} (check-out ${fmtDate(getStopCheckout(stop))}).`);
     }
     for (const activity of state.activities) {
-      const candidates = stopDates.filter((item) => item.type !== 'flight' && ([item.city, item.name].some((place) => sameCity(place, activity.city)) || countryMatches(item, activity.country)));
-      const stop = candidates.find((item) => [item.city, item.name].some((place) => sameCity(place, activity.city))) || candidates[0];
+      const stop = findScheduleStop(stopDates, activity.date, (item) => item.type !== 'flight'
+        && ([item.city, item.name].some((place) => sameCity(place, activity.city)) || countryMatches(item, activity.country)));
       if (activity.date && (activity.date < state.trip.startDate || activity.date > tripEnd || (stop && (activity.date < stop.start || activity.date > stop.end)))) conflicts.push(`${activity.name}: atividade em ${fmtDate(activity.date)} fora do período do destino/viagem.`);
       else if (activity.city && !stop) conflicts.push(`${activity.name}: cidade ${activity.city} não corresponde a uma etapa atual do cronograma.`);
     }
@@ -355,7 +352,8 @@ function AppContent({ session, localTrip }) {
       if (transport.date && (transport.date < state.trip.startDate || transport.date > tripEnd || (linkedStops.length && !linkedStops.some((item) => transport.date >= item.start && transport.date <= item.end)))) conflicts.push(`${transport.from} → ${transport.to}: trecho em ${fmtDate(transport.date)} fora das datas dos destinos/viagem.`);
     }
     for (const reservation of state.reservations) {
-      const linkedStop = stopDates.find((item) => item.type !== 'flight' && [item.city, item.name].some((place) => sameCity(place, reservation.destination)));
+      const linkedStop = findScheduleStop(stopDates, reservation.date, (item) => item.type !== 'flight'
+        && [item.city, item.name].some((place) => sameCity(place, reservation.destination)));
       if (reservation.date && (reservation.date < state.trip.startDate || reservation.date > tripEnd || (linkedStop && (reservation.date < linkedStop.start || reservation.date > linkedStop.end)))) conflicts.push(`${reservation.name}: reserva em ${fmtDate(reservation.date)} fora das datas do destino/viagem.`);
     }
     return conflicts;
@@ -806,7 +804,7 @@ function AppContent({ session, localTrip }) {
   };
   const addStop = () => setModal({
     kind: 'newStop', title: 'Adicionar etapa ao cronograma', initialValues: (() => {
-      const timeline = sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
+      const timeline = deriveSchedule(state).stopDates;
       const lastStage = [...timeline].reverse().find((stop) => stop.type !== 'flight' && stop.type !== 'day-trip');
       const startDate = lastStage ? addDays(lastStage.endDate, 1) : state.trip.startDate;
       return { days: 1, type: 'destination', country: 'it', startDate, endDate: startDate };

@@ -12,8 +12,9 @@ de recuperação abaixo foram consultadas; elas não foram mergeadas.
 | 03 | Concluído | 02 | PR #63 mergeado em `origin/main` (`27c675a`); contratos de Auth, colaboração, viagens, ícones e Realtime cobertos por testes de serviço. |
 | 04 | Concluído | 03 | PR #64 mergeado em `origin/main` (`e30f3cb`); reducer/hook de sincronização, pendência, edição concorrente, participantes compartilhados e exportação integrados. |
 | 05 | Concluído | 01 | PR #60 mergeado; `shared/ui` e correções de diálogo/seleção. |
-| 06 | Em revisão | 04 | PR #65 aberto contra `main`, implementado na branch `refactor/onda2-06-orcamento` a partir de `origin/main` (`e30f3cb`). Totais e saldo usam `src/lib/budget.js`; a regra R16 usa somente `trip.travelers`, com mínimo de um, sem contar membros colaboradores. `npm test` (258 testes), `npm run build` e `git diff --check` passaram. O verificador de critérios ficou limitado por `spawnSync git EPERM` no Node; aguardar revisão e merge humano. |
-| 07–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
+| 06 | Concluído | 04 | PR #65 mergeado em `origin/main` (`4638c21`); totais e saldo usam `src/lib/budget.js`, e a regra R16 usa somente `trip.travelers`, com mínimo de um, sem contar membros colaboradores. |
+| 07 | Em revisão | 04, 06 | PR em preparação na branch `refactor/onda2-07-cronograma`, baseada em `origin/main` (`4638c21`). `src/lib/schedule.js` centraliza a derivação da linha do tempo e resolve atividades/reservas pela ocorrência correta em visitas repetidas à mesma cidade; testes de regra e página cobrem AC-CRONO-04/08. Validação local: `npm test` (261 testes) e `npm run build` passaram; falta executar o gate de critérios após o commit e aguardar CI/revisão humana. |
+| 08–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
 
 ## Recuperação dos trabalhos parciais
 
@@ -42,5 +43,5 @@ reaplique a branch de recovery nem altere o Supabase remoto.
 
 ## Próxima ação
 
-O PR-06 aguarda revisão e merge humano. Não iniciar o PR-07 automaticamente.
-Recomendação: GPT-5.6, raciocínio Médio.
+O PR-07 aguarda revisão, CI e merge humano. Não iniciar o PR-08 automaticamente.
+Recomendação: GPT-5.6, raciocínio Alto.
