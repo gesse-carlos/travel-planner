@@ -1,12 +1,12 @@
 # Histórico de migrations
 
-Este inventário registra o que foi identificado no Git, nos PRs e nas conversas disponíveis até 20/12/2026. Não é um retrato verificado do banco. Os números são identificadores de versão, não prova da data ou da ordem real de execução. A ordem abaixo é a pretendida para uma instalação nova, não uma afirmação sobre a ordem em que o usuário executou SQL.
+A tabela lista os arquivos presentes no Git. Os relatos históricos refletem as conversas e os PRs consultados até 20/12/2026. Não é um retrato verificado do banco. Os números são identificadores de versão, não prova da data ou da ordem real de execução. A ordem abaixo é a pretendida para uma instalação nova, não uma afirmação sobre a ordem em que o usuário executou SQL.
 
 O usuário informou que executou **todas as migrations que pediu e lhe foram enviadas**. Esse relato inclui o SQL anterior de participantes descrito abaixo; não demonstra quais arquivos foram enviados integralmente, em qual ambiente, nem quais versões constam no ledger. Um link para código não é, por si só, SQL enviado para execução. Não houve consulta a qualquer banco para este inventário.
 
 ## Arquivos presentes em `main`
 
-Referência: `main` no commit [`a10ed6e`](https://github.com/gesse-carlos/travel-planner/commit/a10ed6e). Os links apontam para os arquivos nesta árvore. A presença em `main` e o merge de um PR **não** aplicam migrations ao banco.
+A conferência dos oito arquivos usa o commit [`01b3984`](https://github.com/gesse-carlos/travel-planner/commit/01b3984054a4354715893439bdbd5f8e973aa4d4) de `main`. Os links apontam para os arquivos nesta árvore. A presença em `main` e o merge de um PR **não** aplicam migrations ao banco.
 
 | Ordem e versão/arquivo | Finalidade | Pré-requisitos | Origem e evidência |
 | --- | --- | --- | --- |
@@ -17,12 +17,9 @@ Referência: `main` no commit [`a10ed6e`](https://github.com/gesse-carlos/travel
 | 5. [`20261220000000_profile_photos.sql`](./supabase/migrations/20261220000000_profile_photos.sql) | Caminho de foto, bucket Storage e políticas. | Perfis (4) e Supabase Storage. | [PR #22](https://github.com/gesse-carlos/travel-planner/pull/22). Uma solicitação posterior de qual migration executar aparece na conversa disponível, mas sem resposta SQL recuperável ali; não infira sua execução específica. |
 | 6. [`20261220010000_profile_display_names.sql`](./supabase/migrations/20261220010000_profile_display_names.sql) | Nome de exibição e preenchimento de autores identificados no histórico. | Histórico (3) e perfis (4). | [PR #26](https://github.com/gesse-carlos/travel-planner/pull/26). A versão `20261220010000` pertence a este arquivo em `main`. |
 | 7. [`20261220020000_trip_participants.sql`](./supabase/migrations/20261220020000_trip_participants.sql) | RPC autorizada de participantes, usando nome do perfil, ícone e foto. | Colaboração (1), perfis (4), fotos (5) e nomes (6). | [PR #27](https://github.com/gesse-carlos/travel-planner/pull/27), já mesclado em `main`. A versão substituta foi compartilhada por link de código, não como SQL para execução; **não se presume executada**. |
+| 8. [`20261220030000_trip_icons.sql`](./supabase/migrations/20261220030000_trip_icons.sql) | Caminho da imagem, bucket privado `trip-icons`, leitura por membros, escrita pelo proprietário e RPC com controle de versão. | Viagens e membros (1) e Supabase Storage. | Arquivo presente em `01b3984`. Envio, aplicação remota e registro no ledger não verificados. |
 
-O único PR aberto identificado na consulta, [#28](https://github.com/gesse-carlos/travel-planner/pull/28), não altera arquivos SQL. O estado dos PRs pode mudar após esta coleta; atualize esta seção ao incorporar outra migration. Arquivos em `supabase/tests` são testes, não migrations.
-
-## Migration desta alteração
-
-O branch desta funcionalidade adiciona [`20261220030000_trip_icons.sql`](./supabase/migrations/20261220030000_trip_icons.sql), planejada como a próxima migration após as sete entradas acima. Ela adiciona o caminho da imagem à viagem, cria o bucket privado `trip-icons`, permite leitura apenas aos membros autorizados, restringe upload e remoção ao proprietário e fornece uma RPC de atualização com controle otimista de versão. Depende de viagens, membros e Supabase Storage. Esta migration **não foi aplicada a nenhum ambiente remoto**; sua presença no branch ou um futuro merge não comprova aplicação. Registre evidências de envio, execução e ledger somente após confirmação pelo administrador do ambiente.
+Os arquivos em `supabase/tests/` são testes. Atualize a tabela ao incorporar uma migration.
 
 ## SQL manual anterior de participantes
 

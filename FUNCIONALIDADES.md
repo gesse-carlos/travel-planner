@@ -32,7 +32,7 @@ Não é necessário editar este índice para mudanças de comportamento dentro d
 
 ## Limites conhecidos
 
-- Datas, taxas, tarifas, distâncias, horários, endereços, reservas e links são inseridos pela pessoa usuária; não há integração de mapas, geocodificação, dados de transporte ou câmbio.
+- O app pode extrair pontos de links do Google Maps. Datas, tarifas, distâncias, horários, reservas e câmbio dependem de preenchimento manual. Não há geocodificação nem cálculo automático de rotas.
 - Dados iniciais não são fontes de viagem verificadas.
 - Convites não disparam email automático; o compartilhamento do link é manual.
 - Documentos são apenas referências e notas; arquivos não são enviados para Storage.

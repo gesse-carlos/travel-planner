@@ -20,6 +20,8 @@ npm run preview
 
 ## Organização do frontend
 
+Consulte a [visão da arquitetura](./docs/architecture/overview.md) para localizar os fluxos atuais e o [plano de refatoração](./docs/refactoring/roadmap.md) para acompanhar a reorganização prevista.
+
 - `src/main.jsx` inicia o React e carrega os estilos em `src/assets/`.
 - `src/App.jsx` reúne o estado da viagem, a sincronização e a navegação; as telas em `src/pages/` recebem os dados e ações necessários.
 - `src/components/` contém componentes reutilizáveis, formulários e diálogos de conta e viagem.
@@ -154,11 +156,9 @@ Os dados iniciais do Eurotrip 2027 são **demonstrativos**, não são cotações
 
 ## Serviços e limites externos
 
-- Não há mapas, geocodificação, cálculo automático de rotas, dados de transporte público nem cotações cambiais conectados. Trechos, distâncias, tempos e valores devem ser inseridos manualmente a partir de fontes confiáveis.
-- Para mapas, pode-se integrar Leaflet e dados OpenStreetMap; servidores públicos de tiles ou geocodificação não são ilimitados nem garantidos. Avalie atribuição, termos, privacidade e limites ou hospede os serviços necessários.
-- Rotas terrestres exigem um motor aberto auto-hospedado, como Valhalla ou equivalente. Transporte público requer servidor OpenTripPlanner e feeds GTFS disponíveis para a região. Sem essa infraestrutura/dados, o cadastro manual continua disponível.
+- O Rota [importa pontos de links do Google Maps](#rotas-do-google-maps). Não há mapa embutido, geocodificação, cálculo automático de rotas, dados de transporte público ou cotações cambiais. Informe distâncias, tempos e valores manualmente.
 - Supabase fornece a infraestrutura compartilhada desta configuração; hospedagem de frontend e domínio são separados. Não há garantia de plano gratuito permanente.
 
 ## Tecnologias
 
-React 18, Vite 6, CSS responsivo, `@supabase/supabase-js` e History API do navegador. `npm test` executa os testes unitários das rotas. A aplicação não inclui chaves ou credenciais de servidor.
+React 18, Vite 6, CSS responsivo, `@supabase/supabase-js` e History API do navegador. `npm test` executa testes de regras, componentes e fluxos com Vitest. A aplicação não inclui chaves ou credenciais de servidor.

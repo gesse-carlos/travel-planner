@@ -1,7 +1,7 @@
 # Conta e viagem compartilhada — critérios de aceite
 
 <!-- criteria-area: conta-colaboracao -->
-<!-- criteria-scope: src/components/AuthPanel.jsx, src/components/InviteDialog.jsx, src/components/ProfileIconDialog.jsx, src/components/TripChangeHistory.jsx, src/components/TripManagerDialog.jsx, src/components/TripParticipants.jsx, src/components/TripWorkspaceSetup.jsx, src/lib/asyncTimer.js, src/lib/profilePhoto.js, src/lib/schemaError.js, src/lib/supabase.js, src/lib/tripManagement.js, supabase/migrations/, supabase/functions/ -->
+<!-- criteria-scope: src/components/AuthPanel.jsx, src/components/InviteDialog.jsx, src/components/ProfileIconDialog.jsx, src/components/TripChangeHistory.jsx, src/components/TripManagerDialog.jsx, src/components/TripParticipants.jsx, src/components/TripWorkspaceSetup.jsx, src/lib/asyncTimer.js, src/lib/profilePhoto.js, src/lib/schemaError.js, src/lib/supabase.js, src/lib/tripManagement.js, src/features/account/hooks/useSession.js, src/trip/storage/activeTripStorage.js, src/trip/storage/pendingSyncStorage.js, src/trip/storage/storageKeys.js, supabase/migrations/ -->
 
 ## Critérios
 
@@ -10,8 +10,8 @@
 Quando `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` estão configuradas, o app oferece cadastro/login por email e senha via Supabase Auth. Sem conta, é possível continuar apenas neste dispositivo. Uma conta sem viagem pode criar uma viagem vazia ou optar por importar a cópia local (inclusive os dados demonstrativos). Ao sair, alterações pendentes ou conflitos bloqueiam a operação; caso contrário, o app pede confirmação. O login, confirmação de email, redirecionamentos e acesso real dependem de configuração no Supabase.
 
 - **AC-AUTH-01 — Cadastro e acesso local:** o formulário envia cadastro/login ao Supabase Auth, informa que a confirmação de email pode ser necessária e oferece continuar sem conta. **Automatizado:** `src/components/AuthPanel.test.jsx` usa cliente simulado, sem request externo.
-- **AC-CLOUD-01 — Criação/importação:** a criação vazia começa sem os registros demonstrativos; a importação só ocorre se escolhida explicitamente e mantém a cópia local separada. **Dependente de Supabase/Auth:** verificar em ambiente de teste local autenticado.
-- **AC-CLOUD-03 — Saída segura:** impedir saída enquanto houver gravação pendente ou conflito; quando permitido, confirmar antes de encerrar a sessão. **Verificação manual:** depende de sessão e estado de sincronização.
+- **AC-CLOUD-01 — Criação e importação local.** A criação vazia começa sem registros demonstrativos. A importação exige escolha explícita e leitura local bem-sucedida. Se a leitura falhar, a criação com importação é interrompida. A sessão compartilhada nunca grava na cópia local. **Automatizado** em `src/TripManager.test.jsx` com cliente simulado.
+- **AC-CLOUD-03 — Saída segura.** Impedir saída com gravação pendente ou conflito. Após a confirmação, suspender edições até a resposta. Em erro, manter conta, viagem, versão e documento. Saída externa ou troca de conta encerra a edição anterior e invalida respostas atrasadas. Ao continuar sem conta, reler a cópia local. **Automatizado** em `src/TripManager.test.jsx` com cliente simulado.
 - **AC-CLOUD-04 — Falha em gravação agendada:** o timer preserva seu identificador cancelável e encaminha falhas do callback ao tratador de erro. **Automatizado:** `src/lib/asyncTimer.test.js`.
 ### Convites, sincronização e acesso
 
@@ -30,7 +30,7 @@ O proprietário pode criar convite para um email; o link é copiado (ou pode ser
 Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” abre a lista de viagens acessíveis. É possível alternar entre elas sem substituir seus estados, criar outra viagem vazia ou importar explicitamente a cópia local, aceitar convite com token e excluir uma viagem própria após confirmação. Troca, criação e aceite ficam bloqueados enquanto houver gravação pendente ou conflito; exclusão de uma viagem que não está aberta não altera a edição atual.
 
 - **AC-GESTAO-01 — Seleção de viagens:** abrir “Minhas viagens” lista as viagens acessíveis e identifica a aberta; fechar a seleção mantém a viagem atual. **Automatizado:** `src/TripManager.test.jsx`.
-- **AC-GESTAO-02 — Alternância sem perda de dados:** abrir outra viagem carrega seus próprios registros; voltar à anterior restaura os registros dela, e alterações pendentes/conflitos bloqueiam a troca. **Automatizado:** `src/TripManager.test.jsx`, `src/lib/tripManagement.test.js` e `tests/integration/shared-trips.test.js`.
+- **AC-GESTAO-02 — Alternância sem perda de dados.** A seleção pertence à conta e cada pendência à conta e à viagem. Ao voltar, a pessoa encontra os registros da viagem. Edições pendentes e conflitos bloqueiam a troca. A seleção antiga só é usada se a viagem estiver acessível. A pendência antiga sem autor permanece intacta e pode ser baixada na viagem correspondente, sem sincronização automática. **Automatizado** em `src/TripManager.test.jsx`, `src/lib/tripManagement.test.js` e `tests/integration/shared-trips.test.js`.
 - **AC-GESTAO-03 — Criar ou aceitar convite:** criar outra viagem começa vazia por padrão, com importação local somente se escolhida; convite pode ser aceito por token e continua sujeito à identidade/email autorizados. **Automatizado:** `src/TripManager.test.jsx` e `tests/integration/shared-trips.test.js`.
 - **AC-GESTAO-04 — Excluir viagem própria:** exclusão exige confirmação. O diálogo de confirmação bloqueia a gestão de viagens até a escolha e devolve o foco ao botão Excluir ao cancelar. Somente o proprietário pode excluir, e o banco rejeita tentativa de membro não proprietário. **Integração automatizada:** `supabase/tests/shared_trip_deletion.test.sql`; a confirmação visual é exercitada em `src/TripManager.test.jsx`.
 - **AC-ICONES-03 — Autorização de imagem da viagem:** Storage privado permite leitura somente a membros, e upload, troca e remoção exigem que a conta seja proprietária tanto na política do Storage quanto na RPC versionada. Caminhos são vinculados à viagem e ao UUID do arquivo; MIME e tamanho são limitados no bucket, a imagem atual não pode ser removida antes da troca/limpeza do caminho salvo. **Automatizado:** `supabase/tests/trip_icons.test.sql`; **integração local:** `tests/integration/shared-trips.test.js`.
@@ -49,42 +49,16 @@ Com Supabase configurado e uma conta autenticada, o botão “Minhas viagens” 
 
 | Critério | Teste automatizado |
 |---|---|
-| AC-NAV-01 | `src/lib/routes.test.js` |
-| AC-NAV-03 | `src/App.test.jsx`; `src/lib/routes.test.js` |
-| AC-TEMA-01 | `src/components/ThemeControl.test.jsx` |
-| AC-LOCAL-01, AC-VISAO-01, AC-ROTEIRO-01, AC-LUGARES-01, AC-HOSPEDAGEM-01, AC-TRANSPORTE-01, AC-ORCAMENTO-01, AC-RESERVA-01, AC-CHECKLIST-01, AC-CHECKLIST-02, AC-DOCUMENTOS-01, AC-PDF-01 | `src/App.test.jsx` |
-| AC-PDF-02 | `src/App.test.jsx`; `src/components/TripPrintDocument.test.jsx` |
-| AC-PDF-03 | `src/components/TripPrintDocument.test.jsx` |
-| AC-VISAO-01, AC-HOSPEDAGEM-01 | `src/lib/dashboard.test.js` |
-| AC-HOSPEDAGEM-02 | `src/pages/Stays.test.jsx`; `src/App.test.jsx` |
-| AC-HOSPEDAGEM-03 | `src/App.test.jsx` |
-| AC-CRONO-01, AC-CRONO-04, AC-CRONO-05 | `src/lib/stops.test.js`; `src/App.test.jsx` |
-| AC-CRONO-06 | `src/lib/stops.test.js`; `src/App.test.jsx` |
-| AC-CRONO-07 | `src/App.test.jsx` |
-| AC-CRONO-08 | `src/App.test.jsx`; `src/lib/stops.test.js`; `src/lib/stayDates.test.js` |
-| AC-CRONO-03 | `src/lib/stops.test.js` |
+| AC-AUTH-01 | `src/components/AuthPanel.test.jsx` |
+| AC-CLOUD-01, AC-CLOUD-03 | `src/TripManager.test.jsx` (cliente simulado) |
+| AC-CLOUD-02 | Verificação manual com Supabase Auth e Realtime |
 | AC-CLOUD-04 | `src/lib/asyncTimer.test.js` |
+| AC-BD-01, AC-BD-02, AC-BD-03, AC-BD-04 | `tests/integration/shared-trips.test.js` |
 | AC-HIST-01 | `src/components/TripChangeHistory.test.jsx` |
 | AC-HIST-02 | `tests/integration/shared-trips.test.js` |
-| AC-NOME-01 | `src/IconsIntegration.test.jsx`; `src/components/TripChangeHistory.test.jsx`; `tests/integration/shared-trips.test.js` |
-| AC-ICONES-01 | `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `tests/integration/shared-trips.test.js` |
-| AC-ICONES-02 | `src/components/IconPicker.test.jsx`, `src/IconsIntegration.test.jsx`, `tests/integration/shared-trips.test.js` |
-| AC-ICONES-03 | `supabase/tests/trip_icons.test.sql`; `tests/integration/shared-trips.test.js` |
-| AC-AUTH-01 | `src/AuthPanel.test.jsx` |
-| AC-BD-01, AC-BD-02, AC-BD-03, AC-BD-04 | `tests/integration/shared-trips.test.js` |
-| AC-GESTAO-01, AC-GESTAO-02, AC-GESTAO-04 | `src/TripManager.test.jsx`; `src/lib/tripManagement.test.js`; `supabase/tests/shared_trip_deletion.test.sql` |
-| AC-GESTAO-02, AC-GESTAO-03 | `tests/integration/shared-trips.test.js` |
-| AC-NAV-02, AC-CRONO-02, AC-CLOUD-01, AC-CLOUD-02, AC-CLOUD-03 | Verificação manual ou ponta a ponta; não cobertos pelos testes automatizados atuais |
-
-## Matriz de rastreabilidade
-
-| Crit?rio | Teste automatizado |
-|---|---|
-| AC-CLOUD-04 | `src/lib/asyncTimer.test.js` |
-| AC-HIST-01 | `src/components/TripChangeHistory.test.jsx` |
-| AC-HIST-02 | `tests/integration/shared-trips.test.js` |
-| AC-AUTH-01 | `src/AuthPanel.test.jsx` |
-| AC-BD-01, AC-BD-02, AC-BD-03, AC-BD-04 | `tests/integration/shared-trips.test.js` |
-| AC-GESTAO-01, AC-GESTAO-02, AC-GESTAO-04 | `src/TripManager.test.jsx`; `src/lib/tripManagement.test.js`; `supabase/tests/shared_trip_deletion.test.sql` |
-| AC-GESTAO-02, AC-GESTAO-03 | `tests/integration/shared-trips.test.js` |
-| AC-CLOUD-01, AC-CLOUD-02, AC-CLOUD-03 | Verificação manual ou ponta a ponta; não cobertos pelos testes automatizados atuais |
+| AC-SCHEMA-01 | `src/components/TripChangeHistory.test.jsx`, `src/IconsIntegration.test.jsx` |
+| AC-GESTAO-01 | `src/TripManager.test.jsx` |
+| AC-GESTAO-02 | `src/TripManager.test.jsx`, `src/lib/tripManagement.test.js`, `tests/integration/shared-trips.test.js` |
+| AC-GESTAO-03 | `src/TripManager.test.jsx`, `tests/integration/shared-trips.test.js` |
+| AC-GESTAO-04 | `src/TripManager.test.jsx`, `supabase/tests/shared_trip_deletion.test.sql` |
+| AC-ICONES-03 | `supabase/tests/trip_icons.test.sql`, `tests/integration/shared-trips.test.js` |
