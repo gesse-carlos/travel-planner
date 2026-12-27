@@ -21,7 +21,8 @@ import {
 } from './lib/movements.js';
 import { cloudConfigured } from './lib/supabase.js';
 import { selectActiveTrip } from './lib/tripManagement.js';
-import { fetchProfiles, saveProfile } from './features/account/services/profiles.js';
+import { createSignOutAction } from './features/account/actions/accountActions.js';
+import { useAccountProfile } from './features/account/hooks/useAccountProfile.js';
 import { acceptTripInvite } from './features/collaboration/services/invitations.js';
 import {
   createSharedTrip as createTrip,
@@ -108,14 +109,9 @@ function AppContent({ session, localTrip }) {
   const [mobileNav, setMobileNav] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [profileDialogOpen, setProfileDialogOpen] = useState(false);
-  const [profileIconsByUser, setProfileIconsByUser] = useState({});
-  const [profileError, setProfileError] = useState('');
-  const [profileRetry, setProfileRetry] = useState(0);
-  const [historyProfileRevision, setHistoryProfileRevision] = useState(0);
   const [europeanLocations, setEuropeanLocations] = useState(fallbackEuropeanLocations);
   const [locationStatus, setLocationStatus] = useState('idle');
   const [locationRetry, setLocationRetry] = useState(0);
-  const profileRequestRef = useRef(0);
 
   const {
     state, setState, stateRef, tripIdRef, cloudTripId, cloudVersion,
@@ -125,6 +121,13 @@ function AppContent({ session, localTrip }) {
     isCurrentTrip, confirmIconVersion,
   } = useTripSync({ userId, isCurrentSession, localTrip, setCloudTrips, setNotice });
   const cloudReady = Boolean(cloudTripId);
+  const {
+    profiles: profileIconsByUser,
+    profileError,
+    retryProfiles,
+    historyProfileRevision,
+    saveProfileIcon,
+  } = useAccountProfile({ userId, cloudReady, cloudTripId, cloudVersion, isCurrentSession });
   const participants = useTripParticipants(undefined, cloudReady ? cloudTripId : null, cloudVersion);
   const [totalDaysDraft, setTotalDaysDraft] = useState(() => String(state.trip.totalDays));
 
@@ -181,25 +184,6 @@ function AppContent({ session, localTrip }) {
 
   useEffect(() => {
     if (!cloudConfigured || !authSession?.user?.id || !cloudReady) {
-      setProfileIconsByUser({});
-      setProfileError('');
-      return undefined;
-    }
-    let active = true;
-    const request = ++profileRequestRef.current;
-    const loadProfiles = async () => {
-      const profiles = await fetchProfiles();
-      if (active && request === profileRequestRef.current) {
-        setProfileIconsByUser(profiles);
-        setProfileError('');
-      }
-    };
-    loadProfiles().catch((error) => { if (active && request === profileRequestRef.current) setProfileError(`Não foi possível carregar os ícones de perfil: ${describeSchemaError(error)}`); });
-    return () => { active = false; };
-  }, [authSession?.user?.id, cloudReady, cloudTripId, cloudVersion, profileRetry]);
-
-  useEffect(() => {
-    if (!cloudConfigured || !authSession?.user?.id || !cloudReady) {
       setTripIconUrlsByTrip({});
       setTripIconError('');
       return undefined;
@@ -218,18 +202,6 @@ function AppContent({ session, localTrip }) {
     });
     return () => { active = false; };
   }, [authSession?.user?.id, cloudReady, cloudTrips, cloudVersion]);
-
-  const saveProfileIcon = async ({ icon, photo, useExistingPhoto, displayName }) => {
-    const profile = await saveProfile(userId, {
-      icon, photo, displayName,
-      existingPhotoPath: useExistingPhoto ? profileIconsByUser[userId]?.photoPath : null,
-    }, isCurrentSession);
-    if (!isCurrentSession()) return;
-    profileRequestRef.current += 1;
-    setProfileIconsByUser((current) => ({ ...current, [userId]: profile }));
-    setHistoryProfileRevision((value) => value + 1);
-    setProfileError('');
-  };
 
   useEffect(() => {
     if (!localTrip || !isCurrentSession()) return;
@@ -449,25 +421,7 @@ function AppContent({ session, localTrip }) {
     setWorkspaceRetry((value) => value + 1);
     return true;
   };
-  const signOut = async () => {
-    if (hasPendingChanges()) {
-      setCloudError('Resolva ou baixe a cópia de alterações pendentes antes de sair da conta.');
-      return;
-    }
-    if (!await confirm({ title: 'Sair da conta', confirmLabel: 'Sair', message: 'Sair da conta? As alterações salvas já estão na viagem compartilhada.' })) return;
-    if (hasPendingChanges()) {
-      setCloudError('Resolva ou baixe a cópia de alterações pendentes antes de sair da conta.');
-      return;
-    }
-    setSigningOut(true);
-    try {
-      await session.signOut();
-    } catch (error) {
-      if (!isCurrentSession()) return;
-      setSigningOut(false);
-      setCloudError(error.message || 'Não foi possível sair da conta.');
-    }
-  };
+  const signOut = createSignOutAction({ hasPendingChanges, confirm, session, isCurrentSession, setSigningOut, setCloudError });
   const retryCloudSave = () => retrySync();
   const inviteTokenInUrl = new URLSearchParams(window.location.search).get('invite');
 
@@ -1257,7 +1211,7 @@ function AppContent({ session, localTrip }) {
     {modal && <FormModal modal={modal} hidden={Boolean(allocation)} onClose={() => setModal(null)} onSave={modal.kind === 'newStop' ? saveNewStop : modal.kind === 'stop' ? saveStop : saveForm} canUploadTripIcon={cloudReady && isTripOwner} tripIconPath={activeCloudTrip?.icon_path} tripIconUrl={tripIconUrlsByTrip[cloudTripId]} locations={europeanLocations} locationStatus={locationStatus} onRetryLocations={() => setLocationRetry((value) => value + 1)} budgetTravelerOptions={budgetTravelerOptions} budgetSharedTrip={sharedBudgetTrip} budgetMemberStatus={budgetMemberStatus} budgetMemberError={budgetMemberError} budgetMemberCount={budgetMembers.length} onRetryBudgetMembers={participants.refresh} />}
     {allocation && <AllocationModal allocation={allocation} stops={state.stops} desiredEnd={desiredEnd} onClose={() => { setAllocation(null); setDesiredEnd(''); setTotalDaysDraft(String(state.trip.totalDays)); }} onApply={applyAllocation} />}
     {inviteModal && <InviteDialog tripId={cloudTripId} onClose={() => setInviteModal(false)} />}
-    {profileDialogOpen && <ProfileIconDialog value={profileIconsByUser[authSession.user.id]} loadError={profileError} onRetry={() => setProfileRetry((value) => value + 1)} onSave={saveProfileIcon} onClose={() => setProfileDialogOpen(false)} />}
+    {profileDialogOpen && <ProfileIconDialog value={profileIconsByUser[authSession.user.id]} loadError={profileError} onRetry={retryProfiles} onSave={saveProfileIcon} onClose={() => setProfileDialogOpen(false)} />}
     {tripManagerOpen && <TripManagerDialog
       trips={cloudTrips.map((trip) => trip.id === cloudTripId ? { ...trip, name: state.trip.name, state } : trip).map((trip) => ({ ...trip, iconUrl: tripIconUrlsByTrip[trip.id] }))}
       activeTripId={cloudTripId}
