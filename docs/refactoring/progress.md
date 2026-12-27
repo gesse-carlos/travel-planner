@@ -14,8 +14,9 @@ de recuperação abaixo foram consultadas; elas não foram mergeadas.
 | 05 | Concluído | 01 | PR #60 mergeado; `shared/ui` e correções de diálogo/seleção. |
 | 06 | Concluído | 04 | PR #65 mergeado em `origin/main` (`4638c21`); totais e saldo usam `src/lib/budget.js`, e a regra R16 usa somente `trip.travelers`, com mínimo de um, sem contar membros colaboradores. |
 | 07 | Concluído | 04, 06 | PR #66 mergeado em `origin/main` (`e2837a1`); visitas repetidas e bate-voltas reconciliados no cronograma. |
-| 08 | Concluído | 04 | PR #67 mergeado em `origin/main` (`e9bd577`); ações nomeadas por lista e handlers de edição extraídos em `src/pages/Checklists.jsx` e `src/components/Checklist.jsx`, preservando o formato do documento e a proteção contra edição concorrente. Validação: suíte completa (261 testes), build, gate de critérios e CI passaram. |
-| 09–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
+| 08 | Concluído | 04 | PR #67 e PR #68 mergeados em `origin/main` (`7b65593`); ações nomeadas por lista e handlers de edição extraídos em `src/pages/Checklists.jsx` e `src/components/Checklist.jsx`, preservando o formato do documento e a proteção contra edição concorrente. Validação anterior: suíte completa (261 testes), build, gate de critérios e CI passaram. |
+| 09 | Em revisão | 04 | PR #69 aberto contra `main` a partir da branch `refactor/onda2-09-documentos-reservas`, baseada em `origin/main` (`7b65593`). Configurações, validações e ações de documentos/reservas foram isoladas em `src/lib/recordForms.js` e nas páginas, mantendo o `FormModal` genérico e os registros legados. Testes direcionados: 88 testes; suíte completa: 266 testes; build e gate de critérios passaram; Vercel reportou `success`. Aguardar merge humano. |
+| 10–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
 
 ## Recuperação dos trabalhos parciais
 
@@ -44,5 +45,5 @@ reaplique a branch de recovery nem altere o Supabase remoto.
 
 ## Próxima ação
 
-O PR-08 foi mergeado. Não iniciar o PR-09 automaticamente; aguardar uma
-solicitação explícita. Recomendação: GPT-5.6, raciocínio Médio para o PR-09.
+O PR-09 aguarda validação, revisão e merge humano. Não iniciar o PR-10
+automaticamente. Recomendação: GPT-5.6, raciocínio Médio.
