@@ -67,9 +67,10 @@ import { renderPlaces } from './pages/Places.jsx';
 import { renderStays } from './pages/Stays.jsx';
 import Transport from './pages/Transport.jsx';
 import { renderBudget } from './pages/Budget.jsx';
-import { renderReservations } from './pages/Reservations.jsx';
+import { createReservationActions, renderReservations, reservationFormConfig } from './pages/Reservations.jsx';
 import { renderChecklists } from './pages/Checklists.jsx';
-import { renderDocuments } from './pages/Documents.jsx';
+import { createDocumentActions, documentFormConfig, renderDocuments } from './pages/Documents.jsx';
+import { validateDocument, validateReservation } from './lib/recordForms.js';
 
 function SessionWorkspace({ session }) {
   const [localTrip, setLocalTrip] = useState(() => session.authSession ? null : readLocalTrip());
@@ -559,21 +560,8 @@ function AppContent({ session, localTrip }) {
         { name: 'status', label: 'Situação', type: 'select', options: ['Pendente', 'Pago'] }, { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
       ],
     },
-    reservation: {
-      title: 'Adicionar reserva', fields: [
-        { name: 'name', label: 'Nome da reserva', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: ['Hospedagem', 'Passagem', 'Ingresso', 'Restaurante', 'Outro'] },
-        { name: 'destination', label: 'Destino / atividade' }, { name: 'date', label: 'Data', type: 'date' }, { name: 'endDate', label: 'Data final', type: 'date' },
-        { name: 'price', label: 'Valor', type: 'number', min: '0', step: '0.01' }, { name: 'currency', label: 'Moeda', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
-        { name: 'status', label: 'Status', type: 'select', options: ['A reservar', 'A decidir', 'Reservado'] }, { name: 'link', label: 'Link / comprovante', type: 'url', wide: true }, { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
-      ],
-    },
-    document: {
-      title: 'Adicionar documento ou nota', fields: [
-        { name: 'name', label: 'Título', required: true }, { name: 'type', label: 'Tipo', type: 'select', options: ['Passagem', 'Confirmação', 'Seguro', 'Contato de emergência', 'Nota', 'Outro'] },
-        { name: 'related', label: 'Reserva ou destino relacionado' }, { name: 'link', label: 'Link do arquivo ou documento', type: 'url', wide: true },
-        { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
-      ],
-    },
+    reservation: reservationFormConfig,
+    document: documentFormConfig,
     stop: {
       title: 'Editar etapa', fields: [
         { name: 'name', label: 'Nome da etapa', required: true },
@@ -667,6 +655,9 @@ function AppContent({ session, localTrip }) {
     const currentValues = modal.kind === 'budget' && record
       ? { ...record, travelerSelection: getBudgetTravelerSelection(record) } : record;
     const values = modal.item ? mergeRecordEdit(modal.item, draft, currentValues) : draft;
+    const recordValidation = modal.kind === 'document' ? validateDocument(values)
+      : modal.kind === 'reservation' ? validateReservation(values) : '';
+    if (recordValidation) return addNotice(recordValidation);
     if (modal.kind === 'trip') {
       const currentIconPath = activeCloudTrip?.icon_path || null;
       let nextIconPath = currentIconPath;
@@ -1167,9 +1158,9 @@ function AppContent({ session, localTrip }) {
     sharedBudgetTrip,
     budgetMemberStatus,
   });
-  const renderReservationsPage = () => renderReservations({ state, openForm, removeItem });
+  const renderReservationsPage = () => renderReservations({ state, actions: createReservationActions({ openForm, removeItem }) });
   const renderChecklistsPage = () => renderChecklists({ state, addTask: setTaskGroup, updateChecklist, deleteTask });
-  const renderDocumentsPage = () => renderDocuments({ state, openForm, removeItem });
+  const renderDocumentsPage = () => renderDocuments({ state, actions: createDocumentActions({ openForm, removeItem }) });
   const renderItineraryPage = () => <Itinerary
     state={state}
     travelers={state.trip.travelers?.length || 1}

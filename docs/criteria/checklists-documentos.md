@@ -1,7 +1,7 @@
 # Checklists e documentos/notas — critérios de aceite
 
 <!-- criteria-area: checklists-documentos -->
-<!-- criteria-scope: src/pages/Checklists.jsx, src/pages/Documents.jsx, src/components/Checklist.jsx, src/components/ChecklistTaskModal.jsx -->
+<!-- criteria-scope: src/pages/Checklists.jsx, src/pages/Documents.jsx, src/lib/recordForms.js, src/components/Checklist.jsx, src/components/ChecklistTaskModal.jsx -->
 
 ## Critérios
 

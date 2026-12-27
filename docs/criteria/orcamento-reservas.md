@@ -1,7 +1,7 @@
 # Orçamento e reservas — critérios de aceite
 
 <!-- criteria-area: orcamento-reservas -->
-<!-- criteria-scope: src/pages/Budget.jsx, src/pages/Reservations.jsx, src/App.jsx, src/components/FormModal.jsx, src/lib/budget.js, src/lib/budgetTravelers.js -->
+<!-- criteria-scope: src/pages/Budget.jsx, src/pages/Reservations.jsx, src/App.jsx, src/components/FormModal.jsx, src/lib/recordForms.js, src/lib/budget.js, src/lib/budgetTravelers.js -->
 
 ## Critérios
 

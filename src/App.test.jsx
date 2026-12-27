@@ -90,6 +90,44 @@ describe('funcionalidades locais do planejador', () => {
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe(before);
   });
 
+  it('AC-DOCUMENTOS-01: cria e edita uma referência sem upload', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Documentos e notas');
+    expect(screen.getByText(/não faz upload de arquivos/i)).toBeTruthy();
+    expect(screen.getByText('Nenhum documento ou nota')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Adicionar nota/ }));
+    let dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Título', { exact: false }), 'Seguro viagem');
+    await user.type(within(dialog).getByLabelText('Notas', { exact: false }), 'Contato da seguradora');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    expect(screen.getByRole('heading', { name: 'Seguro viagem' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Editar Seguro viagem' }));
+    dialog = screen.getByRole('dialog');
+    const title = within(dialog).getByLabelText('Título', { exact: false });
+    await user.clear(title);
+    await user.type(title, 'Seguro atualizado');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(screen.getByRole('heading', { name: 'Seguro atualizado' })).toBeTruthy();
+  });
+
+  it('AC-RESERVA-01: rejeita intervalo inválido e cadastra a reserva manual', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Reservas');
+    await user.click(screen.getByRole('button', { name: /Adicionar reserva/ }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Nome da reserva', { exact: false }), 'Museu do Louvre');
+    fireEvent.change(within(dialog).getByLabelText('Data', { exact: true }), { target: { value: '2027-11-30' } });
+    fireEvent.change(within(dialog).getByLabelText('Data final', { exact: true }), { target: { value: '2027-11-29' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    expect(screen.getByText('A data final deve ser igual ou posterior à data inicial.')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Data final', { exact: true }), { target: { value: '2027-11-30' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
+    expect(screen.getByRole('heading', { name: 'Museu do Louvre' })).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).reservations).toHaveLength(1);
+  });
+
   const seedFlorence = (extra = [], totalDays = 5) => window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
     trip: { startDate: '2027-11-26', totalDays },
     stops: [
