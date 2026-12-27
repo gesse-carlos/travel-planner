@@ -1,7 +1,7 @@
 # Cronograma de destinos — critérios de aceite
 
 <!-- criteria-area: cronograma -->
-<!-- criteria-scope: src/pages/Schedule.jsx, src/lib/stops.js, src/lib/schedule.js, src/components/AllocationModal.jsx, src/App.jsx, src/components/TripPrintDocument.jsx -->
+<!-- criteria-scope: src/components/FlagIcon.jsx, src/pages/Schedule.jsx, src/lib/stops.js, src/lib/schedule.js, src/components/AllocationModal.jsx, src/App.jsx, src/components/TripPrintDocument.jsx -->
 
 ## Critérios
 
@@ -9,6 +9,7 @@
 
 O usuário pode alterar nome, data inicial e duração, adicionar/editar/remover etapas, definir as datas inicial e final de cada etapa, alterar a ordem entre etapas na mesma data e distribuir dias. Destinos contam as datas inicial e final inclusivamente; voos e transportes têm só partida e chegada (datas próprias, que podem ser diferentes ou coincidir com as de um destino), não têm dias alocados e não consomem dias da viagem (AC-CRONO-12). A duração geral da viagem conta inclusivamente. A alocação deve caber no intervalo visível: destinos contam os dois extremos, com mínimo de um dia. Alterar a alocação recalcula o fim da etapa e desloca etapas consecutivas posteriores, preservando suas durações e a sequência; intervalos explícitos com lacunas são mantidos. Editar datas não muda a alocação e não é permitido salvar uma alocação maior que o intervalo. Etapas antigas sem datas recebem intervalos derivados da sequência de destinos; voos sem datas recebem a data do fim do destino anterior ou, na ida, do início do primeiro destino. Reduções que exigem liberar dias pedem uma distribuição explícita; cada etapa mantida deve ter ao menos um dia. O app sinaliza divergência de datas em hospedagens, atividades, trechos e reservas sem apagá-los.
 
+- **AC-CRONO-13 — Bandeira da Bélgica:** etapas na Bélgica exibem a bandeira em SVG mesmo em sistemas sem suporte a emojis de bandeiras. **Automatizado:** `src/components/FlagIcon.test.jsx`.
 - **AC-CRONO-01 — Datas e duração:** cada etapa pode ter datas explícitas; intervalos de destinos incluem ambas as datas e voos exibem partida→chegada (ex.: 26→27, sem dias alocados); suas datas podem coincidir com as de um destino; intervalo invertido é recusado, alocação maior que o intervalo visível não é salva e editar datas não muda uma alocação compatível. **Automatizado:** `src/lib/stops.test.js` e `src/App.test.jsx`.
 - **AC-CRONO-02 — Redistribuição e conflitos:** uma alteração que exige reduzir dias só é confirmada quando a distribuição solicitada é válida; dados conflitantes são preservados e listados. Escape cancela a realocação e recupera o foco e os campos preenchidos no formulário anterior, quando houver. **Automatizado:** `src/App.test.jsx` verifica o cancelamento. **Verificação manual:** registros fora do intervalo.
 - **AC-CRONO-03 — Integridade das etapas:** adicionar etapa a cronograma vazio não cria entradas inválidas; novas etapas ficam antes do voo de retorno; normalização remove entradas malformadas. **Automatizado:** `src/lib/stops.test.js`.
@@ -34,3 +35,4 @@ O usuário pode alterar nome, data inicial e duração, adicionar/editar/remover
 | AC-CRONO-10 | `src/App.test.jsx`; `src/components/TripPrintDocument.test.jsx` |
 | AC-CRONO-03 | `src/lib/stops.test.js` |
 | AC-CRONO-02 | `src/App.test.jsx` (cancelamento), verificação manual dos conflitos |
+| AC-CRONO-13 | `src/components/FlagIcon.test.jsx` |

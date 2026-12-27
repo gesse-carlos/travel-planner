@@ -7,6 +7,7 @@ function FlagIcon({ country, size = 16 }) {
   const flagCode = countryCode === 'gb' ? 'uk' : countryCode;
   const common = { width: size, height: size * 0.67, viewBox: '0 0 60 40', role: 'img', 'aria-label': `Bandeira de ${countryNames[countryCode] || 'destino'}` };
   const flags = {
+    be: <><rect width="20" height="40" fill="#000" /><rect x="20" width="20" height="40" fill="#FDDA24" /><rect x="40" width="20" height="40" fill="#EF3340" /></>,
     fr: <><rect width="20" height="40" fill="#263e89" /><rect x="20" width="20" height="40" fill="#fff" /><rect x="40" width="20" height="40" fill="#e33d49" /></>,
     nl: <><rect width="60" height="13.34" fill="#d94248" /><rect y="13.33" width="60" height="13.34" fill="#fff" /><rect y="26.66" width="60" height="13.34" fill="#244c91" /></>,
     ch: <><rect width="60" height="40" fill="#d93642" /><path d="M25 8h10v9h9v8h-9v9H25v-9h-9v-8h9z" fill="#fff" /></>,
