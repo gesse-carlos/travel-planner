@@ -4,6 +4,18 @@ O Rota é um planejador de viagens em português brasileiro. Usa React 18, Vite 
 CSS, History API e Supabase opcional. Sem conta, os dados ficam no navegador.
 Os dados iniciais são demonstrativos.
 
+## Refatoração — uma etapa por conversa
+
+Antes de agir, identifique a etapa desta conversa. Mesmo após o merge, a
+conversa continua vinculada a ela. Após a entrega, “merge feito”, “continue”
+ou um pedido de próximo passo exigem apenas conferir o GitHub e entregar a
+orientação para uma **nova conversa**. Não abra outra branch ou outro PR.
+
+Ao aguardar merge e novamente ao confirmá-lo, entregue sem esperar pedido
+o [encerramento obrigatório](docs/refactoring/execution-policy.md#encerramento)
+com a próxima etapa, o modelo e o raciocínio da [política](docs/refactoring/model-policy.md)
+e o prompt preenchido para copiar. Pare aí.
+
 ## Como retomar uma tarefa
 
 1. Atualize `origin/main`. Leia o [progresso](docs/refactoring/progress.md), o
@@ -12,16 +24,15 @@ Os dados iniciais são demonstrativos.
 2. Identifique o próximo PR elegível ou valide o PR solicitado; confirme suas
    dependências e merges no GitHub. Consulte a arquitetura existente antes de
    propor decisões novas.
-3. Siga `docs/refactoring/execution-policy.md`, `model-policy.md` e a skill em
-   `.agents/skills/refactoring/SKILL.md`. Recupere trabalho parcial, crie uma
-   branch a partir de `main` e execute somente o escopo selecionado.
+3. Siga as políticas acima e a [skill de refatoração](.agents/skills/refactoring/SKILL.md).
+   Recupere trabalho parcial, retome a branch existente ou crie uma a partir
+   de `main` e execute somente o escopo selecionado.
 4. Para mudanças funcionais, consulte `FUNCIONALIDADES.md`, `docs/criteria/`,
    `criteria-scope` e os arquivos diretamente envolvidos. Valide e atualize
-   `progress.md` ao concluir; não inicie automaticamente o PR seguinte.
+   `progress.md` ao concluir.
 
 Prefira os trechos diretamente envolvidos. [PROGRESS.md](PROGRESS.md) é um
 histórico geral. Reserve sua leitura para investigar uma decisão passada.
-Ao concluir uma etapa, atualize o progresso da refatoração com evidências e pendências.
 
 Não refaça a auditoria, não use subagentes por padrão e não altere código,
 testes, dependências, migrations, schema ou Supabase remoto fora do escopo
