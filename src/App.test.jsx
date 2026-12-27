@@ -90,7 +90,7 @@ describe('funcionalidades locais do planejador', () => {
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe(before);
   });
 
-  it('AC-DOCUMENTOS-01: cria e edita uma referência sem upload', async () => {
+  it('AC-DOCUMENTOS-01 AC-DOCUMENTOS-02: cria e edita uma referência sem upload', async () => {
     const user = userEvent.setup();
     render(<App />);
     await openPage(user, 'Documentos e notas');
@@ -111,7 +111,7 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.getByRole('heading', { name: 'Seguro atualizado' })).toBeTruthy();
   });
 
-  it('AC-RESERVA-01: rejeita intervalo inválido e cadastra a reserva manual', async () => {
+  it('AC-RESERVA-01 AC-RESERVA-02: rejeita intervalo inválido e cadastra a reserva manual', async () => {
     const user = userEvent.setup();
     render(<App />);
     await openPage(user, 'Reservas');
