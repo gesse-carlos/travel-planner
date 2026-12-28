@@ -1,6 +1,12 @@
 import { supabase } from '../../lib/supabase.js';
 import { createTripIconUrl, removeTripIcon, uploadTripIcon } from '../../lib/tripIcon.js';
 
+export function getTripIconSignature(trips = []) {
+  return JSON.stringify((Array.isArray(trips) ? trips : [])
+    .map(({ id, icon_path }) => [id, icon_path || null])
+    .sort(([firstId], [secondId]) => String(firstId).localeCompare(String(secondId))));
+}
+
 export async function fetchTripIconUrls(trips) {
   const results = await Promise.all(trips
     .filter((trip) => trip.icon_path)

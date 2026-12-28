@@ -49,10 +49,13 @@ políticas e funções existentes do banco.
   identificação da viagem aceita. Distinguir falha de consulta de lista vazia
   de participantes. Consultar histórico por viagem e versão decrescente, em
   páginas de 20 registros.
-- **AC-SERVICOS-03 — Viagens compartilhadas:** listar por atualização, reler por
+- **AC-SERVICOS-03 — Viagens compartilhadas e consultas:** listar por atualização, reler por
   ID e conferir respostas de criação e exclusão. Enviar versão esperada ao
   gravar documento ou trocar ícone. Distinguir conflito, falha de gravação e
   confirmação válida; uma URL assinada inválida não impede os demais ícones.
+  A lista de participantes e as URLs assinadas são reutilizadas enquanto a
+  viagem e os caminhos dos ícones não mudarem, sem repetir consultas por
+  versões do documento.
 - **AC-SERVICOS-04 — Realtime:** assinar apenas a viagem selecionada, reler a
   versão a cada conexão, informar falha do canal ou releitura, ignorar respostas
   antigas e interromper eventos após remover o canal.

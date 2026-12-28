@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ParticipantsList from './TripParticipants.jsx';
 import { useTripParticipants } from '../trip/hooks/useTripParticipants.js';
@@ -20,6 +20,14 @@ function client(result) {
 }
 
 describe('viajantes da viagem', () => {
+  it('AC-VIAJANTES-01: não repete a consulta quando apenas a versão do documento muda', async () => {
+    const supabase = client({ data: [{ user_id: 'owner', display_name: 'Ana', icon: null, photo_path: null }], error: null });
+    const { rerender } = render(<TripParticipants supabase={supabase} tripId="trip" version={1} localTravelers={[]} />);
+    await screen.findByRole('button', { name: '1 viajante' });
+    rerender(<TripParticipants supabase={supabase} tripId="trip" version={2} localTravelers={[]} />);
+    await waitFor(() => expect(supabase.rpc).toHaveBeenCalledTimes(1));
+  });
+
   it('AC-VIAJANTES-01: conta e lista membros com ícone, foto e fallback', async () => {
     const user = userEvent.setup();
     const supabase = client({ data: [
