@@ -531,7 +531,7 @@ describe('funcionalidades locais do planejador', () => {
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).trip.name).toBe('VOEPASS 2283');
   });
 
-  it('AC-NAV-04: mantém o perfil e a viagem visíveis enquanto a navegação pode rolar', async () => {
+  it('AC-NAV-04 AC-LAYOUT-01: mantém o perfil e a viagem visíveis enquanto a navegação pode rolar', async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     const sidebar = container.querySelector('.sidebar');
