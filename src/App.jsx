@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useSession } from './features/account/hooks/useSession.js';
-import { persistLocalRepair, readLocalTrip, writeLocalTrip } from './trip/storage/localTripStorage.js';
+import { LOCAL_TRIP_CONFLICT, persistLocalRepair, readLocalTrip, writeLocalTrip } from './trip/storage/localTripStorage.js';
+import { LOCAL_TRIP_KEY } from './trip/storage/storageKeys.js';
 import { readActiveTrip, writeActiveTrip, removeActiveTrip } from './trip/storage/activeTripStorage.js';
 import { readLegacyPendingCopy, readPendingSync } from './trip/storage/pendingSyncStorage.js';
 import { downloadJson } from './trip/storage/downloadJson.js';
@@ -78,19 +79,21 @@ import { validateDocument, validateReservation } from './lib/recordForms.js';
 
 function SessionWorkspace({ session }) {
   const [localTrip, setLocalTrip] = useState(() => session.authSession ? null : readLocalTrip());
+  const reloadLocal = () => setLocalTrip(readLocalTrip());
   if (localTrip && !localTrip.state) return <LocalTripRecovery
     localTrip={localTrip}
-    onRetry={() => setLocalTrip(readLocalTrip())}
+    onRetry={reloadLocal}
     onLogin={cloudConfigured ? () => session.setGuestMode(false) : null}
   />;
-  return <AppContent session={session} localTrip={localTrip} />;
+  return <AppContent key={localTrip?.raw ?? 'missing-local-copy'} session={session} localTrip={localTrip} onReloadLocal={reloadLocal} />;
 }
 
-function AppContent({ session, localTrip }) {
+function AppContent({ session, localTrip, onReloadLocal }) {
   const confirm = useConfirm();
   const { authSession, guestMode, setGuestMode, isCurrentSession } = session;
   const userId = authSession?.user.id;
   const [localSaveFailed, setLocalSaveFailed] = useState(false);
+  const [localRecovery, setLocalRecovery] = useState(null);
   const [legacyCopy, setLegacyCopy] = useState(null);
   const [signingOut, setSigningOut] = useState(false);
   const invitePromisesRef = useRef(new Map());
@@ -125,6 +128,38 @@ function AppContent({ session, localTrip }) {
     downloadConflictCopy, tripChangeBlockReason, hasPendingChanges,
     isCurrentTrip, confirmIconVersion,
   } = useTripSync({ userId, isCurrentSession, localTrip, setCloudTrips, setNotice, onRecovery });
+  const localOriginRef = useRef(localTrip?.raw ?? null);
+  const localStateRef = useRef(state);
+  useEffect(() => { localStateRef.current = state; }, [state]);
+
+  const enterLocalConflict = useCallback((error, draftState = localStateRef.current) => {
+    const draft = error?.draftRaw || JSON.stringify(draftState);
+    const currentRaw = error?.currentRaw ?? null;
+    setLocalRecovery({
+      status: 'conflict',
+      raw: currentRaw,
+      currentRaw,
+      draft,
+      message: error?.message || 'A cópia local mudou em outra aba. Escolha qual conteúdo deseja preservar antes de continuar.',
+    });
+  }, []);
+
+  const replaceLocalCopy = useCallback(() => {
+    if (!localRecovery?.draft) return;
+    try {
+      const draft = JSON.parse(localRecovery.draft);
+      const raw = writeLocalTrip(draft, { expectedRaw: localRecovery.currentRaw });
+      localOriginRef.current = raw;
+      onReloadLocal();
+      setLocalRecovery(null);
+    } catch (error) {
+      if (error?.code === LOCAL_TRIP_CONFLICT) {
+        enterLocalConflict(error);
+      } else {
+        setLocalRecovery((current) => ({ ...current, message: error.message || 'Não foi possível preservar o rascunho.' }));
+      }
+    }
+  }, [enterLocalConflict, localRecovery, onReloadLocal]);
   const cloudReady = Boolean(cloudTripId);
   const tripIconSignature = getTripIconSignature(cloudTrips);
   const {
@@ -210,19 +245,47 @@ function AppContent({ session, localTrip }) {
   }, [authSession?.user?.id, cloudReady, tripIconSignature]);
 
   useEffect(() => {
-    if (!localTrip || !isCurrentSession()) return;
+    if (!localTrip || localRecovery || !isCurrentSession()) return;
     try {
       if (localTrip.status === 'ready' && state === localTrip.state) {
         if (!localTrip.repair) return;
-        persistLocalRepair(localTrip.repair);
+        localOriginRef.current = persistLocalRepair(localTrip.repair);
       } else {
-        writeLocalTrip(state);
+        localOriginRef.current = writeLocalTrip(state, { expectedRaw: localOriginRef.current });
       }
       setLocalSaveFailed(false);
-    } catch {
-      setLocalSaveFailed(true);
+    } catch (error) {
+      if (error?.code === LOCAL_TRIP_CONFLICT) {
+        enterLocalConflict(error, state);
+      } else {
+        setLocalSaveFailed(true);
+      }
     }
-  }, [state, localTrip, isCurrentSession]);
+  }, [state, localTrip, localRecovery, isCurrentSession, enterLocalConflict]);
+
+  useEffect(() => {
+    if (!localTrip || localRecovery || !isCurrentSession()) return undefined;
+    const onStorage = (event) => {
+      if (event.key !== LOCAL_TRIP_KEY) return;
+      let currentRaw;
+      try {
+        currentRaw = localStorage.getItem(LOCAL_TRIP_KEY);
+      } catch {
+        return;
+      }
+      // Use the current value, not event.newValue: a delayed event must never
+      // replace the copy that is actually in storage.
+      if (currentRaw === localOriginRef.current) return;
+      enterLocalConflict({
+        code: LOCAL_TRIP_CONFLICT,
+        currentRaw,
+        draftRaw: JSON.stringify(localStateRef.current),
+        message: 'Outra aba alterou ou removeu a cópia local. Baixe o rascunho e escolha qual conteúdo deseja preservar.',
+      });
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [enterLocalConflict, isCurrentSession, localRecovery, localTrip]);
 
   useEffect(() => {
     if (!cloudConfigured || !authSession?.user?.id) {
@@ -1010,6 +1073,11 @@ function AppContent({ session, localTrip }) {
   const saveMessage = cloudReady ? saveStatus : localSaveFailed ? 'Falha ao salvar' : '';
   const syncMessage = syncError || cloudError;
 
+  if (localRecovery) return <LocalTripRecovery
+    localTrip={localRecovery}
+    onRetry={() => { setLocalRecovery(null); onReloadLocal(); }}
+    onReplace={replaceLocalCopy}
+  />;
   if (recovery) return <LocalTripRecovery
     localTrip={recovery}
     kind="shared"
