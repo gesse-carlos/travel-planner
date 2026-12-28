@@ -67,6 +67,7 @@ import TripChangeHistory from './components/TripChangeHistory.jsx';
 import ProfileIconDialog from './components/ProfileIconDialog.jsx';
 import { ChosenIcon, profileIcons, tripIcons } from './components/IconPicker.jsx';
 import Itinerary from './pages/Itinerary.jsx';
+import { moveActivity as reorderActivities } from './features/itinerary/actions/itineraryActions.js';
 import { renderSchedule } from './pages/Schedule.jsx';
 import { renderOverview } from './pages/Overview.jsx';
 import { renderPlaces } from './pages/Places.jsx';
@@ -920,13 +921,7 @@ function AppContent({ session, localTrip }) {
   };
   const updateChecklist = (group, id, patch) => setState((current) => ({ ...current, [group]: current[group].map((task) => task.id === id ? { ...task, ...patch } : task) }));
   const moveActivity = (id, direction, visibleActivities) => {
-    const orderedIds = visibleActivities.map((item) => item.id);
-    const index = orderedIds.indexOf(id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= orderedIds.length) return;
-    [orderedIds[index], orderedIds[target]] = [orderedIds[target], orderedIds[index]];
-    const orderById = new Map(orderedIds.map((activityId, position) => [activityId, position]));
-    setState((current) => ({ ...current, activities: current.activities.map((item) => orderById.has(item.id) ? { ...item, order: orderById.get(item.id) } : item) }));
+    setState((current) => ({ ...current, activities: reorderActivities(current.activities, id, direction, visibleActivities) }));
   };
   const addTask = (task) => {
     setState((current) => ({ ...current, [taskGroup]: [...current[taskGroup], { id: newId(), text: task, category: taskGroup === 'prepTasks' ? 'Preparação' : 'Bagagem', done: false }] }));
@@ -983,6 +978,7 @@ function AppContent({ session, localTrip }) {
   const renderDocumentsPage = () => renderDocuments({ state, actions: createDocumentActions({ openForm, removeItem }) });
   const renderItineraryPage = () => <Itinerary
     state={state}
+    tripIdentity={cloudTripId || 'local'}
     travelers={state.trip.travelers?.length || 1}
     onPlanMovement={(values) => openForm('localMovement', null, { ...values, includeInBudget: true, preferred: true })}
     onAdd={(date, city) => {
