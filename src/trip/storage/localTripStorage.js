@@ -1,23 +1,8 @@
 import { initialState, normalizeTripState } from '../../data/trip.js';
-import { isValidStopDateRange } from '../../lib/stops.js';
+import { isTripDocument } from '../../data/tripValidation.js';
 import { LOCAL_TRIP_KEY } from './storageKeys.js';
 
-const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const collections = Object.keys(initialState).filter((key) => Array.isArray(initialState[key]));
-
 // Documentos antigos podem omitir áreas. Não normalize uma área inválida para uma lista vazia.
-function isTripDocument(value) {
-  if (!isObject(value) || !Object.keys(initialState).some((key) => Object.hasOwn(value, key))) return false;
-  if ('trip' in value && !isObject(value.trip)) return false;
-  if ('dayNotes' in value && !isObject(value.dayNotes)) return false;
-  const { name, startDate, totalDays, travelers } = value.trip || {};
-  if (name !== undefined && typeof name !== 'string') return false;
-  if (startDate !== undefined && !isValidStopDateRange(startDate, startDate)) return false;
-  if (totalDays !== undefined && (!Number.isSafeInteger(Number(totalDays)) || Number(totalDays) < 1)) return false;
-  if (travelers !== undefined && !Array.isArray(travelers)) return false;
-  if (Array.isArray(value.comments) && value.comments.some((item) => typeof item?.createdAt !== 'string')) return false;
-  return collections.every((key) => !(key in value) || (Array.isArray(value[key]) && value[key].every(isObject)));
-}
 
 export function readLocalTrip() {
   let raw;

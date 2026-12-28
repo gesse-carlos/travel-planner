@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import App from './App.jsx';
 import { downloadJson } from './trip/storage/downloadJson.js';
 import { readPendingSync, writePendingSync } from './trip/storage/pendingSyncStorage.js';
+import { pendingSyncKey } from './trip/storage/storageKeys.js';
 
 const client = vi.hoisted(() => ({
   auth: { getSession: vi.fn(), onAuthStateChange: vi.fn() },
@@ -208,4 +209,39 @@ it('AC-CLOUD-02: restaurar uma cópia compatível retoma o envio na revisão pen
   expect(save).toHaveBeenCalledTimes(1);
   expect(save.mock.calls[0][0]).toMatchObject({ p_expected_version: 1, p_state: { trip: { name: 'Rascunho' } } });
   expect(pending()).toBeNull();
+});
+
+it('AC-CLOUD-02 D02: bloqueia pendência inválida, preserva o bruto e não chama RPC', async () => {
+  const raw = JSON.stringify({
+    userId: 'ana', tripId: 'alpha', baseVersion: 1, revision: 7,
+    state: { ...trip.state, activities: { corrompida: true } },
+  });
+  localStorage.setItem(pendingSyncKey('ana', 'alpha'), raw);
+  await act(async () => { render(<React.StrictMode><App /></React.StrictMode>); });
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  expect(screen.getByRole('heading', { name: 'Não foi possível abrir a viagem compartilhada' })).toBeTruthy();
+  await act(async () => click('Baixar conteúdo original'));
+  expect(downloadJson).toHaveBeenCalledWith(raw, 'viagem-compartilhada-original.json');
+  await tick();
+  expect(save).not.toHaveBeenCalled();
+  expect(localStorage.getItem(pendingSyncKey('ana', 'alpha'))).toBe(raw);
+});
+
+it('AC-CLOUD-02 D05: encaminha registro remoto inválido à recuperação antes de renderizar', async () => {
+  const invalidTrip = {
+    ...trip,
+    state: { ...trip.state, activities: [{ id: 'bad', name: { objeto: true } }] },
+  };
+  client.from.mockImplementation((table) => {
+    const query = {
+      select: () => table === 'user_profiles' ? Promise.resolve({ data: [] }) : query,
+      order: () => table === 'trips' ? Promise.resolve({ data: [invalidTrip] }) : query,
+      eq: () => query, range: async () => ({ data: [] }),
+    };
+    return query;
+  });
+  await act(async () => { render(<React.StrictMode><App /></React.StrictMode>); });
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  expect(screen.getByRole('heading', { name: 'Não foi possível abrir a viagem compartilhada' })).toBeTruthy();
+  expect(save).not.toHaveBeenCalled();
 });
