@@ -66,19 +66,23 @@ npm ci
 npm run dev
 ```
 
-Para mudanças funcionais, atualize no mesmo PR os critérios das áreas afetadas,
-o `criteria-scope` e a matriz. Preserve IDs ou crie novos. Inclua cada ID
-alterado no nome de um teste novo ou modificado. Para código compartilhado,
-atualize ao menos uma área relevante. Use `main` como base de cada PR.
+Siga a [ordem de validação](docs/refactoring/execution-policy.md#validação)
+em cada PR, inclusive nas correções.
 
-```sh
-npm test
-npm run build
-npm run check:criteria -- origin/main
-```
+1. Para mudanças funcionais, confira todas as áreas em `criteria-scope`.
+   Atualize os critérios com ID, os escopos e as matrizes das áreas afetadas.
+   Preserve IDs ou crie novos. Inclua cada ID alterado no nome de um teste
+   novo ou modificado. Para código compartilhado, cubra ao menos uma área relevante.
+2. Rode os testes direcionados, `npm test` e `npm run build`. Faça o commit
+   das mudanças da etapa antes de validar a rastreabilidade.
+3. **Após o commit e antes do push**, atualize `origin/main` e execute
+   `npm run check:criteria -- origin/main`. O verificador lê apenas commits.
+   Bloqueie o push se falhar ou se disser “não se aplica” com mudanças
+   funcionais. Repita a verificação a cada novo commit ou emenda.
+4. Acompanhe `CI / quality-gate` no GitHub até o fim. Só declare a validação
+   concluída após sucesso no último commit do PR.
 
-O verificador compara commits até `HEAD`. Execute após o commit com a referência
-`origin/main` atualizada. A CI também executa `npm run test:integration` e
+A CI também executa `npm run test:integration` e
 `npx supabase test db` em Supabase local descartável com Docker e Supabase CLI.
 Nunca aponte testes para serviços remotos.
 
