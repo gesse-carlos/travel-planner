@@ -60,6 +60,11 @@ SHA, CI e pendências da própria unidade. Não reescrever o histórico de
 - Testes direcionados: 120 aprovados em `src/App.test.jsx`,
   `src/TripManager.test.jsx` e `src/TripSync.test.jsx`. `npm test`: 293
   aprovados em 46 arquivos. `npm run build`: 157 módulos transformados.
-- O gate `npm run check:criteria -- origin/main`, o SHA do commit, a CI e o
-  PR ainda serão registrados após o commit/publicação. Não foram alterados
-  migrations, schema, dependências ou Supabase remoto.
+- O gate `npm run check:criteria -- origin/main` aprovou após o commit
+  `1b847c4`; o PR aberto é o [#87](https://github.com/gesse-carlos/travel-planner/pull/87).
+  A CI `quality-gate` do SHA passou no rerun, incluindo testes unitários,
+  build, integração local e pgTAP em Supabase descartável. A primeira tentativa
+  falhou por porta `55432` ocupada no runner, sem relação com o código; o rerun
+  concluiu todas as etapas com sucesso. Permanece pendente somente a aprovação
+  humana para merge. Não foram alterados migrations, schema, dependências ou
+  Supabase remoto.
