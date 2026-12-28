@@ -4,17 +4,32 @@ O Rota é um planejador de viagens em português brasileiro. Usa React 18, Vite 
 CSS, History API e Supabase opcional. Sem conta, os dados ficam no navegador.
 Os dados iniciais são demonstrativos.
 
-## Refatoração — uma etapa por conversa
+## Ciclo de manutenção pós-refatoração — uma execução por conversa
+
+O plano ativo, quando este ciclo estiver em execução, é
+[`docs/maintenance/roadmap.md`](docs/maintenance/roadmap.md). Uma conversa
+trata de um único PR do ciclo. A preparação documental não inicia COR-01 nem
+qualquer correção funcional; cada unidade posterior precisa de autorização
+explícita em uma nova conversa. Ao encerrar um PR, entregue o prompt da
+próxima unidade como condicional ao merge humano do PR atual.
+
+Preserve o histórico de `docs/refactoring/` como registro encerrado. Não
+reescreva entregas anteriores para incorporar pendências da auditoria. Leia
+apenas a especificação da unidade em curso, a auditoria, as decisões
+arquiteturais e os arquivos diretamente relacionados.
+
+## Ciclo histórico de refatoração — uma etapa por conversa
 
 Antes de agir, identifique a etapa desta conversa. Mesmo após o merge, a
 conversa continua vinculada a ela. Após a entrega, “merge feito”, “continue”
 ou um pedido de próximo passo exigem apenas conferir o GitHub e entregar a
 orientação para uma **nova conversa**. Não abra outra branch ou outro PR.
 
-Ao aguardar merge e novamente ao confirmá-lo, entregue sem esperar pedido
-o [encerramento obrigatório](docs/refactoring/execution-policy.md#encerramento)
+Para conversas vinculadas ao ciclo histórico, ao aguardar merge e novamente ao
+confirmá-lo, entregue sem esperar pedido o [encerramento obrigatório](docs/refactoring/execution-policy.md#encerramento)
 com a próxima etapa, o modelo e o raciocínio da [política](docs/refactoring/model-policy.md)
-e o prompt preenchido para copiar. Pare aí.
+e o prompt preenchido para copiar. O ciclo de manutenção usa a sua própria
+política e roadmap.
 
 ## Regra de paridade
 
@@ -25,13 +40,15 @@ outras alterações.
 
 ## Como retomar uma tarefa
 
-1. Atualize `origin/main`. Leia o [progresso](docs/refactoring/progress.md), o
-   [roadmap](docs/refactoring/roadmap.md) e somente a especificação relevante
-   em `docs/refactoring/tasks/`.
+1. Atualize `origin/main`. Para o ciclo de manutenção, leia
+   `docs/maintenance/audit.md`, `roadmap.md`, `progress.md` e somente a ficha
+   relevante em `docs/maintenance/tasks/`. Para o ciclo histórico, leia o
+   [progresso](docs/refactoring/progress.md), o [roadmap](docs/refactoring/roadmap.md)
+   e somente a especificação relevante em `docs/refactoring/tasks/`.
 2. Identifique o próximo PR elegível ou valide o PR solicitado; confirme suas
    dependências e merges no GitHub. Consulte a arquitetura existente antes de
    propor decisões novas.
-3. Siga as políticas acima e a [skill de refatoração](.agents/skills/refactoring/SKILL.md).
+3. Siga as políticas do ciclo ativo e a [skill de refatoração](.agents/skills/refactoring/SKILL.md).
    Recupere trabalho parcial, retome a branch existente ou crie uma a partir
    de `main` e execute somente o escopo selecionado.
 4. Para mudanças funcionais, consulte `FUNCIONALIDADES.md`, `docs/criteria/`,
@@ -41,7 +58,7 @@ outras alterações.
 Prefira os trechos diretamente envolvidos. [PROGRESS.md](PROGRESS.md) é um
 histórico geral. Reserve sua leitura para investigar uma decisão passada.
 
-Não refaça a auditoria, não use subagentes por padrão e não altere código,
+Não refaça a auditoria, não use subagentes e não altere código,
 testes, dependências, migrations, schema ou Supabase remoto fora do escopo
 explícito. Use `main` como base, abra PR contra `main` e aguarde aprovação
 humana para merge.
