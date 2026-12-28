@@ -16,6 +16,13 @@ o [encerramento obrigatório](docs/refactoring/execution-policy.md#encerramento)
 com a próxima etapa, o modelo e o raciocínio da [política](docs/refactoring/model-policy.md)
 e o prompt preenchido para copiar. Pare aí.
 
+## Regra de paridade
+
+Antes de qualquer ação que envolva alteração no código, atualize o repositório
+local para ter paridade com o remoto. Verifique o estado do Git e resolva
+eventuais divergências antes de editar arquivos, criar branches ou realizar
+outras alterações.
+
 ## Como retomar uma tarefa
 
 1. Atualize `origin/main`. Leia o [progresso](docs/refactoring/progress.md), o
