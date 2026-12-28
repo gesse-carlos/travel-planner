@@ -12,7 +12,7 @@ const destinations = [
 ];
 
 describe('resumos da visão geral', () => {
-  it('AC-VISAO-01, AC-VISAO-04: composes schedule, budget and pending records from area selectors', () => {
+  it('AC-VISAO-05, AC-VISAO-04, AC-NAV-06: composes schedule, budget and pending records from area selectors', () => {
     const summary = getDashboardSummary({
       trip: { startDate: '2027-06-01', totalDays: 3, travelers: ['traveler-1'] },
       stops: [{ id: 'london', name: 'Londres', city: 'Londres', country: 'gb', days: 3, type: 'destination' }],
