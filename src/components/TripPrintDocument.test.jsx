@@ -24,6 +24,33 @@ describe('documento de impressão', () => {
     expect(within(container).getByText('FCO → GIG')).toBeTruthy();
   });
 
+  it('AC-CRONO-12 / AC-PDF-02: mantém voos sem dias e imprime a legenda do cronograma', () => {
+    const state = createEmptyTripState('Viagem de teste');
+    state.stops = [{
+      id: 'flight', name: 'Voo de ida', type: 'flight', days: 3,
+      startDate: '2027-05-01', endDate: '2027-05-02',
+    }];
+    const stopDates = sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
+    const { container } = render(<TripPrintDocument state={state} stopDates={stopDates} tripEnd="2027-05-02" />);
+    const doc = within(container);
+    expect(doc.getByText('partida → chegada, sem dias alocados')).toBeTruthy();
+    expect(doc.getByText(/01 de mai de 2027.*02 de mai de 2027/)).toBeTruthy();
+    expect(doc.queryByText(/3 dias/)).toBeNull();
+  });
+
+  it('AC-TRANSPORTE-09 / AC-PDF-03: imprime somente o deslocamento local preferencial', () => {
+    const state = createEmptyTripState('Viagem de teste');
+    state.localMovements = [
+      { id: 'walk', routeKey: 'hotel-museum', from: 'Hotel', to: 'Museu', mode: 'A pé', preferred: true },
+      { id: 'bus', routeKey: 'hotel-museum', from: 'Hotel', to: 'Museu', mode: 'Ônibus', preferred: false },
+    ];
+    const { container } = render(<TripPrintDocument state={state} stopDates={[]} tripEnd={state.trip.startDate} />);
+    const doc = within(container);
+    expect(doc.getByRole('heading', { name: 'Deslocamentos locais' })).toBeTruthy();
+    expect(doc.getByText('A pé')).toBeTruthy();
+    expect(doc.queryByText('Ônibus')).toBeNull();
+  });
+
   it('AC-PDF-02: apresenta etapas, datas e duração sem controles editáveis', () => {
     const state = createEmptyTripState('Viagem de teste');
     state.trip = { ...state.trip, startDate: '2027-05-01', totalDays: 4, travelers: ['Ana'] };
@@ -36,13 +63,14 @@ describe('documento de impressão', () => {
     const { container } = render(<TripPrintDocument state={state} stopDates={stopDates} tripEnd="2027-05-04" />);
     const doc = within(container);
     expect(doc.getByText('Viagem de teste')).toBeTruthy();
-    expect(doc.getByText('Voo / transporte')).toBeTruthy();
-    expect(doc.getByText('Destino')).toBeTruthy();
-    expect(doc.getByText('Bate-volta')).toBeTruthy();
+    expect(doc.getAllByText('Voo / transporte')).toHaveLength(2);
+    expect(doc.getAllByText('Destino')).toHaveLength(2);
+    expect(doc.getAllByText('Bate-volta')).toHaveLength(2);
     expect(doc.getByText('Itália')).toBeTruthy();
     expect(doc.getByText(/01 de mai de 2027.*02 de mai de 2027/)).toBeTruthy();
-    expect(doc.getByText(/sem pernoite/).textContent).toContain('1 dia');
-    expect(doc.getByText(/sem pernoite/).textContent).toContain('dentro de Lisboa');
+    const dayTripDetails = doc.getAllByText(/sem pernoite/)[0];
+    expect(dayTripDetails.textContent).toContain('1 dia');
+    expect(dayTripDetails.textContent).toContain('dentro de Lisboa');
     expect(container.querySelector('input, textarea, select, button, [contenteditable="true"]')).toBeNull();
   });
 

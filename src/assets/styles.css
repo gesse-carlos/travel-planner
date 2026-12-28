@@ -649,6 +649,10 @@ h2, h3, p { overflow-wrap: anywhere; }
   .trip-print h3 { font-size: 11pt; margin: 2px 0; }
   .print-timeline p { margin: 2px 0; }
   .print-caption { font-size: 8pt; color: #687b70; }
+  .print-legend { display: grid; gap: 3px; margin: 10px 0 0; padding: 8px 10px; border-left: 3px solid #779989; background: #f4f7f4; font-size: 8pt; }
+  .print-legend div { display: grid; grid-template-columns: 145px 1fr; gap: 8px; }
+  .print-legend dt { color: #527b65; font-weight: bold; }
+  .print-legend dd { margin: 0; }
   .print-record { padding: 8px 0; border-bottom: 1px solid #e4ebe6; }
   .print-record h3 { break-after: avoid; }
   .print-details { margin: 4px 0; }

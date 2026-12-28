@@ -21,7 +21,8 @@ de recuperação abaixo foram consultadas; elas não foram mergeadas.
 | 12 | Concluído | 04, 07, 11 | PR #76 mergeado em `origin/main` (`429568c`). Regras de datas e conciliação foram isoladas em `src/features/stay/`, preservando registros legados e conciliação com etapas. Evidências: 109 testes direcionados, 276 testes na suíte completa, build e gate de critérios aprovados. Sem migrations, schema/RLS ou Supabase remoto. |
 | 13 | Concluído | 04, 07, 12 | PR #77 mergeado em `origin/main` (`fea0b76`). Regras puras de calendário e ordenação de atividades foram isoladas em `src/features/itinerary/`; a navegação seleciona o primeiro dia do mês visível e invalida mês/dia ao trocar de viagem. Evidências anteriores: 5 testes direcionados, 281 testes na suíte completa, build aprovado e gate de critérios executado. Sem migrations, schema/RLS ou Supabase remoto. |
 | 14 | Em revisão | 06, 07, 09, 10, 11, 12, 13 | Branch `refactor/onda3-14-visao-geral` criada a partir de `origin/main` (`fea0b76`). O seletor composto `getDashboardSummary` reutiliza os resumos de cronograma e orçamento e centraliza agenda, pendências e hospedagens para a composição da visão geral, removendo cálculos duplicados de `App`/`Overview`. Evidências: 6 testes direcionados, 282 testes na suíte completa, build e gate de critérios aprovados. Sem migrations, schema/RLS ou Supabase remoto. PR aberto contra `main`; aguardar revisão e merge humano. |
-| 15–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
+| 15 | Em revisão | 07, 11, 12, 13, 14 | Branch `refactor/onda3-15-impressao` preservada. O documento de impressão inclui deslocamentos locais preferenciais via regra centralizada, mantém voos sem dias alocados e exibe legenda explícita para voo, bate-volta e destino. A validação inicial do PR #79 foi reprovada no Quality Gate porque os critérios de `cronograma` e `exportacao` ainda não rastreavam as mudanças funcionais; correção pendente de testes, build, gate após commit e nova CI. Sem migrations, schema/RLS ou Supabase remoto. PR contra `main` aberto; aguardar Quality Gate do último SHA antes de declarar conclusão. |
+| 16–17 | Planejado | Conforme roadmap | Executar somente após o merge do PR 15; consultar a especificação individual. |
 
 ## Recuperação dos trabalhos parciais
 
@@ -50,7 +51,7 @@ reaplique a branch de recovery nem altere o Supabase remoto.
 
 ## Próxima ação
 
-Aguardar revisão e merge humano do PR 14 — Visão geral. Não iniciar o PR 15
+Aguardar revisão e merge humano do PR 15 — Impressão. Não iniciar o PR 16
 automaticamente. Para a próxima conversa, usar GPT-5.6 com raciocínio Médio e
-executar somente o PR 15 após confirmar o merge do PR 14, as dependências e os
+executar somente o PR 16 após confirmar o merge do PR 15, a dependência e os
 PRs ativos no GitHub.
