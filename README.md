@@ -20,7 +20,7 @@ npm run preview
 
 ## Organização do frontend
 
-Consulte a [visão da arquitetura](./docs/architecture/overview.md) para localizar os fluxos atuais e o [plano de refatoração](./docs/refactoring/roadmap.md) para acompanhar a reorganização prevista.
+Consulte a [visão da arquitetura](./docs/architecture/overview.md) e o [plano de refatoração](./docs/refactoring/roadmap.md). O [registro de encerramento](./docs/refactoring/progress.md) reúne os merges das 17 etapas e os resultados da validação final.
 
 - `src/main.jsx` inicia o React e carrega os estilos em `src/assets/`.
 - `src/App.jsx` reúne o estado da viagem, a sincronização e a navegação; as telas em `src/pages/` recebem os dados e ações necessários.

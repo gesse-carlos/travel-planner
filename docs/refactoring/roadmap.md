@@ -1,8 +1,10 @@
 # Plano de refatoração do Rota
 
-Cada etapa corresponde a um PR com base em `main`. Os números abaixo identificam
-etapas do plano. Os códigos R remetem aos cenários da auditoria sobre `01b3984`.
-Consulte o [progresso](progress.md) para acompanhar entregas e pendências.
+**Plano concluído em 28/12/2026.** Consulte os [merges por etapa](progress.md#entregas-por-onda)
+e a [validação final](progress.md#validação-final).
+
+Os números abaixo identificam as 17 etapas do plano original. Os códigos R
+remetem aos cenários da auditoria sobre `01b3984`.
 
 ## Onda 1 — fundações
 
@@ -35,5 +37,5 @@ após a 01, independentemente das etapas 02 a 04.
 | 4 | 16 | Layout e CSS. Separar composição e estilos preservando temas e impressão. |
 | 4 | 17 | Desempenho e revisão. Comparar consultas e tamanho do build e revisar os fluxos completos. |
 
-Ao concluir cada etapa, siga as [convenções de validação](../architecture/conventions.md)
-e registre o que foi testado e o que permanece em aberto.
+As [convenções de validação](../architecture/conventions.md) descrevem os
+critérios de verificação de cada etapa.
