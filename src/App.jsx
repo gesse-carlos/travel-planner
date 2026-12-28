@@ -13,7 +13,7 @@ import { deriveSchedule, findScheduleStop } from './lib/schedule.js';
 import { findStayConflicts } from './features/stay/domain/stayDates.js';
 import { createStayActions } from './features/stay/actions/stayActions.js';
 import { createStayFormConfig } from './features/stay/forms/stayFormConfig.js';
-import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
+import { getDashboardSummary, removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import {
   getLocationSuggestions,
   getMatchingMovements,
@@ -47,7 +47,6 @@ import { countryMatches, getCountryCode, sameCity } from './data/countries.js';
 import { ensureEuropeanLocations, fallbackEuropeanLocations } from './data/locationData.js';
 import { getPageTitle, navItems } from './data/navigation.js';
 import { addDays, dayDiff, fmtDate, stableStringify, newId } from './lib/format.js';
-import { getBudgetSummary } from './lib/budget.js';
 import { mergeRecordEdit, stopFormValues } from './trip/model/editRecord.js';
 import { useTripSync } from './trip/hooks/useTripSync.js';
 import { useTripParticipants } from './trip/hooks/useTripParticipants.js';
@@ -290,15 +289,14 @@ function AppContent({ session, localTrip }) {
     if (!editingTotalDays.current) setTotalDaysDraft(String(state.trip.totalDays));
   }, [state.trip.totalDays]);
 
-  const schedule = useMemo(() => deriveSchedule(state), [state.stops, state.trip]);
+  const dashboard = useMemo(() => getDashboardSummary(state), [state]);
+  const { schedule, destinationStops, budget: budgetSummary, pendingPrep, pendingBookings } = dashboard;
   const { stopDates, sumDays, balance, tripEnd } = schedule;
   const draftDays = Number(totalDaysDraft);
   const validDraftDays = Number.isSafeInteger(draftDays) && draftDays >= 1
     && draftDays <= dayDiff(state.trip.startDate, '9999-12-31');
   const scheduleEnd = editingTotalDays.current && validDraftDays
     ? addDays(state.trip.startDate, draftDays - 1) : tripEnd;
-  const destinationStops = stopDates.filter((stop) => stop.type !== 'flight');
-  const budgetSummary = getBudgetSummary(state);
   const sharedBudgetTrip = Boolean(cloudReady && cloudTripId && authSession && !guestMode);
   const { members: budgetMembers, status: budgetMemberStatus, error: budgetMemberError } = participants;
   const budgetTravelerOptions = buildBudgetTravelerOptions({
@@ -310,8 +308,6 @@ function AppContent({ session, localTrip }) {
   });
   const totalSpend = budgetSummary.actual;
   const totalPlanned = budgetSummary.planned;
-  const pendingPrep = state.prepTasks.filter((task) => !task.done).length;
-  const pendingBookings = state.stays.filter((stay) => stay.status !== 'Reservado').length + state.reservations.filter((item) => item.status !== 'Reservado').length;
   const dateConflicts = useMemo(() => {
     const conflicts = [];
     for (const conflict of findStayConflicts(state.stays, stopDates)) {
@@ -931,7 +927,7 @@ function AppContent({ session, localTrip }) {
   const exportPdf = () => window.print();
 
   const renderSchedulePage = () => renderSchedule({ state, totalDaysDraft, changeTotalDays, commitTotalDays, tripEnd: scheduleEnd, onEndDateChange, onStartDateChange, balance, sumDays, stopDates, dateConflicts, addStop, updateTrip, askAllocation, reorderStop, openForm, removeStop });
-  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId: authSession?.user?.id, profileIconsByUser, participants, cloudTripId, tripIconUrl: tripIconUrlsByTrip[cloudTripId] });
+  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, upcoming: dashboard.upcoming, staySummaries: dashboard.staySummaries, cloudReady, userId: authSession?.user?.id, profileIconsByUser, participants, cloudTripId, tripIconUrl: tripIconUrlsByTrip[cloudTripId] });
   const renderPlacesPage = () => renderPlaces({ state, setState, openForm, removeItem, travelers: state.trip.travelers?.length || 1 });
   const renderStaysPage = () => renderStays({ state, stopDates, dateConflicts, openForm, removeItem, updateStayDates, destinationStops, travelers: state.trip.travelers?.length || 1 });
   const preferMovement = (movementId) => setState((current) => {

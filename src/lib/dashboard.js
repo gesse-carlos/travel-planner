@@ -1,4 +1,6 @@
 import { sameCity } from '../data/countries.js';
+import { getBudgetSummary } from './budget.js';
+import { deriveSchedule } from './schedule.js';
 
 export const findStayForDestination = (destination, stays) =>
   stays.find((stay) => {
@@ -32,6 +34,36 @@ export const getDashboardStaySummaries = (destinationStops, stays, limit = 6) =>
   }
 
   return rows.slice(0, limit);
+};
+
+const getUpcomingItems = (state = {}, tripEnd, limit = 5) => [
+  ...(state.activities || []).filter((item) => item.date && item.date >= state.trip?.startDate && item.date <= tripEnd)
+    .map((item) => ({ ...item, kind: 'Atividade', icon: 'pin' })),
+  ...(state.reservations || []).filter((item) => item.date && item.date >= state.trip?.startDate && item.date <= tripEnd)
+    .map((item) => ({ ...item, kind: item.type || 'Reserva', icon: 'ticket' })),
+  ...(state.transports || []).filter((item) => item.date && item.date >= state.trip?.startDate && item.date <= tripEnd)
+    .map((item) => ({ ...item, name: `${item.from} → ${item.to}`, kind: item.mode || 'Transporte', icon: 'train' })),
+].sort((first, second) => first.date.localeCompare(second.date) || (first.time || '').localeCompare(second.time || ''))
+  .slice(0, limit);
+
+export const getDashboardSummary = (state = {}) => {
+  const schedule = deriveSchedule(state);
+  const destinationStops = schedule.stopDates.filter((stop) => stop.type !== 'flight');
+  const budget = getBudgetSummary(state);
+
+  return {
+    schedule,
+    destinationStops,
+    budget,
+    upcoming: getUpcomingItems(state, schedule.tripEnd),
+    pendingPrep: (state.prepTasks || []).filter((task) => !task.done).length,
+    pendingBookings: (state.stays || []).filter((stay) => stay.status !== 'Reservado').length
+      + (state.reservations || []).filter((item) => item.status !== 'Reservado').length,
+    staySummaries: getDashboardStaySummaries(
+      destinationStops.filter((stop) => stop.type !== 'day-trip'),
+      state.stays,
+    ),
+  };
 };
 
 export const saveCollectionItem = (items, existingItem, values, id) => {
