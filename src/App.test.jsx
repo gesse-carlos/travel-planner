@@ -640,6 +640,16 @@ describe('funcionalidades locais do planejador', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe(raw);
   });
 
+  it('AC-LOCAL-01 D05: encaminha registro interno inválido à recuperação antes de montar Lugares', () => {
+    const raw = JSON.stringify({ trip: { name: 'Local' }, activities: [{ id: 'bad', name: { objeto: true } }] });
+    window.history.replaceState({}, '', '/lugares');
+    localStorage.setItem(STORAGE_KEY, raw);
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Não foi possível abrir a viagem local' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Baixar conteúdo original' })).toBeTruthy();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(raw);
+  });
+
   it('AC-LOCAL-01 R06: leitura bloqueada permite tentar novamente e impede escrita automática', async () => {
     const user = userEvent.setup();
     const raw = JSON.stringify({ trip: { name: 'Local' } });

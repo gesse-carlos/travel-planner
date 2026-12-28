@@ -5,10 +5,11 @@
 - Refatoração anterior: 17/17 etapas concluídas; `main` em `1d82ecc` após o
   merge do PR #84.
 - Auditoria pós-refatoração: aprovada e registrada em [audit.md](audit.md).
-- Estado atual: preparação documental em execução; nenhuma COR, MAN ou GOV foi
-  iniciada.
-- Próxima execução elegível após o merge desta preparação: COR-01, condicionada
-  ao merge humano deste PR e à confirmação de que não há PR concorrente.
+- Estado atual: COR-01 (D02 + D05) em execução nesta conversa; COR-02, demais
+  COR, MAN e GOV permanecem não iniciadas.
+- Próxima execução elegível após o merge humano deste PR: COR-02, condicionada
+  ao merge deste PR e à confirmação de que não há PR concorrente; não iniciá-la
+  nesta conversa.
 
 ## Entregas planejadas
 
@@ -32,3 +33,14 @@ Este PR deve registrar, sem alterar código funcional:
 As correções futuras devem atualizar este arquivo com reprodução, validação,
 SHA, CI e pendências da própria unidade. Não reescrever o histórico de
 `docs/refactoring/progress.md` para antecipar resultados.
+
+## COR-01 — D02 + D05
+
+- A reprodução pré-correção confirmou que uma pendência com `activities`
+  incompatível era normalizada para lista vazia e ficava elegível para RPC, e
+  que `activities[0].name` como objeto derrubava a montagem de `/lugares`.
+- A implementação valida o documento bruto antes de normalizar ou enviar,
+  encaminha pendências e registros incompatíveis à recuperação, mantém a cópia
+  original exportável e preserva áreas ausentes de legados compatíveis e listas
+  vazias intencionais.
+- Não foram alterados schema, migrations, dependências ou Supabase remoto.

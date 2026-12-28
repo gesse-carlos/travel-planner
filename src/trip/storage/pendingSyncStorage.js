@@ -1,11 +1,17 @@
 import { LEGACY_PENDING_SYNC_KEY, pendingSyncKey } from './storageKeys.js';
+import { InvalidTripDataError, isTripDocument } from '../../data/tripValidation.js';
 
 export function readPendingSync(userId, tripId) {
   const raw = localStorage.getItem(pendingSyncKey(userId, tripId));
   if (raw === null) return null;
-  const pending = JSON.parse(raw);
-  if (pending?.userId !== userId || pending.tripId !== tripId || !pending.state?.trip) {
-    throw new Error('Não foi possível identificar a cópia pendente desta viagem. O conteúdo foi preservado.');
+  let pending;
+  try {
+    pending = JSON.parse(raw);
+  } catch {
+    throw new InvalidTripDataError('Não foi possível ler a cópia pendente desta viagem. O conteúdo foi preservado.', raw);
+  }
+  if (pending?.userId !== userId || pending.tripId !== tripId || !isTripDocument(pending.state)) {
+    throw new InvalidTripDataError('A cópia pendente desta viagem é inválida. O conteúdo foi preservado.', raw);
   }
   return pending;
 }

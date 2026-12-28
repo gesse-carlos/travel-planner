@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useSession } from './features/account/hooks/useSession.js';
 import { persistLocalRepair, readLocalTrip, writeLocalTrip } from './trip/storage/localTripStorage.js';
@@ -97,6 +97,7 @@ function AppContent({ session, localTrip }) {
   const [cloudLoading, setCloudLoading] = useState(cloudConfigured);
   const [needsTripSetup, setNeedsTripSetup] = useState(false);
   const [cloudError, setCloudError] = useState('');
+  const [recovery, setRecovery] = useState(null);
   const [workspaceRetry, setWorkspaceRetry] = useState(0);
   const [cloudTrips, setCloudTrips] = useState([]);
   const [tripIconUrlsByTrip, setTripIconUrlsByTrip] = useState({});
@@ -115,6 +116,7 @@ function AppContent({ session, localTrip }) {
   const [europeanLocations, setEuropeanLocations] = useState(fallbackEuropeanLocations);
   const [locationStatus, setLocationStatus] = useState('idle');
   const [locationRetry, setLocationRetry] = useState(0);
+  const onRecovery = useCallback((invalidTrip) => setRecovery(invalidTrip), []);
 
   const {
     state, setState, stateRef, tripIdRef, cloudTripId, cloudVersion,
@@ -122,7 +124,7 @@ function AppContent({ session, localTrip }) {
     syncConflict, syncError, saveStatus, retrySync, reloadSharedTrip,
     downloadConflictCopy, tripChangeBlockReason, hasPendingChanges,
     isCurrentTrip, confirmIconVersion,
-  } = useTripSync({ userId, isCurrentSession, localTrip, setCloudTrips, setNotice });
+  } = useTripSync({ userId, isCurrentSession, localTrip, setCloudTrips, setNotice, onRecovery });
   const cloudReady = Boolean(cloudTripId);
   const tripIconSignature = getTripIconSignature(cloudTrips);
   const {
@@ -276,6 +278,9 @@ function AppContent({ session, localTrip }) {
 
     loadWorkspace().catch((error) => {
       if (!active) return;
+      if (error?.code === 'INVALID_TRIP_DATA' && error.raw !== undefined) {
+        setRecovery({ status: 'invalid', source: 'shared', raw: error.raw, message: 'A cópia pendente contém registros inválidos. O conteúdo original foi preservado.' });
+      }
       setCloudError(error.message || 'Não foi possível carregar a viagem compartilhada.');
       if (new URLSearchParams(window.location.search).has('invite')) setNeedsTripSetup(true);
       setCloudLoading(false);
@@ -1005,6 +1010,11 @@ function AppContent({ session, localTrip }) {
   const saveMessage = cloudReady ? saveStatus : localSaveFailed ? 'Falha ao salvar' : '';
   const syncMessage = syncError || cloudError;
 
+  if (recovery) return <LocalTripRecovery
+    localTrip={recovery}
+    kind="shared"
+    onRetry={() => { setRecovery(null); setWorkspaceRetry((value) => value + 1); }}
+  />;
   if (signingOut) return <LoadingPage message="Saindo da conta..." />;
   if (cloudConfigured && authSession && cloudLoading) return <LoadingPage message="Carregando viagem compartilhada..." />;
   if (cloudConfigured && authSession && needsTripSetup) return <TripWorkspaceSetup
