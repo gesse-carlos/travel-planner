@@ -1,4 +1,4 @@
-import { readLocalTrip, persistLocalRepair } from './trip/storage/localTripStorage.js';
+import { readLocalTrip, persistLocalRepair, resetLocalTrip, writeLocalTrip } from './trip/storage/localTripStorage.js';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -874,6 +874,70 @@ describe('funcionalidades locais do planejador', () => {
     window.localStorage.setItem(STORAGE_KEY, newer);
     expect(() => persistLocalRepair(repair)).toThrow(/cópia local mudou/);
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe(newer);
+  });
+
+  it('AC-LOCAL-01 D01: escritas concorrentes preservam a primeira alteração e abrem conflito recuperável', () => {
+    const raw = JSON.stringify({
+      trip: { name: 'Local' },
+      activities: [{ id: 'p0', name: '0' }, { id: 'p1', name: '1' }, { id: 'p2', name: '0' }],
+    });
+    localStorage.setItem(STORAGE_KEY, raw);
+    const tabA = readLocalTrip();
+    const tabB = readLocalTrip();
+    const stateA = { ...tabA.state, activities: tabA.state.activities.map((item, index) => index === 0 ? { ...item, name: 'A' } : item) };
+    const stateB = { ...tabB.state, activities: tabB.state.activities.map((item, index) => index === 1 ? { ...item, name: 'B' } : item) };
+
+    writeLocalTrip(stateA, { expectedRaw: tabA.raw });
+    expect(() => writeLocalTrip(stateB, { expectedRaw: tabB.raw })).toThrow(/cópia local mudou/);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).activities.map(({ name }) => name)).toEqual(['A', '1', '0']);
+  });
+
+  it('AC-LOCAL-01 D01: detecta mudança da origem durante a leitura sem normalizar nem gravar', () => {
+    const raw = JSON.stringify({ trip: { name: 'Antes' } });
+    const newer = JSON.stringify({ trip: { name: 'Depois' } });
+    let reads = 0;
+    const get = localStorage.getItem;
+    const set = vi.spyOn(localStorage, 'setItem');
+    vi.spyOn(localStorage, 'getItem').mockImplementation((key) => {
+      if (key === STORAGE_KEY) return reads++ === 0 ? raw : newer;
+      return get(key);
+    });
+
+    const result = readLocalTrip();
+
+    expect(result).toMatchObject({ status: 'conflict', raw, currentRaw: newer });
+    expect(set).not.toHaveBeenCalledWith(STORAGE_KEY, expect.anything());
+  });
+
+  it('AC-LOCAL-01 D01: reinício não remove a cópia de outra aba', () => {
+    const original = JSON.stringify({ trip: { name: 'Danificada' } });
+    const newer = JSON.stringify({ trip: { name: 'Atual' } });
+    localStorage.setItem(STORAGE_KEY, original);
+    localStorage.setItem(STORAGE_KEY, newer);
+
+    expect(() => resetLocalTrip(original)).toThrow(/cópia local mudou/);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(newer);
+  });
+
+  it('AC-LOCAL-01 D01: evento atrasado não substitui a cópia atual e oferece escolha recuperável', async () => {
+    const user = userEvent.setup();
+    const raw = JSON.stringify({ trip: { name: 'Antes' } });
+    const newer = JSON.stringify({ trip: { name: 'Depois' } });
+    localStorage.setItem(STORAGE_KEY, raw);
+    render(<App />);
+    localStorage.setItem(STORAGE_KEY, newer);
+
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, newValue: raw }));
+    });
+
+    expect(screen.getByRole('heading', { name: 'Conflito na cópia local' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Baixar cópia atual' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Baixar meu rascunho' })).toBeTruthy();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(newer);
+    await user.click(screen.getByRole('button', { name: 'Usar cópia atual' }));
+    expect(screen.queryByRole('heading', { name: 'Conflito na cópia local' })).toBeNull();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).trip.name).toBe('Depois');
   });
 
   it('AC-LOCAL-01 AC-TRANSPORTE-04 AC-ORCAMENTO-05: recupera vínculos legados inválidos e preserva o vínculo real', async () => {

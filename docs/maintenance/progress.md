@@ -5,9 +5,9 @@
 - Refatoração anterior: 17/17 etapas concluídas; `main` em `1d82ecc` após o
   merge do PR #84.
 - Auditoria pós-refatoração: aprovada e registrada em [audit.md](audit.md).
-- Estado atual: COR-01 (D02 + D05) em execução nesta conversa; COR-02, demais
-  COR, MAN e GOV permanecem não iniciadas.
-- Próxima execução elegível após o merge humano deste PR: COR-02, condicionada
+- Estado atual: COR-02 (D01) em execução nesta conversa; COR-03, demais COR,
+  MAN e GOV permanecem não iniciadas.
+- Próxima execução elegível após o merge humano deste PR: COR-03, condicionada
   ao merge deste PR e à confirmação de que não há PR concorrente; não iniciá-la
   nesta conversa.
 
@@ -44,3 +44,22 @@ SHA, CI e pendências da própria unidade. Não reescrever o histórico de
   original exportável e preserva áreas ausentes de legados compatíveis e listas
   vazias intencionais.
 - Não foram alterados schema, migrations, dependências ou Supabase remoto.
+
+## COR-02 — D01
+
+- A reprodução pré-correção leu a mesma cópia em duas abas, aplicou alterações
+  distintas e gravou sem comparar a origem; o resultado final foi `['0', 'B',
+  '0']`, sem alerta, e a alteração da primeira aba foi perdida.
+- A implementação reutiliza `isTripDocument`/`normalizeTripState` de COR-01,
+  compara a origem antes e depois da leitura, gravação, reparo e reinício,
+  mantém o rascunho em memória e abre recuperação com exportação e escolha
+  entre a cópia atual e o rascunho. Eventos `storage` consultam o valor atual,
+  não `event.newValue`, para ignorar respostas atrasadas sem substituir a
+  cópia vigente. As pendências compartilhadas continuam nas chaves existentes
+  separadas por conta e viagem.
+- Testes direcionados: 120 aprovados em `src/App.test.jsx`,
+  `src/TripManager.test.jsx` e `src/TripSync.test.jsx`. `npm test`: 293
+  aprovados em 46 arquivos. `npm run build`: 157 módulos transformados.
+- O gate `npm run check:criteria -- origin/main`, o SHA do commit, a CI e o
+  PR ainda serão registrados após o commit/publicação. Não foram alterados
+  migrations, schema, dependências ou Supabase remoto.
