@@ -35,7 +35,7 @@ import {
   listSharedTrips,
   setSharedTripIcon,
 } from './trip/storage/sharedTrips.js';
-import { fetchTripIconUrls, removeIcon, uploadIcon } from './trip/storage/tripIcons.js';
+import { fetchTripIconUrls, getTripIconSignature, removeIcon, uploadIcon } from './trip/storage/tripIcons.js';
 import { describeSchemaError } from './lib/schemaError.js';
 import {
   buildBudgetTravelerOptions,
@@ -124,6 +124,7 @@ function AppContent({ session, localTrip }) {
     isCurrentTrip, confirmIconVersion,
   } = useTripSync({ userId, isCurrentSession, localTrip, setCloudTrips, setNotice });
   const cloudReady = Boolean(cloudTripId);
+  const tripIconSignature = getTripIconSignature(cloudTrips);
   const {
     profiles: profileIconsByUser,
     profileError,
@@ -131,7 +132,7 @@ function AppContent({ session, localTrip }) {
     historyProfileRevision,
     saveProfileIcon,
   } = useAccountProfile({ userId, cloudReady, cloudTripId, cloudVersion, isCurrentSession });
-  const participants = useTripParticipants(undefined, cloudReady ? cloudTripId : null, cloudVersion);
+  const participants = useTripParticipants(undefined, cloudReady ? cloudTripId : null);
   const [totalDaysDraft, setTotalDaysDraft] = useState(() => String(state.trip.totalDays));
 
   useEffect(() => {
@@ -204,7 +205,7 @@ function AppContent({ session, localTrip }) {
       if (active) setTripIconError(`Não foi possível carregar os ícones das viagens: ${describeSchemaError(error)}`);
     });
     return () => { active = false; };
-  }, [authSession?.user?.id, cloudReady, cloudTrips, cloudVersion]);
+  }, [authSession?.user?.id, cloudReady, tripIconSignature]);
 
   useEffect(() => {
     if (!localTrip || !isCurrentSession()) return;

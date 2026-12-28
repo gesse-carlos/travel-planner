@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { createSharedTrip, deleteSharedTrip, fetchSharedTrip, listSharedTrips, saveSharedTrip, setSharedTripIcon } from './sharedTrips.js';
-import { fetchTripIconUrls } from './tripIcons.js';
+import { fetchTripIconUrls, getTripIconSignature } from './tripIcons.js';
 
 const client = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), storage: { from: vi.fn() } }));
 vi.mock('../../lib/supabase.js', () => ({ supabase: client }));
@@ -61,4 +61,21 @@ it('AC-SERVICOS-03: mantém os ícones disponíveis se uma URL não puder ser as
   client.rpc.mockResolvedValueOnce({ data: { ...trip, version: 2, conflict: true } });
   await expect(setSharedTripIcon('t', 1, null)).rejects.toThrow(/viagem mudou/);
   expect(client.rpc).toHaveBeenCalledWith('set_shared_trip_icon', { p_trip_id: 't', p_expected_version: 1, p_icon_path: null });
+});
+
+it('AC-SERVICOS-03: mantém a assinatura dos ícones quando só a ordem ou os metadados da viagem mudam', () => {
+  const first = getTripIconSignature([
+    { id: 'u', name: 'Viagem B', icon_path: 'u/b.png' },
+    { id: 't', name: 'Viagem A', icon_path: 't/a.png' },
+  ]);
+  const sameIcons = getTripIconSignature([
+    { id: 't', name: 'Novo nome', icon_path: 't/a.png' },
+    { id: 'u', name: 'Viagem B', icon_path: 'u/b.png' },
+  ]);
+  const changedIcon = getTripIconSignature([
+    { id: 't', name: 'Novo nome', icon_path: 't/c.png' },
+    { id: 'u', name: 'Viagem B', icon_path: 'u/b.png' },
+  ]);
+  expect(sameIcons).toBe(first);
+  expect(changedIcon).not.toBe(first);
 });
