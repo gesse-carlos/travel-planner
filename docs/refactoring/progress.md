@@ -19,8 +19,9 @@ de recuperação abaixo foram consultadas; elas não foram mergeadas.
 | 10 | Concluído | 03, 04 | PR #71 mergeado em `main` (`5bbf9c1`). Ações de saída segura e carregamento/edição de identidade foram isolados em `src/features/account/actions/accountActions.js` e `src/features/account/hooks/useAccountProfile.js`, preservando respostas tardias, falhas explícitas e contratos existentes. Evidências: 22 testes direcionados, 268 testes na suíte completa, build, gate de critérios e Vercel passaram. |
 | 11 | Concluído | 04, 06, 07 | PR #74 mergeado em `origin/main` (`f4efe90`). Regras de trechos/deslocamentos, ações, configuração de formulários e importação do Google Maps foram separadas em `src/features/transport/`, preservando wrappers legados, dados antigos e fallback manual. |
 | 12 | Concluído | 04, 07, 11 | PR #76 mergeado em `origin/main` (`429568c`). Regras de datas e conciliação foram isoladas em `src/features/stay/`, preservando registros legados e conciliação com etapas. Evidências: 109 testes direcionados, 276 testes na suíte completa, build e gate de critérios aprovados. Sem migrations, schema/RLS ou Supabase remoto. |
-| 13 | Em revisão | 04, 07, 12 | Branch `refactor/onda3-13-roteiro` criada diretamente de `origin/main` (`429568c`). Regras puras de calendário e ordenação de atividades foram isoladas em `src/features/itinerary/`; a navegação seleciona o primeiro dia do mês visível e invalida mês/dia ao trocar de viagem. Evidências: 5 testes direcionados, 281 testes na suíte completa, build aprovado e gate de critérios executado. Sem migrations, schema/RLS ou Supabase remoto. Próxima ação: revisar e fazer merge humano do PR 13; não iniciar o PR 14. |
-| 14–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
+| 13 | Concluído | 04, 07, 12 | PR #77 mergeado em `origin/main` (`fea0b76`). Regras puras de calendário e ordenação de atividades foram isoladas em `src/features/itinerary/`; a navegação seleciona o primeiro dia do mês visível e invalida mês/dia ao trocar de viagem. Evidências anteriores: 5 testes direcionados, 281 testes na suíte completa, build aprovado e gate de critérios executado. Sem migrations, schema/RLS ou Supabase remoto. |
+| 14 | Em revisão | 06, 07, 09, 10, 11, 12, 13 | Branch `refactor/onda3-14-visao-geral` criada a partir de `origin/main` (`fea0b76`). O seletor composto `getDashboardSummary` reutiliza os resumos de cronograma e orçamento e centraliza agenda, pendências e hospedagens para a composição da visão geral, removendo cálculos duplicados de `App`/`Overview`. Evidências: 6 testes direcionados, 282 testes na suíte completa, build e gate de critérios aprovados. Sem migrations, schema/RLS ou Supabase remoto. PR aberto contra `main`; aguardar revisão e merge humano. |
+| 15–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
 
 ## Recuperação dos trabalhos parciais
 
@@ -49,7 +50,7 @@ reaplique a branch de recovery nem altere o Supabase remoto.
 
 ## Próxima ação
 
-Aguardar revisão e merge humano do PR 13 — Roteiro e atividades. Não iniciar o
-PR 14 automaticamente. Para a próxima conversa, usar GPT-5.6 com raciocínio
-Médio e executar somente o próximo PR elegível após confirmar as dependências e
-os PRs ativos no GitHub.
+Aguardar revisão e merge humano do PR 14 — Visão geral. Não iniciar o PR 15
+automaticamente. Para a próxima conversa, usar GPT-5.6 com raciocínio Médio e
+executar somente o PR 15 após confirmar o merge do PR 14, as dependências e os
+PRs ativos no GitHub.
