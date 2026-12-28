@@ -1,7 +1,7 @@
 # Roteiro diário e lugares/atividades — critérios de aceite
 
 <!-- criteria-area: roteiro-lugares -->
-<!-- criteria-scope: src/pages/Itinerary.jsx, src/pages/Places.jsx -->
+<!-- criteria-scope: src/pages/Itinerary.jsx, src/pages/Places.jsx, src/features/itinerary/ -->
 
 ## Critérios
 
