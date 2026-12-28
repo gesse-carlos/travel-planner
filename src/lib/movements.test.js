@@ -9,7 +9,7 @@ import {
   getSuggestedStay,
   getTransferSuggestions,
   locationsMatch,
-} from './movements.js';
+} from '../features/transport/domain/movementRules.js';
 
 describe('deslocamentos centralizados', () => {
   it('AC-TRANSPORTE-02: sugere hospedagem pela cidade e período e mantém comparação sem acento', () => {

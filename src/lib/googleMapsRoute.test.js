@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import handler from '../../api/maps-link.js';
-import { getGoogleMapsUrl, importGoogleMapsRoute, parseGoogleMapsRoute } from './googleMapsRoute.js';
+import { getGoogleMapsUrl, importGoogleMapsRoute, parseGoogleMapsRoute } from '../features/transport/import/googleMapsRoute.js';
 
 const example = 'https://www.google.com/maps/dir/Torre+Eiffel,+Paris/Arco+do+Triunfo,+Paris/Place+de+la+Concorde,+Paris/Museu+do+Louvre,+Paris/Catedral+de+Notre-Dame,+Paris/@48.86,2.31,14z/data=!4m32';
 const expected = ['Torre Eiffel, Paris', 'Arco do Triunfo, Paris', 'Place de la Concorde, Paris', 'Museu do Louvre, Paris', 'Catedral de Notre-Dame, Paris'];
