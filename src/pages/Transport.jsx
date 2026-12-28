@@ -2,14 +2,14 @@ import React, { useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import RecordCard from '../components/RecordCard.jsx';
 import Empty from '../components/Empty.jsx';
-import { getGoogleMapsUrl } from '../lib/googleMapsRoute.js';
+import { getGoogleMapsUrl } from '../features/transport/import/googleMapsRoute.js';
 import { currency, fmtDate } from '../lib/format.js';
 import {
   buildGoogleMapsUrl,
   getMovementTotal,
   getPreferredMovements,
   getTransferSuggestions,
-} from '../lib/movements.js';
+} from '../features/transport/domain/movementRules.js';
 
 const modes = ['A pé', 'Metrô', 'Ônibus', 'Trem', 'Avião', 'Carro', 'Táxi / aplicativo', 'Barco', 'Bicicleta', 'Outro'];
 const statuses = ['Não confirmado', 'A confirmar', 'Confirmado'];

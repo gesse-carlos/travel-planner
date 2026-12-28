@@ -1,7 +1,7 @@
 # Hospedagens e transportes — critérios de aceite
 
 <!-- criteria-area: hospedagens-transportes -->
-<!-- criteria-scope: src/App.jsx, src/components/Field.jsx, src/components/FormModal.jsx, src/components/FlagIcon.jsx, src/components/DirectionsDetails.jsx, src/pages/Stays.jsx, src/pages/Transport.jsx, src/pages/Itinerary.jsx, src/pages/Places.jsx, src/lib/stayDates.js, src/lib/movements.js, src/lib/googleMapsRoute.js, src/data/countries.js, src/data/locationData.js -->
+<!-- criteria-scope: src/App.jsx, src/components/Field.jsx, src/components/FormModal.jsx, src/components/FlagIcon.jsx, src/components/DirectionsDetails.jsx, src/pages/Stays.jsx, src/pages/Transport.jsx, src/pages/Itinerary.jsx, src/pages/Places.jsx, src/lib/stayDates.js, src/lib/movements.js, src/lib/googleMapsRoute.js, src/features/transport/, src/data/countries.js, src/data/locationData.js -->
 
 ## Critérios
 
@@ -23,6 +23,7 @@ Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor
 - **AC-TRANSPORTE-06 — Rotas externas:** abrir uma busca/rota no Google Maps com os locais fornecidos; o link não fornece estimativas ao aplicativo. **Automatizado:** `src/lib/movements.test.js`.
 - **AC-TRANSPORTE-07 — Rota compartilhada:** importar pontos de links compatíveis do Google Maps, permitir revisão manual, exibir a sequência e abrir o link original. Na impossibilidade de extração, manter o preenchimento manual. Preservar dados antigos e não calcular rotas ou distâncias. **Automatizado:** `src/App.test.jsx`; `src/components/FormModal.test.jsx`; `src/lib/googleMapsRoute.test.js`.
 - **AC-TRANSPORTE-08 — Identificação das ações:** os botões de ícones dos cartões de transporte apresentam a função ao passar o mouse ou receber foco pelo teclado e mantêm nomes acessíveis. **Automatizado:** `src/App.test.jsx`.
+- **AC-TRANSPORTE-09 — Regras separadas:** trechos, deslocamentos locais e importação de links reutilizam regras e ações do domínio de Transportes, preservando registros antigos, alternativas preferenciais e o preenchimento manual. **Automatizado:** `src/features/transport/domain/localMovementRecord.test.js`; `src/lib/movements.test.js`; `src/lib/googleMapsRoute.test.js`.
 
 ## Matriz de rastreabilidade
 
@@ -40,3 +41,4 @@ Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor
 | AC-TRANSPORTE-03, AC-TRANSPORTE-04, AC-TRANSPORTE-05, AC-TRANSPORTE-06 | `src/lib/movements.test.js` |
 | AC-TRANSPORTE-07 | `src/App.test.jsx`; `src/components/FormModal.test.jsx`; `src/lib/googleMapsRoute.test.js` |
 | AC-TRANSPORTE-08 | `src/App.test.jsx` |
+| AC-TRANSPORTE-09 | `src/features/transport/domain/localMovementRecord.test.js`; `src/lib/movements.test.js`; `src/lib/googleMapsRoute.test.js` |

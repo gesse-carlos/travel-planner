@@ -5,8 +5,8 @@ import IconPicker, { tripIcons } from './IconPicker.jsx';
 import { getCountryCode } from '../data/countries.js';
 import { currency } from '../lib/format.js';
 import { TRIP_ICON_MAX_SIZE } from '../lib/tripIcon.js';
-import { getRoutePoints } from '../lib/movements.js';
-import { getGoogleMapsUrl, importGoogleMapsRoute } from '../lib/googleMapsRoute.js';
+import { getRoutePoints } from '../features/transport/domain/movementRules.js';
+import { getGoogleMapsUrl, importGoogleMapsRoute } from '../features/transport/import/googleMapsRoute.js';
 
 function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon = false, tripIconPath = null, tripIconUrl = null, locations, locationStatus, onRetryLocations, budgetTravelerOptions = [], budgetSharedTrip = false, budgetMemberStatus = 'ready', budgetMemberError = '', budgetMemberCount = 0, onRetryBudgetMembers }) {
   const [values, setValues] = useState(modal.item || modal.initialValues || {});

@@ -17,7 +17,8 @@ de recuperação abaixo foram consultadas; elas não foram mergeadas.
 | 08 | Concluído | 04 | PR #67 e PR #68 mergeados em `origin/main` (`7b65593`); ações nomeadas por lista e handlers de edição extraídos em `src/pages/Checklists.jsx` e `src/components/Checklist.jsx`, preservando o formato do documento e a proteção contra edição concorrente. Validação anterior: suíte completa (261 testes), build, gate de critérios e CI passaram. |
 | 09 | Concluído | 04 | PR #69 mergeado em `origin/main` (`cc40d3d`). Configurações, validações e ações de documentos/reservas foram isoladas em `src/lib/recordForms.js` e nas páginas, mantendo o `FormModal` genérico e os registros legados. Evidências: 88 testes direcionados, 266 testes na suíte completa, build, gate de critérios e Vercel passaram. |
 | 10 | Concluído | 03, 04 | PR #71 mergeado em `main` (`5bbf9c1`). Ações de saída segura e carregamento/edição de identidade foram isolados em `src/features/account/actions/accountActions.js` e `src/features/account/hooks/useAccountProfile.js`, preservando respostas tardias, falhas explícitas e contratos existentes. Evidências: 22 testes direcionados, 268 testes na suíte completa, build, gate de critérios e Vercel passaram. |
-| 11–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
+| 11 | Em revisão | 04, 06, 07 | Branch `refactor/onda3-11-transportes` criada a partir de `origin/main` (`4469fb4`). Regras de trechos/deslocamentos, ações, configuração de formulários e importação do Google Maps foram separadas em `src/features/transport/`, preservando wrappers legados, dados antigos e fallback manual. Evidências: 20 testes direcionados, 271 testes na suíte completa, build e gate de critérios aprovados. Sem migrations, schema/RLS ou Supabase remoto. Aguardar revisão e merge humano do PR 11; não iniciar o PR 12. |
+| 12–17 | Planejado | Conforme roadmap | Executar somente após dependências; consultar a especificação individual. |
 
 ## Recuperação dos trabalhos parciais
 
@@ -46,7 +47,7 @@ reaplique a branch de recovery nem altere o Supabase remoto.
 
 ## Próxima ação
 
-Próxima etapa planejada — [PR 11 — Transportes](tasks/PR-11.md), após os
-PRs 04, 06 e 07 (#64, #65 e #66). Confira os merges e PRs ativos no GitHub.
-Use a [política de modelo](model-policy.md) e o [encerramento](execution-policy.md#encerramento).
-Inicie a implementação somente em nova conversa com pedido de execução.
+Aguardar revisão e merge humano do PR 11 — Transportes. Não iniciar o PR 12
+automaticamente. Para a próxima conversa, usar GPT-5.6 com raciocínio Médio e
+executar somente o próximo PR elegível após confirmar as dependências e os PRs
+ativos no GitHub.
