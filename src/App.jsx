@@ -10,7 +10,9 @@ import AuthPanel from './components/AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
 import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sumAllocatedDays } from './lib/stops.js';
 import { deriveSchedule, findScheduleStop } from './lib/schedule.js';
-import { findStayStop, stayFitsStop } from './lib/stayDates.js';
+import { findStayConflicts } from './features/stay/domain/stayDates.js';
+import { createStayActions } from './features/stay/actions/stayActions.js';
+import { createStayFormConfig } from './features/stay/forms/stayFormConfig.js';
 import { removeCollectionItem, saveCollectionItem } from './lib/dashboard.js';
 import {
   getLocationSuggestions,
@@ -68,7 +70,7 @@ import Itinerary from './pages/Itinerary.jsx';
 import { renderSchedule } from './pages/Schedule.jsx';
 import { renderOverview } from './pages/Overview.jsx';
 import { renderPlaces } from './pages/Places.jsx';
-import { renderStays } from './pages/Stays.jsx';
+import { renderStays } from './features/stay/Stays.jsx';
 import Transport from './pages/Transport.jsx';
 import { renderBudget } from './pages/Budget.jsx';
 import { createReservationActions, renderReservations, reservationFormConfig } from './pages/Reservations.jsx';
@@ -311,11 +313,9 @@ function AppContent({ session, localTrip }) {
   const pendingBookings = state.stays.filter((stay) => stay.status !== 'Reservado').length + state.reservations.filter((item) => item.status !== 'Reservado').length;
   const dateConflicts = useMemo(() => {
     const conflicts = [];
-    for (const stay of state.stays) {
-      if (!stay.checkIn || !stay.checkOut) continue;
-      const stop = findStayStop(stopDates, stay);
-      if (!stop && stay.city) conflicts.push(`${stay.name}: cidade ${stay.city} não corresponde a uma etapa atual do cronograma.`);
-      else if (stop && !stayFitsStop(stay, stop)) conflicts.push(`${stay.name}: estadia ${fmtDate(stay.checkIn)}–${fmtDate(stay.checkOut)} fora das datas de ${stop.city} (check-out ${fmtDate(getStopCheckout(stop))}).`);
+    for (const conflict of findStayConflicts(state.stays, stopDates)) {
+      if (conflict.type === 'city') conflicts.push(`${conflict.stay.name}: cidade ${conflict.stay.city} não corresponde a uma etapa atual do cronograma.`);
+      else conflicts.push(`${conflict.stay.name}: estadia ${fmtDate(conflict.stay.checkIn)}–${fmtDate(conflict.stay.checkOut)} fora das datas de ${conflict.stop.city} (check-out ${fmtDate(getStopCheckout(conflict.stop))}).`);
     }
     for (const activity of state.activities) {
       const stop = findScheduleStop(stopDates, activity.date, (item) => item.type !== 'flight'
@@ -441,17 +441,7 @@ function AppContent({ session, localTrip }) {
         { name: 'address', label: 'Endereço', wide: true }, { name: 'link', label: 'Link', type: 'url', wide: true }, { name: 'notes', label: 'Notas e prioridade', type: 'textarea', wide: true },
       ],
     },
-    stay: {
-      title: 'Adicionar hospedagem', fields: [
-        { name: 'name', label: 'Nome da hospedagem', required: true },
-        { name: 'country', label: 'País', type: 'select', required: true, options: () => europeanLocations.countries.map((country) => ({ value: country.code, label: country.name })) },
-        { name: 'city', label: 'Cidade', type: 'select', required: true, options: (values) => (europeanLocations.cities[values.country] || []).map((city) => ({ value: city, label: city })) },
-        { name: 'address', label: 'Endereço', wide: true },
-        { name: 'checkIn', label: 'Check-in', type: 'date' }, { name: 'checkOut', label: 'Check-out', type: 'date' }, { name: 'nights', label: 'Diárias', type: 'number', min: '1' },
-        { name: 'price', label: 'Valor total', type: 'number', min: '0', step: '0.01' }, { name: 'currency', label: 'Moeda', type: 'select', options: ['EUR', 'GBP', 'CHF', 'BRL', 'USD'] },
-        { name: 'status', label: 'Status', type: 'select', options: ['A reservar', 'A decidir', 'Reservado'] }, { name: 'link', label: 'Link', type: 'url', wide: true }, { name: 'notes', label: 'Notas', type: 'textarea', wide: true },
-      ],
-    },
+    stay: createStayFormConfig({ europeanLocations }),
     ...transportModalConfigs,
     budget: {
       title: 'Lançar item no orçamento', fields: [
@@ -783,14 +773,13 @@ function AppContent({ session, localTrip }) {
       return rest;
     }) }));
   };
-  const updateStayDates = async (stay, stop) => {
-    const snapshot = stableStringify(stateRef.current);
-    const tripId = tripIdRef.current;
-    const checkOut = getStopCheckout(stop);
-    if (!await confirm({ title: 'Atualizar hospedagem', confirmLabel: 'Atualizar', message: `Atualizar check-in e check-out de ${stay.name} para ${fmtDate(stop.start)}–${fmtDate(checkOut)}?` })) return;
-    if (tripIdRef.current !== tripId || stableStringify(stateRef.current) !== snapshot) return addNotice('Os dados mudaram. Revise a hospedagem antes de atualizar.');
-    setState((current) => ({ ...current, stays: current.stays.map((item) => item.id === stay.id ? { ...item, checkIn: stop.start, checkOut, nights: dayDiff(stop.start, checkOut) - 1 } : item) }));
-  };
+  const { updateStayDates } = createStayActions({
+    confirm,
+    getState: () => stateRef.current,
+    getTripId: () => tripIdRef.current,
+    setState,
+    addNotice,
+  });
   const askAllocation = (stop, change) => {
     const current = stateRef.current;
     const target = current.stops.find((item) => item.id === stop.id);

@@ -1,7 +1,7 @@
 # Hospedagens e transportes — critérios de aceite
 
 <!-- criteria-area: hospedagens-transportes -->
-<!-- criteria-scope: src/App.jsx, src/components/Field.jsx, src/components/FormModal.jsx, src/components/FlagIcon.jsx, src/components/DirectionsDetails.jsx, src/pages/Stays.jsx, src/pages/Transport.jsx, src/pages/Itinerary.jsx, src/pages/Places.jsx, src/lib/stayDates.js, src/lib/movements.js, src/lib/googleMapsRoute.js, src/features/transport/, src/data/countries.js, src/data/locationData.js -->
+<!-- criteria-scope: src/App.jsx, src/components/Field.jsx, src/components/FormModal.jsx, src/components/FlagIcon.jsx, src/components/DirectionsDetails.jsx, src/pages/Stays.jsx, src/pages/Transport.jsx, src/pages/Itinerary.jsx, src/pages/Places.jsx, src/lib/stayDates.js, src/lib/movements.js, src/lib/googleMapsRoute.js, src/features/stay/, src/features/transport/, src/data/countries.js, src/data/locationData.js -->
 
 ## Critérios
 
@@ -15,6 +15,7 @@ Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor
 - **AC-HOSPEDAGEM-03 — Comparação da cidade:** nomes que diferem apenas por maiúsculas/minúsculas ou espaços Unicode no início/fim correspondem à mesma cidade nos registros existentes e novos; cidades diferentes e conflitos reais de datas continuam sinalizados. **Automatizado:** `src/App.test.jsx`.
 - **AC-HOSPEDAGEM-05 — Deslocamento da hospedagem:** editar cada alternativa de Como chegar no formulário compartilhado, atualizando o registro existente e mantendo as quebras de linha das instruções. **Automatizado:** `src/App.test.jsx`.
 - **AC-HOSPEDAGEM-06 — Notas com múltiplas linhas:** cartões de hospedagem e documento de impressão preservam quebras, espaços e linhas em branco das notas, exibindo conteúdo como texto, sem interpretar HTML. **Automatizado:** `src/pages/Stays.test.jsx`; `src/components/TripPrintDocument.test.jsx`.
+- **AC-HOSPEDAGEM-07 — Regras separadas:** datas, conciliação com etapas, formulário e ação de ajuste explícito de hospedagens ficam reutilizáveis na área de hospedagens, mantendo wrappers legados e os registros existentes. **Automatizado:** `src/features/stay/domain/stayDates.test.js`; `src/features/stay/forms/stayFormConfig.test.js`; `src/features/stay/actions/stayActions.test.js`.
 - **AC-TRANSPORTE-01 — Trechos manuais:** exibir trechos cadastrados e deixar claro que tempos, distâncias e tarifas são informados manualmente. **Automatizado:** `src/App.test.jsx`.
 - **AC-TRANSPORTE-02 — Origem sugerida:** ao preencher cidade e data de uma atividade, sugerir a hospedagem correspondente e permitir substituir o local de origem. **Automatizado:** `src/App.test.jsx`.
 - **AC-TRANSPORTE-03 — Deslocamento centralizado:** manter alternativas locais em um único registro compartilhado entre Transportes e roteiro diário; ordenar as atividades e exibir os dados conhecidos de cada trecho. **Automatizado:** `src/App.test.jsx`; `src/lib/movements.test.js`.
@@ -36,6 +37,7 @@ Hospedagens são registros manuais com cidade, endereço, datas, diárias, valor
 | AC-HOSPEDAGEM-03 | `src/App.test.jsx` |
 | AC-HOSPEDAGEM-05 | `src/App.test.jsx` |
 | AC-HOSPEDAGEM-06 | `src/pages/Stays.test.jsx`; `src/components/TripPrintDocument.test.jsx` |
+| AC-HOSPEDAGEM-07 | `src/features/stay/domain/stayDates.test.js`; `src/features/stay/forms/stayFormConfig.test.js`; `src/features/stay/actions/stayActions.test.js` |
 | AC-TRANSPORTE-02, AC-TRANSPORTE-03, AC-TRANSPORTE-05 | `src/App.test.jsx` |
 | AC-TRANSPORTE-04 | `src/App.test.jsx` |
 | AC-TRANSPORTE-03, AC-TRANSPORTE-04, AC-TRANSPORTE-05, AC-TRANSPORTE-06 | `src/lib/movements.test.js` |
