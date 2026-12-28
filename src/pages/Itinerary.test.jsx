@@ -29,7 +29,7 @@ const renderItinerary = (state, onAdd = vi.fn(), tripIdentity = 'local') => rend
 describe('roteiro diário', () => {
   afterEach(cleanup);
 
-  it('seleciona o primeiro dia do mês ao navegar e adiciona a atividade na data visível', async () => {
+  it('AC-ROTEIRO-01: seleciona o primeiro dia do mês ao navegar e adiciona a atividade na data visível', async () => {
     const onAdd = vi.fn();
     const user = userEvent.setup();
     renderItinerary(makeState('2027-11-26'), onAdd);
@@ -41,7 +41,7 @@ describe('roteiro diário', () => {
     expect(onAdd).toHaveBeenCalledWith('2027-12-01', '');
   });
 
-  it('invalida mês e dia selecionados ao trocar a viagem', async () => {
+  it('AC-ROTEIRO-01 AC-TRANSPORTE-03: invalida mês e dia selecionados ao trocar a viagem', async () => {
     const first = makeState('2027-11-26');
     const onAdd = vi.fn();
     const view = renderItinerary(first, onAdd, 'trip-a');
