@@ -90,3 +90,13 @@ SHA, CI e pendências da própria unidade. Não reescrever o histórico de
   aguardando aprovação humana para merge.
 - Não foram alterados modelo JSONB, migrations, schema, dependências,
   viagens remotas ou Supabase remoto.
+
+## COR-04 — D06
+
+- Removidos da impressão o texto contraditório sobre voos ocuparem um dia
+  alocado e, do cronograma, os controles de ± dia para etapas do tipo voo.
+  Trecho, legenda, deslocamento local preferencial e o cálculo existente de
+  dias/datas foram preservados; destinos e dados legados continuam cobertos.
+- Testes direcionados: 100 aprovados em `src/App.test.jsx` e
+  `src/components/TripPrintDocument.test.jsx`.
+- `npm test`: 300 aprovados em 46 arquivos. `npm run build`: 157 módulos.
