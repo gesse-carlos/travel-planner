@@ -5,8 +5,8 @@
 - Refatoração anterior: 17/17 etapas concluídas; `main` em `1d82ecc` após o
   merge do PR #84.
 - Auditoria pós-refatoração: aprovada e registrada em [audit.md](audit.md).
-- Estado atual: COR-03 (D03 + D04) em execução nesta conversa; COR-04, demais
-  COR, MAN e GOV permanecem não iniciadas.
+- Estado atual: COR-03 (D03 + D04) implementada no PR #88 e aguardando
+  aprovação humana; COR-04, demais COR, MAN e GOV permanecem não iniciadas.
 - Próxima execução elegível após o merge humano deste PR: COR-04, condicionada
   ao merge deste PR e à confirmação de que não há PR concorrente; não iniciá-la
   nesta conversa.
@@ -84,6 +84,9 @@ SHA, CI e pendências da própria unidade. Não reescrever o histórico de
 - Testes direcionados: 123 aprovados em cronograma, agenda, hospedagens e
   `App`. `npm test`: 299 aprovados em 46 arquivos. `npm run build`: 157
   módulos transformados.
+- Commits de implementação e rastreabilidade: `480dbb0` e `c664c82`. O gate
+  `npm run check:criteria -- origin/main` aprovou e a CI `quality-gate` passou
+  no SHA publicado `c664c82`; o PR aberto é o [#88](https://github.com/gesse-carlos/travel-planner/pull/88),
+  aguardando aprovação humana para merge.
 - Não foram alterados modelo JSONB, migrations, schema, dependências,
-  viagens remotas ou Supabase remoto. O SHA, o gate de critérios, a CI e o PR
-  serão registrados após o commit e a publicação.
+  viagens remotas ou Supabase remoto.
