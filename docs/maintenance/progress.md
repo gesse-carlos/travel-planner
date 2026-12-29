@@ -100,3 +100,7 @@ SHA, CI e pendências da própria unidade. Não reescrever o histórico de
 - Testes direcionados: 100 aprovados em `src/App.test.jsx` e
   `src/components/TripPrintDocument.test.jsx`.
 - `npm test`: 300 aprovados em 46 arquivos. `npm run build`: 157 módulos.
+- O gate `npm run check:criteria -- origin/main` aprovou. O PR é o
+  [#89](https://github.com/gesse-carlos/travel-planner/pull/89), publicado no
+  SHA `c164db8`; a CI `quality-gate` concluiu com sucesso nesse SHA. Permanece
+  pendente somente a aprovação humana para merge.
