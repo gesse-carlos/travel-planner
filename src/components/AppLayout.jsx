@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import NavContent from './NavContent.jsx';
 import TripChangeHistory from './TripChangeHistory.jsx';
@@ -26,8 +26,17 @@ export function AppSidebar({
   setTripManagerOpen,
   saveMessage,
   cloudConfigured,
+  sidebarRef,
+  isMobile,
 }) {
-  return <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
+  return <aside
+    ref={sidebarRef}
+    id="mobile-navigation"
+    className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}
+    aria-label="Navegação da viagem"
+    aria-hidden={isMobile && !mobileNav ? 'true' : undefined}
+    inert={isMobile && !mobileNav ? '' : undefined}
+  >
     <div className="brand"><img className="brand-mark" src="/rota-mark.svg" alt="" /><div><strong>rota</strong><small>PLANEJADOR DE VIAGENS</small></div></div>
     <div className="profile"><ChosenIcon value={profileIconsByUser[authSession?.user?.id]} options={profileIcons} fallback={profileName.slice(0, 1).toUpperCase()} className="profile-avatar" /><div className="profile-details"><strong title={profileName}>{profileName}</strong><small>{cloudReady ? (isTripOwner ? 'Proprietário da viagem' : 'Membro da viagem') : 'Planejamento local'}</small></div>
       <div className="profile-actions">
@@ -65,9 +74,19 @@ export function AppTopbar({
   historyProfileRevision,
   exportPdf,
   setMobileNav,
+  mobileNav,
+  menuToggleRef,
 }) {
   return <header className="topbar">
-    <button className="menu-toggle icon-btn" aria-label="Abrir navegação" onClick={() => setMobileNav(true)}><span className="hamburger" /></button>
+    <button
+      ref={menuToggleRef}
+      className="menu-toggle icon-btn"
+      type="button"
+      aria-label={mobileNav ? 'Fechar navegação' : 'Abrir navegação'}
+      aria-controls="mobile-navigation"
+      aria-expanded={mobileNav}
+      onClick={() => setMobileNav(!mobileNav)}
+    ><span className="hamburger" /></button>
     <nav className="breadcrumbs" aria-label="Caminho da página">
       {cloudReady ? <button className="breadcrumb-action" onClick={() => setTripManagerOpen(true)}>Minhas viagens</button> : <span>Minhas viagens</span>}
       <span aria-hidden="true">›</span>
@@ -83,12 +102,50 @@ export function AppPageContent({ children }) {
 }
 
 export function AppLayout({ children, overlays, printDocument, sidebarProps, topbarProps, mobileNav, setMobileNav }) {
+  const getMobileMediaQuery = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 780px)')
+    : null;
+  const hasResponsiveMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function';
+  const [isMobile, setIsMobile] = useState(() => getMobileMediaQuery()?.matches ?? false);
+  const sidebarRef = useRef(null);
+  const menuToggleRef = useRef(null);
+
+  useEffect(() => {
+    const mediaQuery = getMobileMediaQuery();
+    if (!mediaQuery) return undefined;
+    const handleMediaChange = (event) => {
+      setIsMobile(event.matches);
+      if (!event.matches) setMobileNav(false);
+    };
+    setIsMobile(mediaQuery.matches);
+    mediaQuery.addEventListener?.('change', handleMediaChange);
+    return () => mediaQuery.removeEventListener?.('change', handleMediaChange);
+  }, [setMobileNav]);
+
+  const mobileNavOpen = mobileNav && (!hasResponsiveMedia || isMobile);
+  const closeMobileNav = () => {
+    setMobileNav(false);
+    menuToggleRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined;
+    sidebarRef.current?.querySelector('.nav-link')?.focus();
+    const handleKeyDown = (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      event.preventDefault();
+      closeMobileNav();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [mobileNavOpen]);
+
   return <div className="app-shell">
     {printDocument}
-    <AppSidebar {...sidebarProps} />
-    {mobileNav && <button className="mobile-backdrop" aria-label="Fechar menu" onClick={() => setMobileNav(false)} />}
+    <AppSidebar {...sidebarProps} mobileNav={mobileNavOpen} setMobileNav={closeMobileNav} sidebarRef={sidebarRef} isMobile={isMobile} />
+    {mobileNavOpen && <button className="mobile-backdrop" type="button" aria-label="Fechar menu" onClick={closeMobileNav} />}
     <main className="main-area">
-      <AppTopbar {...topbarProps} setMobileNav={setMobileNav} />
+      <AppTopbar {...topbarProps} mobileNav={mobileNavOpen} menuToggleRef={menuToggleRef} setMobileNav={(open) => open ? setMobileNav(true) : closeMobileNav()} />
       <AppPageContent>{children}</AppPageContent>
     </main>
     {overlays}
