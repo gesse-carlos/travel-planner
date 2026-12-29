@@ -39,6 +39,10 @@ description: Executa um único PR do ciclo ativo ou encerra a etapa após o merg
 7. Publique e abra ou atualize o PR contra `main`. Acompanhe `CI / quality-gate`
    até o fim. Corrija falhas na mesma branch e repita a validação. Só declare
    sucesso após confirmar a CI do último commit no GitHub.
-8. Ao aguardar merge humano e ao confirmá-lo, siga a seção **Encerramento**
-   da política de execução do ciclo ativo. Entregue espontaneamente a unidade,
-   o raciocínio e o prompt para a nova conversa. Pare sem executar o prompt.
+8. Ao entregar o PR para revisão e ao confirmar o merge, siga o encerramento
+   da [manutenção](../../../docs/maintenance/execution-policy.md#encerramento)
+   ou da [refatoração histórica](../../../docs/refactoring/execution-policy.md#encerramento),
+   conforme o ciclo. Sem esperar pedido, informe unidade e condições de início,
+   modelo e raciocínio da unidade de destino. Entregue o prompt completo para
+   nova conversa e inclua nele a instrução de repetir este passo. Não execute
+   o prompt. Ao fim do plano, informe a conclusão sem criar outra unidade.
