@@ -152,8 +152,8 @@ corrige o estado de merge e a evidência remota sem alterar `docs/refactoring/`.
   não aceitou ser reduzida a 360 px, limitação visual registrada.
 - O PR [#90](https://github.com/gesse-carlos/travel-planner/pull/90) está aberto
   contra `main`, aguardando aprovação humana para merge. A CI
-  `quality-gate` do [run 194](https://github.com/gesse-carlos/travel-planner/actions/runs/52463359566)
+  `quality-gate` do [run 195](https://github.com/gesse-carlos/travel-planner/actions/runs/52464187368)
   concluiu com sucesso no SHA final publicado
-  `ed712345dd08f70b9223beee8f50526c21abf987`, incluindo critérios, testes,
+  `31211c50f272a82e2bae9056b39a2893c276d4f6`, incluindo critérios, testes,
   build, integração local e pgTAP em Supabase descartável.
 - Não há merge humano de COR-05 a registrar nesta etapa.
