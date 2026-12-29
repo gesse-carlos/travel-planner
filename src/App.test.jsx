@@ -238,6 +238,25 @@ describe('funcionalidades locais do planejador', () => {
     expect(readStops().find((stop) => stop.id === 'pisa').type).toBe('day-trip');
   });
 
+  it('AC-CRONO-11 R09: editar as datas da etapa-pai desloca o bate-volta vinculado', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-01-01', totalDays: 7 },
+      stops: [
+        { id: 'rome', name: 'Roma', city: 'Roma', country: 'it', type: 'destination', days: 3, startDate: '2027-01-01', endDate: '2027-01-03' },
+        { id: 'pisa', name: 'Pisa', city: 'Pisa', country: 'it', type: 'day-trip', days: 1, parentStopId: 'rome', startDate: '2027-01-02', endDate: '2027-01-02' },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    await user.click(screen.getByRole('button', { name: 'Editar Roma' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Data inicial / partida', { exact: false }), { target: { value: '2027-01-05' } });
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-01-07' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(readStops().find((stop) => stop.id === 'pisa')).toMatchObject({ startDate: '2027-01-06', endDate: '2027-01-06' });
+  });
+
   it('AC-CRONO-11: converter uma etapa de um dia em bate-volta libera o dia e descarta datas do pernoite', async () => {
     seedFlorence([{ id: 'pisa', name: 'Pisa', city: 'Pisa', country: 'it', type: 'destination', days: 1, startDate: '2027-12-01', endDate: '2027-12-01' }], 6);
     const user = userEvent.setup();
@@ -283,6 +302,25 @@ describe('funcionalidades locais do planejador', () => {
     await openPage(user, 'Cronograma');
 
     expect(screen.queryByText('Há registros fora das novas datas. Eles foram preservados:')).toBeNull();
+  });
+
+  it('AC-CRONO-08 R15: alerta cidade explícita mesmo quando o país encontra outra visita', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-01-01', totalDays: 6 },
+      stops: [
+        { id: 'rome', name: 'Roma', city: 'Roma', country: 'it', type: 'destination', days: 3, startDate: '2027-01-01', endDate: '2027-01-03' },
+        { id: 'milan', name: 'Milão', city: 'Milão', country: 'it', type: 'destination', days: 3, startDate: '2027-01-04', endDate: '2027-01-06' },
+      ],
+      activities: [
+        { id: 'with-country', name: 'Atividade com país', city: 'Roma', country: 'it', date: '2027-01-04' },
+        { id: 'without-country', name: 'Atividade sem país', city: 'Roma', country: '', date: '2027-01-04' },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(screen.getByText(/Atividade com país: atividade em 04 de jan.*fora do período do destino\/viagem\./)).toBeTruthy();
+    expect(screen.getByText(/Atividade sem país: atividade em 04 de jan.*fora do período do destino\/viagem\./)).toBeTruthy();
   });
 
   it('AC-CRONO-11: remover a etapa-pai preserva o bate-volta e limpa o vínculo', async () => {

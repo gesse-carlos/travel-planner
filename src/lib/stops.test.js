@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, normalizeStops, resizeStopAllocations, shiftStopDates, sortStopsByDate, sumAllocatedDays } from './stops.js';
+import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, normalizeStops, reconcileDayTrips, resizeStopAllocations, shiftStopDates, sortStopsByDate, sumAllocatedDays } from './stops.js';
 import { normalizeTripState } from '../data/trip.js';
 
 describe('etapas do cronograma', () => {
@@ -237,6 +237,35 @@ describe('etapas do cronograma', () => {
     expect(grown.find((stop) => stop.id === 'visit')).toMatchObject({ startDate: '2027-11-29', endDate: '2027-11-29' });
     const shrunk = resizeStopAllocations(stages, '2027-11-26', { base: 1 });
     expect(shrunk.find((stop) => stop.id === 'visit')).toMatchObject({ startDate: '2027-11-27', endDate: '2027-11-27' });
+  });
+
+  it('AC-CRONO-11 R09: edição da etapa-pai desloca a visita pela mesma diferença e limita seu intervalo', () => {
+    const original = [
+      { id: 'rome', type: 'destination', days: 3, startDate: '2027-01-01', endDate: '2027-01-03' },
+      { id: 'pisa', type: 'day-trip', days: 1, parentStopId: 'rome', startDate: '2027-01-02', endDate: '2027-01-02' },
+    ];
+    const moved = original.map((stop) => stop.id === 'rome'
+      ? { ...stop, startDate: '2027-01-05', endDate: '2027-01-07' } : stop);
+    expect(reconcileDayTrips(original, moved, '2027-01-01')).toMatchObject([
+      { id: 'rome', startDate: '2027-01-05', endDate: '2027-01-07' },
+      { id: 'pisa', startDate: '2027-01-06', endDate: '2027-01-06' },
+    ]);
+
+    const shortened = original.map((stop) => stop.id === 'rome'
+      ? { ...stop, endDate: '2027-01-01' } : { ...stop, startDate: '2027-01-03', endDate: '2027-01-03' });
+    expect(reconcileDayTrips(original, shortened, '2027-01-01').find((stop) => stop.id === 'pisa'))
+      .toMatchObject({ startDate: '2027-01-01', endDate: '2027-01-01' });
+  });
+
+  it('AC-CRONO-11: preserva bate-volta legado e solta o vínculo quando a etapa-pai deixa de ser destino', () => {
+    const legacy = [{ id: 'pisa', type: 'day-trip', days: 1, startDate: '2027-01-02', endDate: '2027-01-02' }];
+    expect(reconcileDayTrips(legacy, legacy, '2027-01-01')).toEqual(legacy);
+    const original = [
+      { id: 'rome', type: 'destination', days: 3, startDate: '2027-01-01', endDate: '2027-01-03' },
+      { id: 'pisa', type: 'day-trip', days: 1, parentStopId: 'rome', startDate: '2027-01-02', endDate: '2027-01-02' },
+    ];
+    const flight = original.map((stop) => stop.id === 'rome' ? { ...stop, type: 'flight' } : stop);
+    expect(reconcileDayTrips(original, flight, '2027-01-01').find((stop) => stop.id === 'pisa')).not.toHaveProperty('parentStopId');
   });
 
   it('AC-CRONO-11: dados antigos sem etapa-pai ou datas continuam válidos', () => {
