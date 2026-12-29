@@ -150,4 +150,10 @@ corrige o estado de merge e a evidência remota sem alterar `docs/refactoring/`.
   `/cronograma` e voltar restaurou `/` e “Visão geral | Rota”. A validação de
   360 px usou Chromium real em viewport explícito; a janela gráfica compartilhada
   não aceitou ser reduzida a 360 px, limitação visual registrada.
-- Não há merge, SHA final publicado ou CI de COR-05 a registrar nesta etapa.
+- O PR [#90](https://github.com/gesse-carlos/travel-planner/pull/90) está aberto
+  contra `main`, aguardando aprovação humana para merge. A CI
+  `quality-gate` do [run 194](https://github.com/gesse-carlos/travel-planner/actions/runs/52463359566)
+  concluiu com sucesso no SHA final publicado
+  `ed712345dd08f70b9223beee8f50526c21abf987`, incluindo critérios, testes,
+  build, integração local e pgTAP em Supabase descartável.
+- Não há merge humano de COR-05 a registrar nesta etapa.
