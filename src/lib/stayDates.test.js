@@ -12,7 +12,7 @@ describe('comparação de hospedagens', () => {
     expect(stayFitsStop({ ...stay, checkOut: '2027-12-01' }, london)).toBe(false);
     expect(stayFitsStop({ ...stay, checkIn: '2027-11-26' }, london)).toBe(false);
     expect(stayFitsStop({ ...stay, checkIn: '2027-11-29', checkOut: '2027-11-28' }, london)).toBe(false);
-    expect(findStayStop([london, paris], { ...stay, city: 'Paris', country: 'Reino Unido' })).toBeUndefined();
+    expect(findStayStop([london, paris], { ...stay, city: 'Paris', country: 'Reino Unido' })).toBe(paris);
     expect(findStayStop([london, paris], { ...stay, city: 'Oxford' })).toBeUndefined();
     expect(stayFitsStop({ ...stay, city: 'Paris', checkIn: '2027-11-30', checkOut: '2027-12-04' }, paris)).toBe(true);
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveSchedule, findScheduleStop } from './schedule.js';
+import { deriveSchedule, findScheduleStop, matchesStopLocation } from './schedule.js';
 
 describe('derivação do cronograma', () => {
   const trip = { startDate: '2027-11-26', totalDays: 10 };
@@ -22,5 +22,16 @@ describe('derivação do cronograma', () => {
     expect(sumDays).toBe(6);
     expect(balance).toBe(4);
     expect(tripEnd).toBe('2027-12-05');
+  });
+
+  it('AC-CRONO-08 R15: cidade explícita vence país e a visita é escolhida pelo intervalo', () => {
+    const visits = [
+      { id: 'rome', name: 'Roma', city: 'Roma', country: 'it', type: 'destination', startDate: '2027-01-01', endDate: '2027-01-03' },
+      { id: 'milan', name: 'Milão', city: 'Milão', country: 'it', type: 'destination', startDate: '2027-01-04', endDate: '2027-01-06' },
+    ];
+    const explicitCity = visits.filter((stop) => matchesStopLocation(stop, { city: 'Roma', country: 'it' }));
+    expect(explicitCity.map((stop) => stop.id)).toEqual(['rome']);
+    expect(findScheduleStop(explicitCity, '2027-01-04', (stop) => explicitCity.includes(stop))).toBe(explicitCity[0]);
+    expect(visits.filter((stop) => matchesStopLocation(stop, { country: 'it' })).map((stop) => stop.id)).toEqual(['rome', 'milan']);
   });
 });

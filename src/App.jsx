@@ -9,8 +9,8 @@ import { downloadJson } from './trip/storage/downloadJson.js';
 import LocalTripRecovery from './components/LocalTripRecovery.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
-import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, resizeStopAllocations, shiftStopDates, sumAllocatedDays } from './lib/stops.js';
-import { deriveSchedule, findScheduleStop } from './lib/schedule.js';
+import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, reconcileDayTrips, resizeStopAllocations, shiftStopDates, sumAllocatedDays } from './lib/stops.js';
+import { deriveSchedule, findScheduleStop, matchesStopLocation } from './lib/schedule.js';
 import { findStayConflicts } from './features/stay/domain/stayDates.js';
 import { createStayActions } from './features/stay/actions/stayActions.js';
 import { createStayFormConfig } from './features/stay/forms/stayFormConfig.js';
@@ -383,7 +383,7 @@ function AppContent({ session, localTrip, onReloadLocal }) {
     }
     for (const activity of state.activities) {
       const stop = findScheduleStop(stopDates, activity.date, (item) => item.type !== 'flight'
-        && ([item.city, item.name].some((place) => sameCity(place, activity.city)) || countryMatches(item, activity.country)));
+        && matchesStopLocation(item, activity));
       if (activity.date && (activity.date < state.trip.startDate || activity.date > tripEnd || (stop && (activity.date < stop.start || activity.date > stop.end)))) conflicts.push(`${activity.name}: atividade em ${fmtDate(activity.date)} fora do período do destino/viagem.`);
       else if (activity.city && !stop) conflicts.push(`${activity.name}: cidade ${activity.city} não corresponde a uma etapa atual do cronograma.`);
     }
@@ -393,7 +393,7 @@ function AppContent({ session, localTrip, onReloadLocal }) {
     }
     for (const reservation of state.reservations) {
       const linkedStop = findScheduleStop(stopDates, reservation.date, (item) => item.type !== 'flight'
-        && [item.city, item.name].some((place) => sameCity(place, reservation.destination)));
+        && matchesStopLocation(item, { city: reservation.destination }));
       if (reservation.date && (reservation.date < state.trip.startDate || reservation.date > tripEnd || (linkedStop && (reservation.date < linkedStop.start || reservation.date > linkedStop.end)))) conflicts.push(`${reservation.name}: reserva em ${fmtDate(reservation.date)} fora das datas do destino/viagem.`);
     }
     return conflicts;
@@ -813,7 +813,8 @@ function AppContent({ session, localTrip, onReloadLocal }) {
       const delta = requested - allocatedDays(actual);
       if (!actual || (delta > 0 && delta > availableNow)) return latest;
       applied = true;
-      return { ...latest, stops: latest.stops.map((stop) => stop.id === target.id ? withoutOrphanParent({ ...stop, ...values, days }) : stop) };
+      const editedStops = latest.stops.map((stop) => stop.id === target.id ? withoutOrphanParent({ ...stop, ...values, days }) : stop);
+      return { ...latest, stops: reconcileDayTrips(latest.stops, editedStops, latest.trip.startDate) };
     }));
     if (!applied) return addNotice('O saldo mudou. Revise a alocação antes de salvar.');
     setModal(null);
@@ -905,8 +906,9 @@ function AppContent({ session, localTrip, onReloadLocal }) {
         const changes = Object.fromEntries(current.stops
           .filter((stop) => Number(transfers[stop.id]) > 0)
           .map((stop) => [stop.id, stop.days - Number(transfers[stop.id])]));
-        const stops = resizeStopAllocations(current.stops, current.trip.startDate, changes);
-        return { ...current, stops: stops.map((stop) => stop.id === allocation.stopId ? withoutOrphanParent({ ...stop, ...allocation.pending }) : stop) };
+        const resized = resizeStopAllocations(current.stops, current.trip.startDate, changes);
+        const editedStops = resized.map((stop) => stop.id === allocation.stopId ? withoutOrphanParent({ ...stop, ...allocation.pending }) : stop);
+        return { ...current, stops: reconcileDayTrips(current.stops, editedStops, current.trip.startDate) };
       }
       const changes = Object.fromEntries(current.stops.map((stop) => {
         const moved = Number(transfers[stop.id]) || 0;

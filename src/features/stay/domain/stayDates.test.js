@@ -25,4 +25,9 @@ describe('regras de datas e conciliação das hospedagens', () => {
     expect(findStayConflicts([{ ...stay, city: 'Oxford' }], [london])).toMatchObject([{ type: 'city', stop: null }]);
     expect(findStayConflicts([{ ...stay, checkOut: '2027-12-01' }], [london])).toMatchObject([{ type: 'dates', stop: london }]);
   });
+
+  it('AC-CRONO-08 R15: prioriza cidade explícita mesmo quando o país diverge', () => {
+    const paris = { id: 'paris', type: 'destination', city: 'Paris', country: 'fr', start: '2027-12-01', end: '2027-12-03' };
+    expect(findStayStop([london, paris], { ...stay, city: 'Paris', country: 'Reino Unido' })).toBe(paris);
+  });
 });

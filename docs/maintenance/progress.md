@@ -5,9 +5,9 @@
 - Refatoração anterior: 17/17 etapas concluídas; `main` em `1d82ecc` após o
   merge do PR #84.
 - Auditoria pós-refatoração: aprovada e registrada em [audit.md](audit.md).
-- Estado atual: COR-02 (D01) em execução nesta conversa; COR-03, demais COR,
-  MAN e GOV permanecem não iniciadas.
-- Próxima execução elegível após o merge humano deste PR: COR-03, condicionada
+- Estado atual: COR-03 (D03 + D04) em execução nesta conversa; COR-04, demais
+  COR, MAN e GOV permanecem não iniciadas.
+- Próxima execução elegível após o merge humano deste PR: COR-04, condicionada
   ao merge deste PR e à confirmação de que não há PR concorrente; não iniciá-la
   nesta conversa.
 
@@ -68,3 +68,22 @@ SHA, CI e pendências da própria unidade. Não reescrever o histórico de
   concluiu todas as etapas com sucesso. Permanece pendente somente a aprovação
   humana para merge. Não foram alterados migrations, schema, dependências ou
   Supabase remoto.
+
+## COR-03 — D03 + D04
+
+- A reprodução pré-correção confirmou R09: editar Roma de 01–03 para 05–07
+  deixava o bate-volta de Pisa em 02/01. Também confirmou R15: uma atividade
+  explícita em Roma no dia da visita a Milão era associada a Milão quando ambas
+  tinham país Itália; sem país, o conflito aparecia.
+- A implementação centraliza `reconcileDayTrips` para edição e redistribuição:
+  a visita acompanha o deslocamento relativo da etapa-pai, é limitada ao novo
+  intervalo e perde vínculo quando a etapa-pai deixa de ser destino. A regra
+  `matchesStopLocation` prioriza cidade explícita e usa país somente quando a
+  cidade está ausente, inclusive em hospedagens, atividades e registros de
+  visitas repetidas.
+- Testes direcionados: 123 aprovados em cronograma, agenda, hospedagens e
+  `App`. `npm test`: 299 aprovados em 46 arquivos. `npm run build`: 157
+  módulos transformados.
+- Não foram alterados modelo JSONB, migrations, schema, dependências,
+  viagens remotas ou Supabase remoto. O SHA, o gate de critérios, a CI e o PR
+  serão registrados após o commit e a publicação.
