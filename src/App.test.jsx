@@ -338,7 +338,7 @@ describe('funcionalidades locais do planejador', () => {
 
   const flightStop = (extra = {}) => ({ id: 'back', name: 'Voo de volta', city: 'Roma → Brasil', country: 'flight', type: 'flight', days: 1, ...extra });
 
-  it('AC-CRONO-12: cadastra voo só com partida e chegada, sem dias alocados e com a distribuição completa', async () => {
+  it('AC-CRONO-12 / COR-04-D06: cadastra voo sem controles de dias e com a distribuição completa', async () => {
     seedFlorence();
     const user = userEvent.setup();
     render(<App />);
@@ -363,9 +363,10 @@ describe('funcionalidades locais do planejador', () => {
     expect(saved.stops.find((stop) => stop.name === 'Voo de volta')).toMatchObject({ type: 'flight', startDate: '2027-11-30', endDate: '2027-12-01' });
     expect(screen.getByText('Distribuição completa')).toBeTruthy();
     expect(screen.getByText('5 de 5 dias da viagem')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Adicionar um dia a Voo de volta' }).disabled).toBe(true);
-    expect(screen.getByRole('button', { name: 'Remover um dia de Voo de volta' }).disabled).toBe(true);
-    expect(within(screen.getAllByRole('row').find((row) => row.textContent.includes('Voo de volta'))).getByText('sem dias próprios')).toBeTruthy();
+    const flightRow = screen.getAllByRole('row').find((row) => row.textContent.includes('Voo de volta'));
+    expect(within(flightRow).queryByRole('button', { name: 'Adicionar um dia a Voo de volta' })).toBeNull();
+    expect(within(flightRow).queryByRole('button', { name: 'Remover um dia de Voo de volta' })).toBeNull();
+    expect(within(flightRow).getByText('sem dias próprios')).toBeTruthy();
   });
 
   it('AC-CRONO-12: editar o voo altera só as datas e trocar o tipo ajusta o saldo', async () => {

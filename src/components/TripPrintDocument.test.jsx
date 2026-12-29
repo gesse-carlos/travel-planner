@@ -24,7 +24,7 @@ describe('documento de impressão', () => {
     expect(within(container).getByText('FCO → GIG')).toBeTruthy();
   });
 
-  it('AC-CRONO-12 / AC-PDF-02: mantém voos sem dias e imprime a legenda do cronograma', () => {
+  it('AC-CRONO-12 / AC-PDF-02 / COR-04-D06: mantém voos legados sem dias e remove a frase contraditória', () => {
     const state = createEmptyTripState('Viagem de teste');
     state.stops = [{
       id: 'flight', name: 'Voo de ida', type: 'flight', days: 3,
@@ -36,6 +36,24 @@ describe('documento de impressão', () => {
     expect(doc.getByText('partida → chegada, sem dias alocados')).toBeTruthy();
     expect(doc.getByText(/01 de mai de 2027.*02 de mai de 2027/)).toBeTruthy();
     expect(doc.queryByText(/3 dias/)).toBeNull();
+    expect(doc.queryByText(/podem ocupar um único dia alocado/)).toBeNull();
+    expect(doc.getByText('Datas de destinos incluem início e fim; voos mostram somente partida e chegada.')).toBeTruthy();
+  });
+
+  it('AC-PDF-04 / COR-04-D06: imprime trecho, legenda e deslocamento preferencial uma única vez', () => {
+    const state = createEmptyTripState('Viagem de teste');
+    state.stops = [{ id: 'flight', name: 'Voo de ida', type: 'flight', segment: 'GIG → FCO', days: 4, startDate: '2027-05-01', endDate: '2027-05-02' }];
+    state.localMovements = [
+      { id: 'preferred', routeKey: 'hotel-station', from: 'Hotel', to: 'Estação', mode: 'Metrô', preferred: true },
+      { id: 'legacy', routeKey: 'hotel-station', from: 'Hotel', to: 'Estação', mode: 'Táxi', preferred: false },
+    ];
+    const stopDates = sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate));
+    const { container } = render(<TripPrintDocument state={state} stopDates={stopDates} tripEnd="2027-05-02" />);
+    const doc = within(container);
+    expect(doc.getByText('GIG → FCO')).toBeTruthy();
+    expect(doc.getAllByText('partida → chegada, sem dias alocados')).toHaveLength(1);
+    expect(doc.getByText('Metrô')).toBeTruthy();
+    expect(doc.queryByText('Táxi')).toBeNull();
   });
 
   it('AC-TRANSPORTE-09 / AC-PDF-03: imprime somente o deslocamento local preferencial', () => {

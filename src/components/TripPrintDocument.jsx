@@ -52,7 +52,7 @@ function TripPrintDocument({ state, stopDates, tripEnd }) {
           <p><strong>{date(stop.start)}{stop.type !== 'day-trip' && <> {stop.type === 'flight' ? '→' : '–'} {date(stop.end)}</>}</strong>{stop.type !== 'flight' && <> · {stop.days} {stop.days === 1 ? 'dia' : 'dias'}</>}{stop.type === 'day-trip' && ` · sem pernoite${stopDates.find((other) => other.id === stop.parentStopId) ? ` · dentro de ${stopDates.find((other) => other.id === stop.parentStopId).name}` : ''}`}</p>
         </div>
       </li>)}</ol> : <p>Nenhuma etapa cadastrada.</p>}
-      <p className="print-caption">Datas de destinos incluem início e fim; em voos, partida e chegada podem ocupar um único dia alocado.</p>
+      <p className="print-caption">Datas de destinos incluem início e fim; voos mostram somente partida e chegada.</p>
       <dl className="print-legend" aria-label="Legenda do cronograma">
         <div><dt>Voo / transporte</dt><dd>partida → chegada, sem dias alocados</dd></div>
         <div><dt>Bate-volta</dt><dd>sem pernoite, dentro da etapa indicada</dd></div>
