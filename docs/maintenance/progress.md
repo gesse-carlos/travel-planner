@@ -5,13 +5,11 @@
 - Refatoração anterior: 17/17 etapas concluídas; `main` em `1d82ecc` após o
   merge do PR #84.
 - Auditoria pós-refatoração: aprovada e registrada em [audit.md](audit.md).
-- Estado atual: MAN-01 (D08) em execução nesta conversa, na branch
-  `man-01-d08-read-cost`, a partir de `origin/main` em
-  `9aae91a7f86a8f62c1e4bf0975299229f564ada5`.
-- COR-01 a COR-04 foram confirmados como mergeados nos PRs #86 a #89; não há
-  PR aberto concorrente. COR-05 foi confirmado como mergeado no PR #90, com
-  merge SHA `9aae91a7f86a8f62c1e4bf0975299229f564ada5`; MAN-01 é a execução
-  elegível desta nova conversa.
+- Estabilização concluída nos PRs #86 a #90. MAN-01 foi concluída no PR #91
+  com a medição de D08, sem otimização.
+- Próxima unidade planejada — [MAN-02](tasks/MAN-02.md), condicionada a uma
+  demanda funcional concreta em uma tela. Sem essa demanda, limite a retomada
+  à verificação da pendência, conforme o [encerramento](execution-policy.md#encerramento).
 
 ## Entregas planejadas
 
@@ -68,9 +66,8 @@ SHA, CI e pendências da própria unidade. Não reescrever o histórico de
   A CI `quality-gate` do SHA passou no rerun, incluindo testes unitários,
   build, integração local e pgTAP em Supabase descartável. A primeira tentativa
   falhou por porta `55432` ocupada no runner, sem relação com o código; o rerun
-  concluiu todas as etapas com sucesso. Permanece pendente somente a aprovação
-  humana para merge. Não foram alterados migrations, schema, dependências ou
-  Supabase remoto.
+  concluiu todas as etapas com sucesso. Não foram alterados migrations,
+  schema, dependências ou Supabase remoto.
 
 ## COR-03 — D03 + D04
 
@@ -154,13 +151,19 @@ corrige o estado de merge e a evidência remota sem alterar `docs/refactoring/`.
 - O PR [#90](https://github.com/gesse-carlos/travel-planner/pull/90) foi
   mergeado manualmente contra `main` com o SHA
   `9aae91a7f86a8f62c1e4bf0975299229f564ada5`. A CI `quality-gate` do
-  [run 195](https://github.com/gesse-carlos/travel-planner/actions/runs/52464187368)
+  [run 196](https://github.com/gesse-carlos/travel-planner/actions/runs/52464676384)
   concluiu com sucesso no SHA final publicado
-  `31211c50f272a82e2bae9056b39a2893c276d4f6`, incluindo critérios, testes,
+  `29682b3977d476440630eb624a353c9e6817e592`, incluindo critérios, testes,
   build, integração local e pgTAP em Supabase descartável.
 
-## MAN-01 — D08
+## MAN-01 — D08 (concluída)
 
+- O [PR #91](https://github.com/gesse-carlos/travel-planner/pull/91) entrou
+  em `main` no merge `10f38abd6a8ad9d24372bca82b914d69fddbad78`.
+  A [CI 198](https://github.com/gesse-carlos/travel-planner/actions/runs/52467417910)
+  aprovou o SHA final `deb2c87370d4cee98a406c73bf251d75a6bcd839` e a
+  [CI 199](https://github.com/gesse-carlos/travel-planner/actions/runs/52468397966)
+  aprovou o merge.
 - Base confirmada após o merge do PR #90: `HEAD` e `origin/main` em
   `9aae91a7f86a8f62c1e4bf0975299229f564ada5`; o checkout estava limpo antes
   da branch.
@@ -174,3 +177,12 @@ corrige o estado de merge e a evidência remota sem alterar `docs/refactoring/`.
   evidência representativa de produção para autorizar otimização.
 - Não foram alterados `src/`, dependências, schema, migrations, Supabase
   remoto ou `docs/refactoring/`.
+
+## Apoio documental — encerramento da manutenção
+
+- Guia, skill e política passaram a exigir que o prompt de cada execução
+  preserve a entrega da próxima unidade, modelo e raciocínio. Esta correção
+  documental não inicia MAN-02 nem conclui as unidades de governança.
+- Validação local em `10f38ab` com as alterações documentais — links e
+  âncoras internos conferidos, dez transições do plano verificadas contra a
+  política de modelo, 302 testes aprovados em 48 arquivos e build aprovado.

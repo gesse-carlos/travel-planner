@@ -8,10 +8,15 @@ Os dados iniciais são demonstrativos.
 
 O plano ativo, quando este ciclo estiver em execução, é
 [`docs/maintenance/roadmap.md`](docs/maintenance/roadmap.md). Uma conversa
-trata de um único PR do ciclo. A preparação documental não inicia COR-01 nem
-qualquer correção funcional; cada unidade posterior precisa de autorização
-explícita em uma nova conversa. Ao encerrar um PR, entregue o prompt da
-próxima unidade como condicional ao merge humano do PR atual.
+trata de um único PR do ciclo. Cada nova execução exige autorização explícita
+em uma nova conversa.
+
+Ao entregar o PR para revisão e novamente ao confirmar o merge, siga o
+[encerramento da manutenção](docs/maintenance/execution-policy.md#encerramento)
+sem esperar pedido. Informe a próxima unidade e suas condições, o modelo e o
+raciocínio da [política da unidade de destino](docs/maintenance/model-policy.md).
+Entregue o prompt completo para copiar, incluindo nele a obrigação de repetir
+esse encerramento. Pare sem iniciar a próxima unidade.
 
 Preserve o histórico de `docs/refactoring/` como registro encerrado. Não
 reescreva entregas anteriores para incorporar pendências da auditoria. Leia
@@ -83,8 +88,9 @@ npm ci
 npm run dev
 ```
 
-Siga a [ordem de validação](docs/refactoring/execution-policy.md#validação)
-em cada PR, inclusive nas correções.
+Siga a [ordem de validação da manutenção](docs/maintenance/execution-policy.md#ordem-obrigatória)
+em cada PR do ciclo, inclusive nas correções. Para a refatoração histórica,
+consulte a [validação daquele ciclo](docs/refactoring/execution-policy.md#validação).
 
 1. Para mudanças funcionais, confira todas as áreas em `criteria-scope`.
    Atualize os critérios com ID, os escopos e as matrizes das áreas afetadas.
