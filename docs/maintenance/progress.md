@@ -5,12 +5,13 @@
 - Refatoração anterior: 17/17 etapas concluídas; `main` em `1d82ecc` após o
   merge do PR #84.
 - Auditoria pós-refatoração: aprovada e registrada em [audit.md](audit.md).
-- Estado atual: COR-05 (D07) em execução nesta conversa, na branch
-  `fix/cor-05-mobile-focus`, a partir de `origin/main` em `e8833bd`.
+- Estado atual: MAN-01 (D08) em execução nesta conversa, na branch
+  `man-01-d08-read-cost`, a partir de `origin/main` em
+  `9aae91a7f86a8f62c1e4bf0975299229f564ada5`.
 - COR-01 a COR-04 foram confirmados como mergeados nos PRs #86 a #89; não há
-  PR aberto concorrente. COR-05 ainda não foi mergeado e não antecipa MAN-01.
-- Próxima execução elegível após o merge humano de COR-05: MAN-01, condicionada
-  ao merge deste PR e a uma nova conversa; não iniciá-la nesta conversa.
+  PR aberto concorrente. COR-05 foi confirmado como mergeado no PR #90, com
+  merge SHA `9aae91a7f86a8f62c1e4bf0975299229f564ada5`; MAN-01 é a execução
+  elegível desta nova conversa.
 
 ## Entregas planejadas
 
@@ -126,7 +127,7 @@ testes de banco em Supabase descartável.
 Os registros detalhados acima permanecem como histórico; esta reconciliação
 corrige o estado de merge e a evidência remota sem alterar `docs/refactoring/`.
 
-## COR-05 — D07 (em execução)
+## COR-05 — D07 (concluído)
 
 - Base confirmada antes da edição: `origin/main` em
   `e8833bd014c0098a8fc8c74cb3637c767d1112b1`; branch:
@@ -150,10 +151,26 @@ corrige o estado de merge e a evidência remota sem alterar `docs/refactoring/`.
   `/cronograma` e voltar restaurou `/` e “Visão geral | Rota”. A validação de
   360 px usou Chromium real em viewport explícito; a janela gráfica compartilhada
   não aceitou ser reduzida a 360 px, limitação visual registrada.
-- O PR [#90](https://github.com/gesse-carlos/travel-planner/pull/90) está aberto
-  contra `main`, aguardando aprovação humana para merge. A CI
-  `quality-gate` do [run 195](https://github.com/gesse-carlos/travel-planner/actions/runs/52464187368)
+- O PR [#90](https://github.com/gesse-carlos/travel-planner/pull/90) foi
+  mergeado manualmente contra `main` com o SHA
+  `9aae91a7f86a8f62c1e4bf0975299229f564ada5`. A CI `quality-gate` do
+  [run 195](https://github.com/gesse-carlos/travel-planner/actions/runs/52464187368)
   concluiu com sucesso no SHA final publicado
   `31211c50f272a82e2bae9056b39a2893c276d4f6`, incluindo critérios, testes,
   build, integração local e pgTAP em Supabase descartável.
-- Não há merge humano de COR-05 a registrar nesta etapa.
+
+## MAN-01 — D08
+
+- Base confirmada após o merge do PR #90: `HEAD` e `origin/main` em
+  `9aae91a7f86a8f62c1e4bf0975299229f564ada5`; o checkout estava limpo antes
+  da branch.
+- O harness repetiu dez vezes leituras locais e compartilhadas de uma amostra
+  controlada e registrou bytes UTF-8, frequência, tempo do adaptador, viagem e
+  versão. O relatório completo está em
+  [`MAN-01-D08-report.md`](MAN-01-D08-report.md).
+- A medição confirmou payloads de 937 bytes locais, 2.144 bytes na lista,
+  1.074 bytes na viagem selecionada, 235 bytes de perfis, 223 bytes de
+  participantes e 2.169 bytes na primeira página do histórico. Não houve
+  evidência representativa de produção para autorizar otimização.
+- Não foram alterados `src/`, dependências, schema, migrations, Supabase
+  remoto ou `docs/refactoring/`.
