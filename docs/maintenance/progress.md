@@ -5,11 +5,12 @@
 - Refatoração anterior: 17/17 etapas concluídas; `main` em `1d82ecc` após o
   merge do PR #84.
 - Auditoria pós-refatoração: aprovada e registrada em [audit.md](audit.md).
-- Estado atual: COR-03 (D03 + D04) implementada no PR #88 e aguardando
-  aprovação humana; COR-04, demais COR, MAN e GOV permanecem não iniciadas.
-- Próxima execução elegível após o merge humano deste PR: COR-04, condicionada
-  ao merge deste PR e à confirmação de que não há PR concorrente; não iniciá-la
-  nesta conversa.
+- Estado atual: COR-05 (D07) em execução nesta conversa, na branch
+  `fix/cor-05-mobile-focus`, a partir de `origin/main` em `e8833bd`.
+- COR-01 a COR-04 foram confirmados como mergeados nos PRs #86 a #89; não há
+  PR aberto concorrente. COR-05 ainda não foi mergeado e não antecipa MAN-01.
+- Próxima execução elegível após o merge humano de COR-05: MAN-01, condicionada
+  ao merge deste PR e a uma nova conversa; não iniciá-la nesta conversa.
 
 ## Entregas planejadas
 
@@ -61,7 +62,8 @@ SHA, CI e pendências da própria unidade. Não reescrever o histórico de
   `src/TripManager.test.jsx` e `src/TripSync.test.jsx`. `npm test`: 293
   aprovados em 46 arquivos. `npm run build`: 157 módulos transformados.
 - O gate `npm run check:criteria -- origin/main` aprovou após o commit
-  `1b847c4`; o PR aberto é o [#87](https://github.com/gesse-carlos/travel-planner/pull/87).
+  `1b847c4`; o PR [#87](https://github.com/gesse-carlos/travel-planner/pull/87)
+  foi mergeado em `c168f26` após o SHA final publicado `2565c4a`.
   A CI `quality-gate` do SHA passou no rerun, incluindo testes unitários,
   build, integração local e pgTAP em Supabase descartável. A primeira tentativa
   falhou por porta `55432` ocupada no runner, sem relação com o código; o rerun
@@ -86,8 +88,8 @@ SHA, CI e pendências da própria unidade. Não reescrever o histórico de
   módulos transformados.
 - Commits de implementação e rastreabilidade: `480dbb0` e `c664c82`. O gate
   `npm run check:criteria -- origin/main` aprovou e a CI `quality-gate` passou
-  no SHA publicado `c664c82`; o PR aberto é o [#88](https://github.com/gesse-carlos/travel-planner/pull/88),
-  aguardando aprovação humana para merge.
+  no SHA publicado `c664c82`; o PR [#88](https://github.com/gesse-carlos/travel-planner/pull/88)
+  foi mergeado em `2ea9f45` após o SHA final publicado `73bef1d`.
 - Não foram alterados modelo JSONB, migrations, schema, dependências,
   viagens remotas ou Supabase remoto.
 
@@ -100,7 +102,52 @@ SHA, CI e pendências da própria unidade. Não reescrever o histórico de
 - Testes direcionados: 100 aprovados em `src/App.test.jsx` e
   `src/components/TripPrintDocument.test.jsx`.
 - `npm test`: 300 aprovados em 46 arquivos. `npm run build`: 157 módulos.
-- O gate `npm run check:criteria -- origin/main` aprovou. O PR é o
-  [#89](https://github.com/gesse-carlos/travel-planner/pull/89), publicado no
-  SHA `c164db8`; a CI `quality-gate` concluiu com sucesso nesse SHA. Permanece
-  pendente somente a aprovação humana para merge.
+- O gate `npm run check:criteria -- origin/main` aprovou. O PR
+  [#89](https://github.com/gesse-carlos/travel-planner/pull/89) foi mergeado em
+  `e8833bd` após o SHA final publicado `05d8d2d`; a CI `quality-gate` concluiu
+  com sucesso no run 192 desse SHA.
+
+## Reconciliação com o GitHub — PRs #85–#89
+
+Conferidos no GitHub em 2026-12-29: todos os PRs abaixo estão fechados e
+mergeados em `main`; os SHAs de merge e os SHAs finais publicados coincidem
+com o histórico local atualizado. Cada execução `CI / quality-gate` terminou
+com sucesso, incluindo critérios, testes unitários, build, integração local e
+testes de banco em Supabase descartável.
+
+| PR | Unidade | SHA final publicado | SHA do merge em `main` | CI / quality-gate |
+| --- | --- | --- | --- | --- |
+| [#85](https://github.com/gesse-carlos/travel-planner/pull/85) | Preparação documental | `ffa68eb0954d5c460f44a2eb8ceb5202ff4c85ec` | `02b6987500cecadd5c37ace947208623613cd4db` | [run 181](https://github.com/gesse-carlos/travel-planner/actions/runs/52242235264) — sucesso |
+| [#86](https://github.com/gesse-carlos/travel-planner/pull/86) | COR-01 | `96ce54bfebe0c3371d4538cfca53f335222a8a49` | `7a007a07f8ac71eb61f1a8f649b3505af07bf48d` | [run 183](https://github.com/gesse-carlos/travel-planner/actions/runs/52324833202) — sucesso |
+| [#87](https://github.com/gesse-carlos/travel-planner/pull/87) | COR-02 | `2565c4aff13612ae7e3abdbcc29411a2875f5905` | `c168f26a71c6880d0e8b3dcb33e78a159eceba2a` | [run 186](https://github.com/gesse-carlos/travel-planner/actions/runs/52338178998) — sucesso |
+| [#88](https://github.com/gesse-carlos/travel-planner/pull/88) | COR-03 | `73bef1d9120ee3a32b697972f82bb0e54e2207ea` | `2ea9f459bdb8c454ceb9df22780a17feab929437` | [run 189](https://github.com/gesse-carlos/travel-planner/actions/runs/52453622603) — sucesso |
+| [#89](https://github.com/gesse-carlos/travel-planner/pull/89) | COR-04 | `05d8d2d6bd0a9920afa7710170917ec25af159ea` | `e8833bd014c0098a8fc8c74cb3637c767d1112b1` | [run 192](https://github.com/gesse-carlos/travel-planner/actions/runs/52457807927) — sucesso |
+
+Os registros detalhados acima permanecem como histórico; esta reconciliação
+corrige o estado de merge e a evidência remota sem alterar `docs/refactoring/`.
+
+## COR-05 — D07 (em execução)
+
+- Base confirmada antes da edição: `origin/main` em
+  `e8833bd014c0098a8fc8c74cb3637c767d1112b1`; branch:
+  `fix/cor-05-mobile-focus`.
+- Reprodução pré-correção em Chromium real com viewport 360 × 800: o primeiro
+  `.nav-link` recebia foco com retângulo fora da viewport (`left: -268.5`,
+  `right: -29.5`) e Escape mantinha `sidebar-open` e o backdrop.
+- A correção em curso torna a sidebar fechada inerte somente até 780 px,
+  associa acionador/menu com `aria-controls` e `aria-expanded`, move o foco ao
+  abrir, fecha com Escape/backdrop/seleção, devolve o foco ao acionador e
+  ressincroniza a inércia ao mudar entre larguras. O histórico e a navegação
+  permanecem no contrato existente.
+- Teste direcionado: 98 testes aprovados em `src/components/AppLayout.test.jsx`,
+  `src/App.test.jsx` e `src/lib/routes.test.js`. `npm test`: 301 testes
+  aprovados em 47 arquivos. `npm run build`: 157 módulos transformados;
+  `git diff --check`: aprovado.
+- Navegador real: em 360 × 800, o menu fechado não aceitou foco, a abertura
+  focou “Visão geral”, Tab/Shift+Tab percorreram “Cronograma” e “Visão geral”,
+  Escape fechou e devolveu o foco a “Abrir navegação”. Em 1280 × 720, a
+  sidebar ficou não inerte, o acionador permaneceu oculto, a seleção abriu
+  `/cronograma` e voltar restaurou `/` e “Visão geral | Rota”. A validação de
+  360 px usou Chromium real em viewport explícito; a janela gráfica compartilhada
+  não aceitou ser reduzida a 360 px, limitação visual registrada.
+- Não há merge, SHA final publicado ou CI de COR-05 a registrar nesta etapa.
