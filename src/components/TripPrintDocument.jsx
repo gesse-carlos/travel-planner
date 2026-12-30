@@ -1,6 +1,7 @@
 import React from 'react';
 import { currency, fmtDate } from '../lib/format.js';
 import { countryNames } from '../data/countries.js';
+import { getPreferredMovements } from '../features/transport/domain/movementRules.js';
 
 const date = (value) => fmtDate(value, { day: '2-digit', month: 'short', year: 'numeric' });
 const fields = {
@@ -29,6 +30,7 @@ function Records({ title, items, name = (item) => item.name }) {
 
 function TripPrintDocument({ state, stopDates, tripEnd }) {
   const notes = Object.entries(state.dayNotes).filter(([, note]) => note?.trim()).sort(([a], [b]) => a.localeCompare(b));
+  const localMovements = getPreferredMovements(state.localMovements || []);
   return <article className="trip-print" aria-label="Documento da viagem">
     <header className="print-cover">
       <p className="print-kicker">ROTA · PLANEJADOR DE VIAGENS</p>
@@ -50,12 +52,18 @@ function TripPrintDocument({ state, stopDates, tripEnd }) {
           <p><strong>{date(stop.start)}{stop.type !== 'day-trip' && <> {stop.type === 'flight' ? '→' : '–'} {date(stop.end)}</>}</strong>{stop.type !== 'flight' && <> · {stop.days} {stop.days === 1 ? 'dia' : 'dias'}</>}{stop.type === 'day-trip' && ` · sem pernoite${stopDates.find((other) => other.id === stop.parentStopId) ? ` · dentro de ${stopDates.find((other) => other.id === stop.parentStopId).name}` : ''}`}</p>
         </div>
       </li>)}</ol> : <p>Nenhuma etapa cadastrada.</p>}
-      <p className="print-caption">Datas de destinos incluem início e fim; em voos, partida e chegada podem ocupar um único dia alocado.</p>
+      <p className="print-caption">Datas de destinos incluem início e fim; voos mostram somente partida e chegada.</p>
+      <dl className="print-legend" aria-label="Legenda do cronograma">
+        <div><dt>Voo / transporte</dt><dd>partida → chegada, sem dias alocados</dd></div>
+        <div><dt>Bate-volta</dt><dd>sem pernoite, dentro da etapa indicada</dd></div>
+        <div><dt>Destino</dt><dd>datas inclusivas e dias de permanência</dd></div>
+      </dl>
     </section>
     <Records title="Lugares e atividades" items={state.activities} />
     {notes.length > 0 && <section className="print-section"><h2>Notas por dia</h2>{notes.map(([day, note]) => <article className="print-record" key={day}><h3>{date(day)}</h3><p className="print-note">{note}</p></article>)}</section>}
     <Records title="Hospedagens" items={state.stays} />
     <Records title="Transportes e rotas" items={state.transports} name={(item) => item.name || `${item.from} → ${item.to}`} />
+    <Records title="Deslocamentos locais" items={localMovements} name={(item) => item.name || `${item.from} → ${item.to}`} />
     <Records title="Reservas" items={state.reservations} />
     <Records title={`Orçamento · referência ${state.trip.budgetCurrency}`} items={state.budgets} />
     {[['Preparação', state.prepTasks], ['Bagagem', state.packingTasks]].map(([title, tasks]) => tasks.length > 0 && <section className="print-section" key={title}><h2>{title}</h2><ul className="print-tasks">{tasks.map((task) => <li key={task.id}><span>{task.done ? 'Concluído' : 'Pendente'}</span> {task.text}{task.category && ` · ${task.category}`}</li>)}</ul></section>)}

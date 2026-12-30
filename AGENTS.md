@@ -4,27 +4,56 @@ O Rota é um planejador de viagens em português brasileiro. Usa React 18, Vite 
 CSS, History API e Supabase opcional. Sem conta, os dados ficam no navegador.
 Os dados iniciais são demonstrativos.
 
-## Refatoração — uma etapa por conversa
+## Ciclo de manutenção pós-refatoração — uma execução por conversa
+
+O plano ativo, quando este ciclo estiver em execução, é
+[`docs/maintenance/roadmap.md`](docs/maintenance/roadmap.md). Uma conversa
+trata de um único PR do ciclo. Cada nova execução exige autorização explícita
+em uma nova conversa.
+
+Ao entregar o PR para revisão e novamente ao confirmar o merge, siga o
+[encerramento da manutenção](docs/maintenance/execution-policy.md#encerramento)
+sem esperar pedido. Informe a próxima unidade e suas condições, o modelo e o
+raciocínio da [política da unidade de destino](docs/maintenance/model-policy.md).
+Entregue o prompt completo para copiar, incluindo nele a obrigação de repetir
+esse encerramento. Pare sem iniciar a próxima unidade.
+
+Preserve o histórico de `docs/refactoring/` como registro encerrado. Não
+reescreva entregas anteriores para incorporar pendências da auditoria. Leia
+apenas a especificação da unidade em curso, a auditoria, as decisões
+arquiteturais e os arquivos diretamente relacionados.
+
+## Ciclo histórico de refatoração — uma etapa por conversa
 
 Antes de agir, identifique a etapa desta conversa. Mesmo após o merge, a
 conversa continua vinculada a ela. Após a entrega, “merge feito”, “continue”
 ou um pedido de próximo passo exigem apenas conferir o GitHub e entregar a
 orientação para uma **nova conversa**. Não abra outra branch ou outro PR.
 
-Ao aguardar merge e novamente ao confirmá-lo, entregue sem esperar pedido
-o [encerramento obrigatório](docs/refactoring/execution-policy.md#encerramento)
+Para conversas vinculadas ao ciclo histórico, ao aguardar merge e novamente ao
+confirmá-lo, entregue sem esperar pedido o [encerramento obrigatório](docs/refactoring/execution-policy.md#encerramento)
 com a próxima etapa, o modelo e o raciocínio da [política](docs/refactoring/model-policy.md)
-e o prompt preenchido para copiar. Pare aí.
+e o prompt preenchido para copiar. O ciclo de manutenção usa a sua própria
+política e roadmap.
+
+## Regra de paridade
+
+Antes de qualquer ação que envolva alteração no código, atualize o repositório
+local para ter paridade com o remoto. Verifique o estado do Git e resolva
+eventuais divergências antes de editar arquivos, criar branches ou realizar
+outras alterações.
 
 ## Como retomar uma tarefa
 
-1. Atualize `origin/main`. Leia o [progresso](docs/refactoring/progress.md), o
-   [roadmap](docs/refactoring/roadmap.md) e somente a especificação relevante
-   em `docs/refactoring/tasks/`.
+1. Atualize `origin/main`. Para o ciclo de manutenção, leia
+   `docs/maintenance/audit.md`, `roadmap.md`, `progress.md` e somente a ficha
+   relevante em `docs/maintenance/tasks/`. Para o ciclo histórico, leia o
+   [progresso](docs/refactoring/progress.md), o [roadmap](docs/refactoring/roadmap.md)
+   e somente a especificação relevante em `docs/refactoring/tasks/`.
 2. Identifique o próximo PR elegível ou valide o PR solicitado; confirme suas
    dependências e merges no GitHub. Consulte a arquitetura existente antes de
    propor decisões novas.
-3. Siga as políticas acima e a [skill de refatoração](.agents/skills/refactoring/SKILL.md).
+3. Siga as políticas do ciclo ativo e a [skill de refatoração](.agents/skills/refactoring/SKILL.md).
    Recupere trabalho parcial, retome a branch existente ou crie uma a partir
    de `main` e execute somente o escopo selecionado.
 4. Para mudanças funcionais, consulte `FUNCIONALIDADES.md`, `docs/criteria/`,
@@ -34,7 +63,7 @@ e o prompt preenchido para copiar. Pare aí.
 Prefira os trechos diretamente envolvidos. [PROGRESS.md](PROGRESS.md) é um
 histórico geral. Reserve sua leitura para investigar uma decisão passada.
 
-Não refaça a auditoria, não use subagentes por padrão e não altere código,
+Não refaça a auditoria, não use subagentes e não altere código,
 testes, dependências, migrations, schema ou Supabase remoto fora do escopo
 explícito. Use `main` como base, abra PR contra `main` e aguarde aprovação
 humana para merge.
@@ -59,19 +88,24 @@ npm ci
 npm run dev
 ```
 
-Para mudanças funcionais, atualize no mesmo PR os critérios das áreas afetadas,
-o `criteria-scope` e a matriz. Preserve IDs ou crie novos. Inclua cada ID
-alterado no nome de um teste novo ou modificado. Para código compartilhado,
-atualize ao menos uma área relevante. Use `main` como base de cada PR.
+Siga a [ordem de validação da manutenção](docs/maintenance/execution-policy.md#ordem-obrigatória)
+em cada PR do ciclo, inclusive nas correções. Para a refatoração histórica,
+consulte a [validação daquele ciclo](docs/refactoring/execution-policy.md#validação).
 
-```sh
-npm test
-npm run build
-npm run check:criteria -- origin/main
-```
+1. Para mudanças funcionais, confira todas as áreas em `criteria-scope`.
+   Atualize os critérios com ID, os escopos e as matrizes das áreas afetadas.
+   Preserve IDs ou crie novos. Inclua cada ID alterado no nome de um teste
+   novo ou modificado. Para código compartilhado, cubra ao menos uma área relevante.
+2. Rode os testes direcionados, `npm test` e `npm run build`. Faça o commit
+   das mudanças da etapa antes de validar a rastreabilidade.
+3. **Após o commit e antes do push**, atualize `origin/main` e execute
+   `npm run check:criteria -- origin/main`. O verificador lê apenas commits.
+   Bloqueie o push se falhar ou se disser “não se aplica” com mudanças
+   funcionais. Repita a verificação a cada novo commit ou emenda.
+4. Acompanhe `CI / quality-gate` no GitHub até o fim. Só declare a validação
+   concluída após sucesso no último commit do PR.
 
-O verificador compara commits até `HEAD`. Execute após o commit com a referência
-`origin/main` atualizada. A CI também executa `npm run test:integration` e
+A CI também executa `npm run test:integration` e
 `npx supabase test db` em Supabase local descartável com Docker e Supabase CLI.
 Nunca aponte testes para serviços remotos.
 

@@ -1,63 +1,104 @@
 import { initialState, normalizeTripState } from '../../data/trip.js';
-import { isValidStopDateRange } from '../../lib/stops.js';
+import { isTripDocument } from '../../data/tripValidation.js';
 import { LOCAL_TRIP_KEY } from './storageKeys.js';
 
-const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const collections = Object.keys(initialState).filter((key) => Array.isArray(initialState[key]));
-
 // Documentos antigos podem omitir áreas. Não normalize uma área inválida para uma lista vazia.
-function isTripDocument(value) {
-  if (!isObject(value) || !Object.keys(initialState).some((key) => Object.hasOwn(value, key))) return false;
-  if ('trip' in value && !isObject(value.trip)) return false;
-  if ('dayNotes' in value && !isObject(value.dayNotes)) return false;
-  const { name, startDate, totalDays, travelers } = value.trip || {};
-  if (name !== undefined && typeof name !== 'string') return false;
-  if (startDate !== undefined && !isValidStopDateRange(startDate, startDate)) return false;
-  if (totalDays !== undefined && (!Number.isSafeInteger(Number(totalDays)) || Number(totalDays) < 1)) return false;
-  if (travelers !== undefined && !Array.isArray(travelers)) return false;
-  if (Array.isArray(value.comments) && value.comments.some((item) => typeof item?.createdAt !== 'string')) return false;
-  return collections.every((key) => !(key in value) || (Array.isArray(value[key]) && value[key].every(isObject)));
+
+export const LOCAL_TRIP_CONFLICT = 'LOCAL_TRIP_CONFLICT';
+
+export class LocalTripConflictError extends Error {
+  constructor({ expectedRaw, currentRaw, draftRaw, message = 'A cópia local mudou em outra aba. Baixe o rascunho antes de escolher como continuar.' }) {
+    super(message);
+    this.name = 'LocalTripConflictError';
+    this.code = LOCAL_TRIP_CONFLICT;
+    this.expectedRaw = expectedRaw;
+    this.currentRaw = currentRaw;
+    this.draftRaw = draftRaw;
+  }
+}
+
+function readCurrentRaw() {
+  return localStorage.getItem(LOCAL_TRIP_KEY);
+}
+
+function assertCurrentRaw(expectedRaw, draftRaw) {
+  const currentRaw = readCurrentRaw();
+  if (currentRaw !== expectedRaw) {
+    throw new LocalTripConflictError({ expectedRaw, currentRaw, draftRaw });
+  }
+  return currentRaw;
+}
+
+function writeRaw(raw, expectedRaw) {
+  assertCurrentRaw(expectedRaw, raw);
+  localStorage.setItem(LOCAL_TRIP_KEY, raw);
+  const currentRaw = readCurrentRaw();
+  if (currentRaw !== raw) {
+    throw new LocalTripConflictError({ expectedRaw: raw, currentRaw, draftRaw: raw });
+  }
+  return raw;
+}
+
+function conflictDuringRead(raw, currentRaw) {
+  return {
+    status: 'conflict',
+    raw,
+    previousRaw: raw,
+    currentRaw,
+    message: 'A cópia local mudou durante a leitura. Escolha qual conteúdo deseja preservar antes de continuar.',
+  };
 }
 
 export function readLocalTrip() {
   let raw;
   try {
     raw = localStorage.getItem(LOCAL_TRIP_KEY);
+    const currentRaw = localStorage.getItem(LOCAL_TRIP_KEY);
+    if (currentRaw !== raw) return conflictDuringRead(raw, currentRaw);
   } catch {
     return { status: 'unavailable' };
   }
   if (raw === null) return { status: 'missing', state: initialState };
+  let saved;
   try {
-    const saved = JSON.parse(raw);
-    if (isTripDocument(saved)) {
-      const state = normalizeTripState(saved);
-      const repaired = ['transports', 'localMovements'].filter(key =>
-        saved[key]?.some((item, index) => item.linkedBudgetId !== state[key][index].linkedBudgetId));
-      if (!repaired.length) return { status: 'ready', state };
-
-      // Preserve o documento original, inclusive áreas ausentes em versões antigas.
-      for (const key of repaired) saved[key] = state[key];
-      return { status: 'ready', state, repair: { raw, saved } };
-    }
+    saved = JSON.parse(raw);
   } catch { /* Ofereça o texto original para recuperação. */ }
+  if (saved === undefined) return { status: 'invalid', raw };
+  let currentRaw;
+  try {
+    currentRaw = localStorage.getItem(LOCAL_TRIP_KEY);
+  } catch {
+    return { status: 'unavailable' };
+  }
+  if (currentRaw !== raw) return conflictDuringRead(raw, currentRaw);
+  if (isTripDocument(saved)) {
+    const state = normalizeTripState(saved);
+    const repaired = ['transports', 'localMovements'].filter(key =>
+      saved[key]?.some((item, index) => item.linkedBudgetId !== state[key][index].linkedBudgetId));
+    if (!repaired.length) return { status: 'ready', state, raw };
+
+    // Preserve o documento original, inclusive áreas ausentes em versões antigas.
+    for (const key of repaired) saved[key] = state[key];
+    return { status: 'ready', state, raw, repair: { raw, saved } };
+  }
   return { status: 'invalid', raw };
 }
 
 export function persistLocalRepair({ raw, saved }) {
-  const current = localStorage.getItem(LOCAL_TRIP_KEY);
   const repaired = JSON.stringify(saved);
-  if (current === repaired) return;
-  if (current !== raw) throw new Error('A cópia local mudou durante a leitura.');
-  localStorage.setItem(LOCAL_TRIP_KEY, repaired);
+  const current = localStorage.getItem(LOCAL_TRIP_KEY);
+  if (current === repaired) return repaired;
+  return writeRaw(repaired, raw);
 }
 
-export function writeLocalTrip(state) {
-  localStorage.setItem(LOCAL_TRIP_KEY, JSON.stringify(state));
+export function writeLocalTrip(state, options = {}) {
+  const raw = JSON.stringify(state);
+  const expectedRaw = Object.hasOwn(options, 'expectedRaw')
+    ? options.expectedRaw
+    : readCurrentRaw();
+  return writeRaw(raw, expectedRaw);
 }
 
 export function resetLocalTrip(raw) {
-  if (localStorage.getItem(LOCAL_TRIP_KEY) !== raw) {
-    throw new Error('A cópia local mudou. Tente ler novamente antes de reiniciar.');
-  }
-  writeLocalTrip(initialState);
+  writeLocalTrip(initialState, { expectedRaw: raw });
 }

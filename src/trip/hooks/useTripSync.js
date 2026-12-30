@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { createEmptyTripState } from '../../data/trip.js';
+import { INVALID_TRIP_DATA, validateTripDocument } from '../../data/tripValidation.js';
 import { setTimeoutAsync } from '../../lib/asyncTimer.js';
 import { newId } from '../../lib/format.js';
 import { getTripSwitchBlockReason } from '../../lib/tripManagement.js';
@@ -17,7 +18,7 @@ function initialize(localTrip) {
     : createTripModel(createEmptyTripState(''), { kind: 'loading' });
 }
 
-function useTripChannel(scope, isCurrentTrip, dispatch) {
+function useTripChannel(scope, isCurrentTrip, dispatch, onRecovery) {
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -26,16 +27,24 @@ function useTripChannel(scope, isCurrentTrip, dispatch) {
     let active = true;
     const current = () => active && isCurrentTrip();
     const unsubscribe = subscribeToTrip(scope.tripId, {
-      onTrip: (trip) => { if (current()) dispatch({ type: 'remoteReceived', scope, trip }); },
+      onTrip: (trip) => {
+        if (!current()) return;
+        const validation = validateTripDocument(trip?.state);
+        if (!validation.valid) {
+          onRecovery({ status: 'invalid', source: 'shared', raw: JSON.stringify(trip.state), message: 'A viagem compartilhada contém registros inválidos. O conteúdo original foi preservado.' });
+          return;
+        }
+        dispatch({ type: 'remoteReceived', scope, trip });
+      },
       onError: (message) => { if (current()) setError(message); },
       onConnected: () => { if (current()) setError(''); },
     });
     return () => { active = false; unsubscribe(); };
-  }, [scope, attempt, isCurrentTrip, dispatch]);
+  }, [scope, attempt, isCurrentTrip, dispatch, onRecovery]);
   return { error, reconnect: () => setAttempt((n) => n + 1) };
 }
 
-function useTripSave(model, isCurrentTrip, dispatch) {
+function useTripSave(model, isCurrentTrip, dispatch, onRecovery) {
   const { scope, pending, stored, storageError } = model;
   useLayoutEffect(() => {
     if (pending === stored || storageError || !isCurrentTrip()) return;
@@ -49,6 +58,11 @@ function useTripSave(model, isCurrentTrip, dispatch) {
 
   useEffect(() => {
     if (!canSend(model)) return undefined;
+    const validation = validateTripDocument(model.state);
+    if (!validation.valid) {
+      onRecovery({ status: 'invalid', source: 'shared', raw: JSON.stringify(model.state), message: 'A cópia pendente contém registros inválidos. O conteúdo original foi preservado.' });
+      return undefined;
+    }
     let cancelled = false;
     const request = {
       revision: model.revision,
@@ -61,6 +75,10 @@ function useTripSave(model, isCurrentTrip, dispatch) {
       try {
         checkPendingCopy(scope, stored);
       } catch (error) {
+        if (error?.code === INVALID_TRIP_DATA && error.raw !== undefined) {
+          onRecovery({ status: 'invalid', source: 'shared', raw: error.raw, message: 'A cópia pendente contém registros inválidos. O conteúdo original foi preservado.' });
+          return;
+        }
         dispatch({ type: 'backupFailed', scope, message: error.message });
         return;
       }
@@ -71,10 +89,10 @@ function useTripSave(model, isCurrentTrip, dispatch) {
       if (isCurrentTrip()) dispatch({ type: 'saveFinished', scope, request, error });
     });
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [model, isCurrentTrip, dispatch]);
+  }, [model, isCurrentTrip, dispatch, onRecovery]);
 }
 
-export function useTripSync({ userId, isCurrentSession, localTrip, setCloudTrips, setNotice }) {
+export function useTripSync({ userId, isCurrentSession, localTrip, setCloudTrips, setNotice, onRecovery }) {
   const [model, dispatch] = useReducer(tripReducer, localTrip, initialize);
   const { scope, state, remote, revision, notice, failed, storageError } = model;
   const cloudVersion = Number(remote?.version || 0);
@@ -94,10 +112,24 @@ export function useTripSync({ userId, isCurrentSession, localTrip, setCloudTrips
   const isCurrentTrip = useCallback(() => isCurrentSession() && latest.current?.scope === scope, [isCurrentSession, scope]);
   const openSharedTrip = useCallback((trip) => {
     if (!isCurrentSession()) return;
-    const pending = readPendingSync(userId, trip.id);
+    let pending;
+    try {
+      pending = readPendingSync(userId, trip.id);
+    } catch (error) {
+      if (error?.code === INVALID_TRIP_DATA && error.raw !== undefined) {
+        onRecovery({ status: 'invalid', source: 'shared', raw: error.raw, message: 'A cópia pendente contém registros inválidos. O conteúdo original foi preservado.' });
+        return;
+      }
+      throw error;
+    }
+    const validation = validateTripDocument(trip.state);
+    if (!validation.valid) {
+      onRecovery({ status: 'invalid', source: 'shared', raw: JSON.stringify(trip.state), message: 'A viagem compartilhada contém registros inválidos. O conteúdo original foi preservado.' });
+      return;
+    }
     setReviewError('');
     dispatch({ type: 'sharedOpened', scope: { kind: 'shared', userId, tripId: trip.id }, trip, pending });
-  }, [userId, isCurrentSession]);
+  }, [userId, isCurrentSession, onRecovery]);
   const closeSharedTrip = () => dispatch({ type: 'sharedClosed', scope, state: createEmptyTripState('') });
   const setState = (update) => {
     if (!isCurrentTrip()) return;
@@ -110,8 +142,8 @@ export function useTripSync({ userId, isCurrentSession, localTrip, setCloudTrips
     dispatch({ type: 'iconSaved', scope, trip, expectedVersion: cloudVersion });
   };
 
-  const channel = useTripChannel(scope, isCurrentTrip, dispatch);
-  useTripSave(model, isCurrentTrip, dispatch);
+  const channel = useTripChannel(scope, isCurrentTrip, dispatch, onRecovery);
+  useTripSave(model, isCurrentTrip, dispatch, onRecovery);
   useEffect(() => {
     if (!remote || !isCurrentTrip()) return;
     setCloudTrips((trips) => trips.map((trip) => trip.id === remote.id && Number(trip.version) < Number(remote.version)

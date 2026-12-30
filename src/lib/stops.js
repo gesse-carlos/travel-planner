@@ -80,6 +80,42 @@ export const getMaxAllocatedDays = (startDate, endDate) => {
   return Math.max(1, dayOffset(startDate, endDate) + 1);
 };
 
+// Reconcile day trips after an edit or a redistribution. The visit keeps its
+// relative day when the parent moves and is clamped to the new parent range.
+// A legacy visit without a parent remains untouched; a parent that is no
+// longer a destination becomes an orphan, matching the removal contract.
+export const reconcileDayTrips = (previousStops, nextStops, tripStartDate) => {
+  const previousRanges = getStopDateRanges(previousStops, tripStartDate);
+  const nextRanges = getStopDateRanges(nextStops, tripStartDate);
+  const previousById = new Map(previousRanges.map((stop) => [stop.id, stop]));
+  const nextById = new Map(nextRanges.map((stop) => [stop.id, stop]));
+  const updates = new Map();
+
+  normalizeStops(nextStops).forEach((stop) => {
+    if (!isDayTrip(stop) || !stop.parentStopId) return;
+    const parent = nextById.get(stop.parentStopId);
+    if (!parent || !isDestination(parent)) {
+      const { parentStopId, ...orphan } = stop;
+      updates.set(stop.id, orphan);
+      return;
+    }
+
+    const previousVisit = previousById.get(stop.id);
+    const previousParent = previousById.get(stop.parentStopId);
+    const shift = previousVisit && previousParent
+      ? dayOffset(previousParent.startDate, parent.startDate) : 0;
+    const sourceDate = shift ? previousVisit?.startDate || stop.startDate : stop.startDate;
+    let date = addCalendarDays(sourceDate, shift);
+    if (date < parent.startDate) date = parent.startDate;
+    if (date > parent.endDate) date = parent.endDate;
+    if (date !== stop.startDate || date !== stop.endDate) {
+      updates.set(stop.id, { ...stop, startDate: date, endDate: date });
+    }
+  });
+
+  return normalizeStops(nextStops).map((stop) => updates.get(stop.id) || stop);
+};
+
 export const resizeStopAllocations = (stops, tripStartDate, allocations) => {
   const ranges = sortStopsByDate(getStopDateRanges(stops, tripStartDate));
   const updated = new Map();
@@ -130,20 +166,7 @@ export const resizeStopAllocations = (stops, tripStartDate, allocations) => {
     });
   });
 
-  // Bate-voltas não ocupam sequência: acompanham o início da etapa à qual pertencem.
-  ranges.filter(isDayTrip).forEach((range) => {
-    const parentOld = ranges.find((item) => item.id === range.parentStopId && !isDayTrip(item));
-    const parentNew = parentOld && newRanges.get(parentOld.id);
-    if (!parentNew) return;
-    const shift = dayOffset(parentOld.startDate, parentNew.startDate);
-    let date = addCalendarDays(range.startDate, shift);
-    if (date < parentNew.startDate) date = parentNew.startDate;
-    if (date > parentNew.endDate) date = parentNew.endDate;
-    if (date === range.startDate && date === range.endDate) return;
-    updated.set(range.id, { ...stops.find((stop) => stop.id === range.id), startDate: date, endDate: date });
-  });
-
-  return stops.map((stop) => updated.get(stop.id) || stop);
+  return reconcileDayTrips(stops, stops.map((stop) => updated.get(stop.id) || stop), tripStartDate);
 };
 
 export const shiftStopDates = (stops, tripStartDate, days) => {

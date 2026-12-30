@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getDashboardSummary,
   getDashboardStaySummaries,
   removeCollectionItem,
   saveCollectionItem,
@@ -11,6 +12,28 @@ const destinations = [
 ];
 
 describe('resumos da visão geral', () => {
+  it('AC-VISAO-05, AC-VISAO-04, AC-NAV-06: composes schedule, budget and pending records from area selectors', () => {
+    const summary = getDashboardSummary({
+      trip: { startDate: '2027-06-01', totalDays: 3, travelers: ['traveler-1'] },
+      stops: [{ id: 'london', name: 'Londres', city: 'Londres', country: 'gb', days: 3, type: 'destination' }],
+      budgets: [{ id: 'budget-1', currency: 'BRL', estimated: '100', actual: '25' }],
+      transports: [],
+      localMovements: [],
+      activities: [{ id: 'activity-1', name: 'Museu', date: '2027-06-02', time: '10:00' }],
+      reservations: [{ id: 'reservation-1', name: 'Jantar', date: '2027-06-03', status: 'A reservar' }],
+      stays: [{ id: 'stay-1', name: 'Hotel Londres', city: 'Londres', status: 'Reservado' }],
+      prepTasks: [{ id: 'task-1', done: false }, { id: 'task-2', done: true }],
+    });
+
+    expect(summary.schedule.tripEnd).toBe('2027-06-03');
+    expect(summary.budget).toMatchObject({ planned: 100, actual: 25, balance: 75 });
+    expect(summary.destinationStops).toHaveLength(1);
+    expect(summary.upcoming.map((item) => item.name)).toEqual(['Museu', 'Jantar']);
+    expect(summary.pendingPrep).toBe(1);
+    expect(summary.pendingBookings).toBe(1);
+    expect(summary.staySummaries[0].stay.name).toBe('Hotel Londres');
+  });
+
   it('AC-VISAO-01, AC-HOSPEDAGEM-01: a stay created for a destination appears in the dashboard summary immediately', () => {
     const stays = saveCollectionItem([], null, {
       name: 'Hotel Roma',

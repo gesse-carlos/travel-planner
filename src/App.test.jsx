@@ -1,4 +1,4 @@
-import { readLocalTrip, persistLocalRepair } from './trip/storage/localTripStorage.js';
+import { readLocalTrip, persistLocalRepair, resetLocalTrip, writeLocalTrip } from './trip/storage/localTripStorage.js';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -238,6 +238,25 @@ describe('funcionalidades locais do planejador', () => {
     expect(readStops().find((stop) => stop.id === 'pisa').type).toBe('day-trip');
   });
 
+  it('AC-CRONO-11 R09: editar as datas da etapa-pai desloca o bate-volta vinculado', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-01-01', totalDays: 7 },
+      stops: [
+        { id: 'rome', name: 'Roma', city: 'Roma', country: 'it', type: 'destination', days: 3, startDate: '2027-01-01', endDate: '2027-01-03' },
+        { id: 'pisa', name: 'Pisa', city: 'Pisa', country: 'it', type: 'day-trip', days: 1, parentStopId: 'rome', startDate: '2027-01-02', endDate: '2027-01-02' },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    await user.click(screen.getByRole('button', { name: 'Editar Roma' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Data inicial / partida', { exact: false }), { target: { value: '2027-01-05' } });
+    fireEvent.change(within(dialog).getByLabelText('Data final / chegada', { exact: false }), { target: { value: '2027-01-07' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(readStops().find((stop) => stop.id === 'pisa')).toMatchObject({ startDate: '2027-01-06', endDate: '2027-01-06' });
+  });
+
   it('AC-CRONO-11: converter uma etapa de um dia em bate-volta libera o dia e descarta datas do pernoite', async () => {
     seedFlorence([{ id: 'pisa', name: 'Pisa', city: 'Pisa', country: 'it', type: 'destination', days: 1, startDate: '2027-12-01', endDate: '2027-12-01' }], 6);
     const user = userEvent.setup();
@@ -285,6 +304,25 @@ describe('funcionalidades locais do planejador', () => {
     expect(screen.queryByText('Há registros fora das novas datas. Eles foram preservados:')).toBeNull();
   });
 
+  it('AC-CRONO-08 R15: alerta cidade explícita mesmo quando o país encontra outra visita', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      trip: { startDate: '2027-01-01', totalDays: 6 },
+      stops: [
+        { id: 'rome', name: 'Roma', city: 'Roma', country: 'it', type: 'destination', days: 3, startDate: '2027-01-01', endDate: '2027-01-03' },
+        { id: 'milan', name: 'Milão', city: 'Milão', country: 'it', type: 'destination', days: 3, startDate: '2027-01-04', endDate: '2027-01-06' },
+      ],
+      activities: [
+        { id: 'with-country', name: 'Atividade com país', city: 'Roma', country: 'it', date: '2027-01-04' },
+        { id: 'without-country', name: 'Atividade sem país', city: 'Roma', country: '', date: '2027-01-04' },
+      ],
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openPage(user, 'Cronograma');
+    expect(screen.getByText(/Atividade com país: atividade em 04 de jan.*fora do período do destino\/viagem\./)).toBeTruthy();
+    expect(screen.getByText(/Atividade sem país: atividade em 04 de jan.*fora do período do destino\/viagem\./)).toBeTruthy();
+  });
+
   it('AC-CRONO-11: remover a etapa-pai preserva o bate-volta e limpa o vínculo', async () => {
     seedFlorence([{ id: 'pisa', name: 'Pisa', city: 'Pisa', country: 'it', type: 'day-trip', days: 1, parentStopId: 'florence', startDate: '2027-11-27', endDate: '2027-11-27' }]);
     const user = userEvent.setup();
@@ -300,7 +338,7 @@ describe('funcionalidades locais do planejador', () => {
 
   const flightStop = (extra = {}) => ({ id: 'back', name: 'Voo de volta', city: 'Roma → Brasil', country: 'flight', type: 'flight', days: 1, ...extra });
 
-  it('AC-CRONO-12: cadastra voo só com partida e chegada, sem dias alocados e com a distribuição completa', async () => {
+  it('AC-CRONO-12 / COR-04-D06: cadastra voo sem controles de dias e com a distribuição completa', async () => {
     seedFlorence();
     const user = userEvent.setup();
     render(<App />);
@@ -325,9 +363,10 @@ describe('funcionalidades locais do planejador', () => {
     expect(saved.stops.find((stop) => stop.name === 'Voo de volta')).toMatchObject({ type: 'flight', startDate: '2027-11-30', endDate: '2027-12-01' });
     expect(screen.getByText('Distribuição completa')).toBeTruthy();
     expect(screen.getByText('5 de 5 dias da viagem')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Adicionar um dia a Voo de volta' }).disabled).toBe(true);
-    expect(screen.getByRole('button', { name: 'Remover um dia de Voo de volta' }).disabled).toBe(true);
-    expect(within(screen.getAllByRole('row').find((row) => row.textContent.includes('Voo de volta'))).getByText('sem dias próprios')).toBeTruthy();
+    const flightRow = screen.getAllByRole('row').find((row) => row.textContent.includes('Voo de volta'));
+    expect(within(flightRow).queryByRole('button', { name: 'Adicionar um dia a Voo de volta' })).toBeNull();
+    expect(within(flightRow).queryByRole('button', { name: 'Remover um dia de Voo de volta' })).toBeNull();
+    expect(within(flightRow).getByText('sem dias próprios')).toBeTruthy();
   });
 
   it('AC-CRONO-12: editar o voo altera só as datas e trocar o tipo ajusta o saldo', async () => {
@@ -531,7 +570,7 @@ describe('funcionalidades locais do planejador', () => {
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).trip.name).toBe('VOEPASS 2283');
   });
 
-  it('AC-NAV-04: mantém o perfil e a viagem visíveis enquanto a navegação pode rolar', async () => {
+  it('AC-NAV-04 AC-LAYOUT-01: mantém o perfil e a viagem visíveis enquanto a navegação pode rolar', async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     const sidebar = container.querySelector('.sidebar');
@@ -637,6 +676,16 @@ describe('funcionalidades locais do planejador', () => {
     localStorage.setItem(STORAGE_KEY, raw);
     render(<App />);
     expect(screen.getByRole('alert').textContent).toContain('preservado');
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(raw);
+  });
+
+  it('AC-LOCAL-01 D05: encaminha registro interno inválido à recuperação antes de montar Lugares', () => {
+    const raw = JSON.stringify({ trip: { name: 'Local' }, activities: [{ id: 'bad', name: { objeto: true } }] });
+    window.history.replaceState({}, '', '/lugares');
+    localStorage.setItem(STORAGE_KEY, raw);
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Não foi possível abrir a viagem local' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Baixar conteúdo original' })).toBeTruthy();
     expect(localStorage.getItem(STORAGE_KEY)).toBe(raw);
   });
 
@@ -864,6 +913,70 @@ describe('funcionalidades locais do planejador', () => {
     window.localStorage.setItem(STORAGE_KEY, newer);
     expect(() => persistLocalRepair(repair)).toThrow(/cópia local mudou/);
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe(newer);
+  });
+
+  it('AC-LOCAL-01 D01: escritas concorrentes preservam a primeira alteração e abrem conflito recuperável', () => {
+    const raw = JSON.stringify({
+      trip: { name: 'Local' },
+      activities: [{ id: 'p0', name: '0' }, { id: 'p1', name: '1' }, { id: 'p2', name: '0' }],
+    });
+    localStorage.setItem(STORAGE_KEY, raw);
+    const tabA = readLocalTrip();
+    const tabB = readLocalTrip();
+    const stateA = { ...tabA.state, activities: tabA.state.activities.map((item, index) => index === 0 ? { ...item, name: 'A' } : item) };
+    const stateB = { ...tabB.state, activities: tabB.state.activities.map((item, index) => index === 1 ? { ...item, name: 'B' } : item) };
+
+    writeLocalTrip(stateA, { expectedRaw: tabA.raw });
+    expect(() => writeLocalTrip(stateB, { expectedRaw: tabB.raw })).toThrow(/cópia local mudou/);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).activities.map(({ name }) => name)).toEqual(['A', '1', '0']);
+  });
+
+  it('AC-LOCAL-01 D01: detecta mudança da origem durante a leitura sem normalizar nem gravar', () => {
+    const raw = JSON.stringify({ trip: { name: 'Antes' } });
+    const newer = JSON.stringify({ trip: { name: 'Depois' } });
+    let reads = 0;
+    const get = localStorage.getItem;
+    const set = vi.spyOn(localStorage, 'setItem');
+    vi.spyOn(localStorage, 'getItem').mockImplementation((key) => {
+      if (key === STORAGE_KEY) return reads++ === 0 ? raw : newer;
+      return get(key);
+    });
+
+    const result = readLocalTrip();
+
+    expect(result).toMatchObject({ status: 'conflict', raw, currentRaw: newer });
+    expect(set).not.toHaveBeenCalledWith(STORAGE_KEY, expect.anything());
+  });
+
+  it('AC-LOCAL-01 D01: reinício não remove a cópia de outra aba', () => {
+    const original = JSON.stringify({ trip: { name: 'Danificada' } });
+    const newer = JSON.stringify({ trip: { name: 'Atual' } });
+    localStorage.setItem(STORAGE_KEY, original);
+    localStorage.setItem(STORAGE_KEY, newer);
+
+    expect(() => resetLocalTrip(original)).toThrow(/cópia local mudou/);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(newer);
+  });
+
+  it('AC-LOCAL-01 D01: evento atrasado não substitui a cópia atual e oferece escolha recuperável', async () => {
+    const user = userEvent.setup();
+    const raw = JSON.stringify({ trip: { name: 'Antes' } });
+    const newer = JSON.stringify({ trip: { name: 'Depois' } });
+    localStorage.setItem(STORAGE_KEY, raw);
+    render(<App />);
+    localStorage.setItem(STORAGE_KEY, newer);
+
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, newValue: raw }));
+    });
+
+    expect(screen.getByRole('heading', { name: 'Conflito na cópia local' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Baixar cópia atual' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Baixar meu rascunho' })).toBeTruthy();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(newer);
+    await user.click(screen.getByRole('button', { name: 'Usar cópia atual' }));
+    expect(screen.queryByRole('heading', { name: 'Conflito na cópia local' })).toBeNull();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).trip.name).toBe('Depois');
   });
 
   it('AC-LOCAL-01 AC-TRANSPORTE-04 AC-ORCAMENTO-05: recupera vínculos legados inválidos e preserva o vínculo real', async () => {

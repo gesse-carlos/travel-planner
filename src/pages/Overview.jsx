@@ -4,17 +4,11 @@ import FlagIcon from '../components/FlagIcon.jsx';
 import Stat from '../components/Stat.jsx';
 import { countryStyles, getCountryCode, getStayCountry } from '../data/countries.js';
 import { currency, fmtDate, newId } from '../lib/format.js';
-import { getDashboardStaySummaries } from '../lib/dashboard.js';
 import { allocatedDays } from '../lib/stops.js';
 import { ChosenIcon, profileIcons, tripIcons } from '../components/IconPicker.jsx';
 import TripParticipants from '../components/TripParticipants.jsx';
 
-export const renderOverview = ({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, cloudReady, userId, profileIconsByUser, participants, cloudTripId, tripIconUrl }) => {
-    const upcoming = [
-      ...state.activities.filter((item) => item.date && item.date >= state.trip.startDate && item.date <= tripEnd).map((item) => ({ ...item, kind: 'Atividade', icon: 'pin' })),
-      ...state.reservations.filter((item) => item.date && item.date >= state.trip.startDate && item.date <= tripEnd).map((item) => ({ ...item, kind: item.type || 'Reserva', icon: 'ticket' })),
-      ...state.transports.filter((item) => item.date && item.date >= state.trip.startDate && item.date <= tripEnd).map((item) => ({ ...item, name: `${item.from} → ${item.to}`, kind: item.mode || 'Transporte', icon: 'train' })),
-    ].sort((first, second) => first.date.localeCompare(second.date) || (first.time || '').localeCompare(second.time || '')).slice(0, 5);
+export const renderOverview = ({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, upcoming, staySummaries, cloudReady, userId, profileIconsByUser, participants, cloudTripId, tripIconUrl }) => {
     return <div className="overview-page">
     <section className="hero">
       <div className="hero-copy"><p className="eyebrow hero-eyebrow"><span className="compass-mark">✧</span> SEU PLANEJADOR DE VIAGENS</p><div className="hero-title-line"><ChosenIcon value={{ icon: state.trip.icon, photoUrl: tripIconUrl }} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><h1>{state.trip.name}</h1><button className="hero-edit" onClick={() => openForm('trip', state.trip)}><Icon name="edit" size={14} /> Editar viagem</button></div>
@@ -30,7 +24,7 @@ export const renderOverview = ({ state, setState, tripEnd, destinationStops, set
         <div className="stat-grid"><Stat label="Orçamento previsto" value={currency(totalPlanned, 'BRL')} icon="wallet" sub={state.budgets.length ? 'Valores informados em reais' : 'Adicione seus custos'} /><Stat label="Gastos registrados" value={currency(totalSpend, 'BRL')} icon="ticket" sub={state.budgets.length ? 'Valores informados em reais' : 'Sem gastos lançados'} /><Stat label="Saldo disponível" value={currency(totalPlanned - totalSpend, 'BRL')} icon="wallet" sub="Previsto menos realizado" /></div>
       </div>
       <aside className="panel dashboard-aside"><div className="section-top"><div><h2>Hospedagens</h2><p className="muted">Acompanhe suas estadias.</p></div><button className="small-primary" onClick={() => openForm('stay')}><Icon name="plus" size={14} /> Adicionar</button></div>
-        {getDashboardStaySummaries(destinationStops.filter((stop) => stop.type !== 'day-trip'), state.stays).map((summary) => {
+        {staySummaries.map((summary) => {
           const stay = summary.stay;
           const destination = summary.destination;
           const country = stay ? getStayCountry(stay, destinationStops) : getCountryCode(destination?.country);

@@ -1,7 +1,7 @@
 # Conta e viagem compartilhada — critérios de aceite
 
 <!-- criteria-area: conta-colaboracao -->
-<!-- criteria-scope: src/components/AuthPanel.jsx, src/components/InviteDialog.jsx, src/components/ProfileIconDialog.jsx, src/components/TripChangeHistory.jsx, src/components/TripManagerDialog.jsx, src/components/TripParticipants.jsx, src/components/TripWorkspaceSetup.jsx, src/lib/asyncTimer.js, src/lib/profilePhoto.js, src/lib/schemaError.js, src/lib/supabase.js, src/lib/tripManagement.js, src/features/account/actions/, src/features/account/hooks/useSession.js, src/features/account/hooks/useAccountProfile.js, src/features/account/services/, src/features/collaboration/services/, src/trip/storage/activeTripStorage.js, src/trip/storage/pendingSyncStorage.js, src/trip/storage/storageKeys.js, src/trip/storage/sharedTrips.js, src/trip/storage/tripIcons.js, src/trip/storage/realtime.js, src/trip/model/editRecord.js, src/trip/model/tripReducer.js, src/trip/hooks/useTripSync.js, src/trip/hooks/useTripParticipants.js, src/trip/sync/, supabase/migrations/ -->
+<!-- criteria-scope: src/components/AuthPanel.jsx, src/components/InviteDialog.jsx, src/components/ProfileIconDialog.jsx, src/components/TripChangeHistory.jsx, src/components/TripManagerDialog.jsx, src/components/TripParticipants.jsx, src/components/TripWorkspaceSetup.jsx, src/data/tripValidation.js, src/lib/asyncTimer.js, src/lib/profilePhoto.js, src/lib/schemaError.js, src/lib/supabase.js, src/lib/tripManagement.js, src/features/account/actions/, src/features/account/hooks/useSession.js, src/features/account/hooks/useAccountProfile.js, src/features/account/services/, src/features/collaboration/services/, src/trip/storage/activeTripStorage.js, src/trip/storage/pendingSyncStorage.js, src/trip/storage/storageKeys.js, src/trip/storage/sharedTrips.js, src/trip/storage/tripIcons.js, src/trip/storage/realtime.js, src/trip/model/editRecord.js, src/trip/model/tripReducer.js, src/trip/hooks/useTripSync.js, src/trip/hooks/useTripParticipants.js, src/trip/sync/, supabase/migrations/ -->
 
 ## Critérios
 
@@ -22,7 +22,7 @@ O proprietário pode criar convite para um email; o link é copiado (ou pode ser
 - **AC-BD-02 — Salvamento e conflito:** somente a versão esperada pode gravar; versão antiga retorna conflito e não substitui estado salvo; escrita direta é negada. **Integração automatizada:** `tests/integration/shared-trips.test.js`.
 - **AC-BD-03 — Convites e associação:** apenas proprietário convida; aceite associa conta confirmada do email convidado; token usado não pode ser reutilizado. **Integração automatizada:** `tests/integration/shared-trips.test.js`.
 - **AC-BD-04 — Validação no banco:** nomes, estado JSON e email do convite inválidos são rejeitados pelas RPCs. **Integração automatizada:** `tests/integration/shared-trips.test.js`.
-- **AC-CLOUD-02 — Recuperação e tempo real na interface.** Sem alterações locais, uma atualização remota mais recente substitui o documento. Uma pendência de mesma versão retoma o envio. Em conflito, inclusive após reabrir a viagem, a versão remota indicada pode avançar, mas a tela, a cópia persistida e o download mantêm o último rascunho até a confirmação de descarte. A troca de conta ou viagem invalida respostas anteriores. **Automatizado** em `src/TripSync.test.jsx` e `src/trip/model/tripReducer.test.js`. A entrega real pelo Realtime depende de verificação integrada.
+- **AC-CLOUD-02 — Recuperação e tempo real na interface.** Sem alterações locais, uma atualização remota mais recente substitui o documento. Uma pendência de mesma versão retoma o envio somente após validar o conteúdo bruto. Pendências ou registros remotos inválidos abrem a recuperação antes da normalização/renderização, bloqueiam RPC e mantêm o original exportável. Em conflito, inclusive após reabrir a viagem, a versão remota indicada pode avançar, mas a tela, a cópia persistida e o download mantêm o último rascunho até a confirmação de descarte. A troca de conta ou viagem invalida respostas anteriores. **Automatizado** em `src/TripSync.test.jsx` e `src/trip/model/tripReducer.test.js`. A entrega real pelo Realtime depende de verificação integrada.
 - **AC-HIST-01 — Autoria e histórico na interface:** a última alteração registrada identifica seu autor; clicar abre histórico ancorado com horário e áreas alteradas, paginação, fallback para nome ausente e erro de leitura recuperável. A ação “Carregar mais” usa o estilo compacto primário da interface. Viagens anteriores à migration não possuem histórico retroativo. **Automatizado:** `src/components/TripChangeHistory.test.jsx`; fluxo visual e Realtime real dependem de validação local integrada.
 - **AC-HIST-02 — Registro e acesso ao histórico:** cada salvamento aceito gera, na mesma transação e versão, um registro com autor autenticado, horário e áreas alteradas, sem copiar valores do conteúdo; conflitos não geram eventos. Somente membros leem o histórico e clientes não o escrevem diretamente. **Integração automatizada:** `tests/integration/shared-trips.test.js`; requer Supabase local descartável.
 - **AC-SCHEMA-01 — Schema ausente:** falhas de schema/cache no carregamento do histórico ou dos perfis são exibidas no contexto da respectiva funcionalidade, com orientação para o administrador e detalhe do erro, sem aviso global de perfil; é possível tentar novamente. A edição do perfil aguarda a recuperação dos dados. **Automatizado:** `src/components/TripChangeHistory.test.jsx`, `src/IconsIntegration.test.jsx`.
@@ -49,10 +49,13 @@ políticas e funções existentes do banco.
   identificação da viagem aceita. Distinguir falha de consulta de lista vazia
   de participantes. Consultar histórico por viagem e versão decrescente, em
   páginas de 20 registros.
-- **AC-SERVICOS-03 — Viagens compartilhadas:** listar por atualização, reler por
+- **AC-SERVICOS-03 — Viagens compartilhadas e consultas:** listar por atualização, reler por
   ID e conferir respostas de criação e exclusão. Enviar versão esperada ao
   gravar documento ou trocar ícone. Distinguir conflito, falha de gravação e
   confirmação válida; uma URL assinada inválida não impede os demais ícones.
+  A lista de participantes e as URLs assinadas são reutilizadas enquanto a
+  viagem e os caminhos dos ícones não mudarem, sem repetir consultas por
+  versões do documento.
 - **AC-SERVICOS-04 — Realtime:** assinar apenas a viagem selecionada, reler a
   versão a cada conexão, informar falha do canal ou releitura, ignorar respostas
   antigas e interromper eventos após remover o canal.
