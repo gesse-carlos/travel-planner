@@ -4,6 +4,8 @@ A documentação da Rota Design sintetiza princípios de preservação de funcio
 
 Os avisos são mantidos para atribuição. O pacote não redistribui scripts, catálogos, imagens, fontes, modelos de página ou subskills de terceiros. As licenças desses itens podem ser diferentes.
 
+A [matriz da v2](references/rastreabilidade.md) indica arquivos e linhas dessas revisões e distingue recomendações de design dos critérios de sucesso da WCAG 2.2, do W3C. O [diagnóstico inicial do Rota](../../../docs/ui-ux/diagnostico-inicial.md) fornece os cenários locais. O material externo é referência bibliográfica. A revisão documental funciona sem instalar ou consultar os projetos de origem.
+
 ## Nutlope/hallmark
 
 Revisão `04977e15f3dfd6ee4b74c887dac3eb52665d6c92`
