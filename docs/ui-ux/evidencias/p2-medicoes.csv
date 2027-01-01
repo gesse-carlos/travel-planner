@@ -1,0 +1,15 @@
+largura_solicitada,tema,visao_bodyClientWidth,visao_viewport,visao_documentScrollWidth,visao_resultado_original,orcamento_documentScrollWidth,tabela_clientWidth,tabela_scrollWidth,menu_aria_current,aprovadas_originais,falhas_originais
+320,claro,320,702,702,pass,320,264,720,0,12,1
+320,escuro,320,702,702,pass,320,264,720,0,12,1
+360,claro,360,702,702,pass,360,304,720,0,12,1
+360,escuro,360,702,702,pass,360,304,720,0,12,1
+390,claro,390,702,702,pass,390,334,720,0,12,1
+390,escuro,390,702,702,pass,390,334,720,0,12,1
+430,claro,430,703,703,pass,430,374,720,0,12,1
+430,escuro,430,703,703,pass,430,374,720,0,12,1
+780,claro,780,780,780,pass,780,716,720,0,13,1
+780,escuro,780,780,780,pass,780,716,720,0,13,1
+781,claro,781,781,933,fail,790,463,720,0,8,3
+781,escuro,781,781,933,fail,790,463,720,0,8,3
+1280,claro,1280,1280,1280,pass,1280,906,906,0,10,1
+1280,escuro,1280,1280,1280,pass,1280,906,906,0,10,1
