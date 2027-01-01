@@ -2,19 +2,48 @@
 
 [Plano e fichas](roadmap.md) · [Política de execução](execution-policy.md) · [Memória das auditorias](README.md)
 
-**Uma das cinco unidades foi integrada.** A [rodada de investigações](https://github.com/gesse-carlos/travel-planner/pull/97)
+**Duas das cinco unidades foram integradas.** A [rodada de investigações](https://github.com/gesse-carlos/travel-planner/pull/97)
 examinou 16 itens, alguns parcialmente. A contagem abaixo acompanha entregas
 no GitHub. O CI e as verificações em dispositivos reais têm alcances diferentes.
 
 | Unidade | Estado registrado | Evidência ou próximo passo |
 | --- | --- | --- |
 | [UI-01](tasks/UI-01.md) | Integrada com pendências de validação | [PR #98](https://github.com/gesse-carlos/travel-planner/pull/98) · salvamento e erros recuperáveis |
-| [UI-02](tasks/UI-02.md) | Próxima após a integração da governança | Confirmar a ficha em `main`, CI, ausência de concorrência e autorização. A primeira tentativa parou antes de criar branch ou editar. |
-| [UI-03](tasks/UI-03.md) | Planejada | Medir controles e confirmar o comportamento do foco e do teclado. |
+| [UI-02](tasks/UI-02.md) | Integrada com pendências de validação | [PR #100](https://github.com/gesse-carlos/travel-planner/pull/100) · calendário, navegação, abas e checklist |
+| [UI-03](tasks/UI-03.md) | Implementada localmente; PR não publicado | Branch `ui-03-alvos-formularios-foco` · aguarda decisão explícita para publicar |
 | [UI-04](tasks/UI-04.md) | Planejada | Repetir o cenário de nomes longos e a transição 780 → 781 → 780 px. |
 | [UI-05](tasks/UI-05.md) | Condicionada a novas medições | Conferir contraste, foco com seleção e equivalência da legenda de progresso. |
 
-## UI-02 em execução
+## UI-03 em execução
+
+Base de trabalho: `origin/main` em `efe1215` (merge humano do PR #100), com
+paridade confirmada antes da edição. Não havia branch, PR aberto ou commit
+parcial concorrente da UI-03 no GitHub. O escopo desta execução é somente
+UX-05, UX-06, UX-07, NOVO-RD-01 e NOVO-RD-03; os candidatos NOVO-RD continuam
+provisórios e não foram promovidos a IDs oficiais.
+
+Foram ajustados alvos compactos, formulários móveis, rolagem até erro/último
+campo e ações, foco no diálogo ativo, fechamento por Escape/clique externo e
+retorno ao gatilho em histórico e participantes. URLs, histórico, temas,
+impressão/PDF, rascunhos, dados locais, conta, compartilhamento, JSONB, RPC,
+RLS e Realtime não foram alterados. Os critérios e matrizes afetados foram
+atualizados, e os testes novos/modificados incluem os IDs correspondentes.
+
+Validação automatizada: testes direcionados (4 arquivos, 21 testes), suíte
+completa (`npm test`: 50 arquivos, 310 testes), build Vite (157 módulos) e
+`git diff --check` aprovados. No navegador local, a janela observada foi
+`innerWidth=1180`, `innerHeight=757`, sem overflow global (`scrollWidth=1165`),
+com o diálogo de edição (`input` de 42 px e 12 px nesta largura), retorno de
+foco por Escape e alternância funcional para o tema escuro.
+
+Pendências de evidência: as larguras efetivas exatas de 320, 390 e 1280 px,
+emulação dedicada, visualização de impressão/PDF, aparelho físico, teclado
+virtual e tecnologia assistiva real não foram validadas nesta execução e
+precisam ser conferidas separadamente. A inspeção de navegador em 1180 px e
+os testes de DOM não substituem essas verificações. O check de critérios e a
+conferência final da base serão registrados após o commit.
+
+## UI-02 integrada
 
 Base de trabalho: `origin/main` em `c8398b2` (merge do PR #99), na branch
 `ui-02-calendario-navegacao-abas-checklist`, entregue no [PR #100](https://github.com/gesse-carlos/travel-planner/pull/100).

@@ -22,6 +22,25 @@ it('AC-DIALOGO-01: preserva o formulário durante a gravação e permite Escape 
   expect(close).toHaveBeenCalledOnce();
 });
 
+it('AC-LAYOUT-01 / AC-RESERVA-02 / UX-06: encaminha o erro ao campo do diálogo ativo e preserva o rascunho', async () => {
+  const modal = { kind: 'reservation', title: 'Editar reserva', fields: [{ name: 'name', label: 'Nome' }] };
+  const save = vi.fn().mockRejectedValue(Object.assign(new Error('Revise a reserva.'), {
+    fieldErrors: { name: 'Informe o nome da reserva.' },
+  }));
+  render(<>
+    <FormModal modal={modal} hidden onSave={() => {}} onClose={() => {}} />
+    <FormModal modal={modal} onSave={save} onClose={() => {}} />
+  </>);
+  const dialogs = screen.getAllByRole('dialog', { hidden: true });
+  const dialog = dialogs.find((item) => !item.closest('[aria-hidden="true"]'));
+  const name = dialog.querySelector('#name');
+  fireEvent.change(name, { target: { value: 'Museu' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+  expect((await within(dialog).findByRole('alert')).textContent).toBe('Informe o nome da reserva.');
+  await waitFor(() => expect(document.activeElement).toBe(name));
+  expect(name.value).toBe('Museu');
+});
+
 describe('AC-TRANSPORTE-07: edição de pontos', () => {
   it('AC-HOSPEDAGEM-04 / AC-TRANSPORTE-03: atualiza cidades do deslocamento sem perder seleção ou opção personalizada', () => {
     const modal = {
@@ -112,7 +131,7 @@ describe('AC-TRANSPORTE-07: edição de pontos', () => {
 });
 
 describe('AC-ORCAMENTO-07: seleção de viajantes', () => {
-  it('exibe participantes reais e preserva Compartilhado quando a consulta falha', () => {
+  it('AC-ORCAMENTO-07: exibe participantes reais e preserva Compartilhado quando a consulta falha', () => {
     const retry = vi.fn();
     const modal = {
       kind: 'budget',

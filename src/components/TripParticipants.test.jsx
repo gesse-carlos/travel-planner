@@ -48,6 +48,18 @@ describe('viajantes da viagem', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('AC-VIAJANTES-01 / UX-07: devolve o foco ao acionador ao dispensar o painel fora dele', async () => {
+    const user = userEvent.setup();
+    const supabase = client({ data: [{ user_id: 'owner', display_name: 'Ana', icon: null, photo_path: null }], error: null });
+    render(<TripParticipants supabase={supabase} tripId="trip" version={1} localTravelers={[]} />);
+    const trigger = await screen.findByRole('button', { name: '1 viajante' });
+    await user.click(trigger);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Viajantes da viagem' })));
+    await user.click(document.body);
+    expect(screen.queryByRole('region', { name: 'Viajantes da viagem' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('AC-VIAJANTES-01: informa erro em vez de zero e permite recuperação', async () => {
     const user = userEvent.setup();
     const supabase = client({ data: null, error: { message: 'Acesso negado' } });

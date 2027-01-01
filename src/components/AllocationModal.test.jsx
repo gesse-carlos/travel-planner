@@ -5,7 +5,7 @@ import AllocationModal from './AllocationModal.jsx';
 
 afterEach(() => cleanup());
 
-it('AC-CRONO-02 AC-CRONO-07 AC-DIALOGO-01: mantém falha de distribuição no diálogo ativo sem submeter novamente', async () => {
+it('AC-CRONO-02 AC-CRONO-07 AC-DIALOGO-01 / UX-07: mantém falha de distribuição no diálogo ativo sem submeter novamente', async () => {
   const onApply = vi.fn().mockRejectedValue(new Error('Distribuição inválida'));
   const allocation = { stopId: 'new-stop', mode: 'transfer', amount: 1 };
   const stops = [
