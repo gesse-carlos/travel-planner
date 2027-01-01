@@ -56,6 +56,7 @@ it('AC-NAV-02 AC-LAYOUT-01: controla foco, Escape e mudança entre larguras do m
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   expect(sidebar.getAttribute('aria-hidden')).toBe('true');
   expect(sidebar.getAttribute('inert')).toBe('');
+  expect(sidebar.querySelector('.nav-link').getAttribute('aria-current')).toBe('page');
 
   await user.click(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');

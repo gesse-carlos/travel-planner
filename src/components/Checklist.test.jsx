@@ -32,3 +32,29 @@ it('AC-DIALOGO-01: não sobrescreve uma tarefa alterada enquanto é editada', as
   expect(within(dialog).getByRole('alert').textContent).toContain('A tarefa mudou');
   expect(onToggle).not.toHaveBeenCalled();
 });
+
+it('AC-CHECKLIST-01 UX-08: mantém concluir, editar e remover como ações independentes e nomeadas', async () => {
+  const user = userEvent.setup();
+  const onToggle = vi.fn();
+  const onDelete = vi.fn();
+  render(<Checklist
+    title="Bagagem"
+    description=""
+    tasks={[{ id: '1', text: 'Separar casaco', category: 'Bagagem', done: false }]}
+    onAdd={vi.fn()}
+    onToggle={onToggle}
+    onDelete={onDelete}
+  />);
+
+  const checkbox = screen.getByRole('checkbox', { name: 'Concluir tarefa Separar casaco' });
+  expect(screen.getByRole('button', { name: 'Editar tarefa Separar casaco' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Remover tarefa Separar casaco' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Editar tarefa Separar casaco' }));
+  expect(onToggle).not.toHaveBeenCalled();
+  expect(onDelete).not.toHaveBeenCalled();
+  await user.keyboard('{Escape}');
+  await user.click(screen.getByRole('button', { name: 'Remover tarefa Separar casaco' }));
+  expect(onDelete).toHaveBeenCalledWith('1');
+  expect(onToggle).not.toHaveBeenCalled();
+  expect(checkbox.checked).toBe(false);
+});

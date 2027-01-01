@@ -61,7 +61,18 @@ function Itinerary({ state, tripIdentity = 'local', onAdd, onEdit, onDelete, onM
       return next;
     });
   };
-  return <div className="itinerary-layout"><section className="panel calendar-panel"><div className="section-top"><div><p className="eyebrow">CALENDÁRIO MENSAL</p><h2>{dates.label}</h2></div><div className="calendar-nav"><button className="tiny-btn" onClick={() => changeMonth(-1)} aria-label="Mês anterior">‹</button><button className="tiny-btn" onClick={() => changeMonth(1)} aria-label="Próximo mês">›</button></div></div><div className="calendar-grid">{['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((label) => <span className="weekday" key={label}>{label}</span>)}{dates.rows.map((date, index) => <button key={date || `blank-${index}`} disabled={!date} className={`calendar-day ${date === currentDate ? 'selected-day' : ''} ${date && (date < state.trip.startDate || date > addDays(state.trip.startDate, state.trip.totalDays - 1)) ? 'outside-trip' : ''}`} onClick={() => date && setSelected(date)}>{date ? Number(date.slice(-2)) : ''}{date && state.activities.some((item) => item.date === date) && <i />}</button>)}</div><div className="calendar-legend"><span><i className="calendar-dot" /> Dia selecionado</span><span>• Atividades salvas</span></div></section>
+  return <div className="itinerary-layout"><section className="panel calendar-panel"><div className="section-top"><div><p className="eyebrow">CALENDÁRIO MENSAL</p><h2>{dates.label}</h2></div><div className="calendar-nav"><button className="tiny-btn" onClick={() => changeMonth(-1)} aria-label="Mês anterior">‹</button><button className="tiny-btn" onClick={() => changeMonth(1)} aria-label="Próximo mês">›</button></div></div><div className="calendar-grid">{['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((label) => <span className="weekday" key={label}>{label}</span>)}{dates.rows.map((date, index) => {
+    const activityCount = date ? state.activities.filter((item) => item.date === date).length : 0;
+    const accessibleDate = date ? fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    return <button
+      key={date || `blank-${index}`}
+      disabled={!date}
+      className={`calendar-day ${date === currentDate ? 'selected-day' : ''} ${date && (date < state.trip.startDate || date > addDays(state.trip.startDate, state.trip.totalDays - 1)) ? 'outside-trip' : ''}`}
+      aria-label={date ? `${accessibleDate}, ${date === currentDate ? 'selecionado' : 'não selecionado'}, ${activityCount ? `${activityCount} ${activityCount === 1 ? 'atividade' : 'atividades'}` : 'sem atividades'}` : undefined}
+      aria-pressed={date ? date === currentDate : undefined}
+      onClick={() => date && setSelected(date)}
+    >{date ? Number(date.slice(-2)) : ''}{activityCount > 0 && <i aria-hidden="true" />}</button>;
+  })}</div><div className="calendar-legend"><span><i className="calendar-dot" /> Dia selecionado</span><span>• Atividades salvas</span></div></section>
     <section className="panel day-panel"><div className="section-top"><div><p className="eyebrow">DETALHES DO DIA</p><h2>{fmtDate(currentDate, { weekday: 'long', day: '2-digit', month: 'long' })}</h2><p className="muted">{destination ? `${destination.city || destination.name} · Dia da viagem ${dayDiff(state.trip.startDate, currentDate)}` : 'Data fora do cronograma atual'}</p></div><button className="button primary" onClick={() => onAdd(currentDate, destination?.city || '')}><Icon name="plus" /> Adicionar atividade</button></div>
       <div className="day-activities">{activities.length ? <>
         {stayLocation && <p className="itinerary-stay-context">Hospedagem do dia: <strong>{stayLocation}</strong></p>}

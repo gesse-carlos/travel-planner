@@ -63,4 +63,21 @@ describe('roteiro diário', () => {
     await user.click(screen.getByRole('button', { name: 'Adicionar atividade' }));
     expect(onAdd).toHaveBeenCalledWith('2028-02-10', '');
   });
+
+  it('AC-ROTEIRO-01 UX-03: expõe data completa, seleção e atividades para dias iguais em meses diferentes', async () => {
+    const user = userEvent.setup();
+    renderItinerary({
+      ...makeState('2027-11-26'),
+      trip: { startDate: '2027-11-26', totalDays: 40 },
+      activities: [{ id: 'activity-1', name: 'Museu', date: '2027-11-26' }],
+    });
+
+    const novemberDay = screen.getByRole('button', { name: /26 de novembro de 2027.*selecionado.*1 atividade/i });
+    expect(novemberDay.getAttribute('aria-pressed')).toBe('true');
+
+    await user.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    const decemberDay = screen.getByRole('button', { name: /26 de dezembro de 2027.*não selecionado.*sem atividades/i });
+    expect(decemberDay.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByRole('button', { name: /26 de novembro de 2027/i })).toBeNull();
+  });
 });
