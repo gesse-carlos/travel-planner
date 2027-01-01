@@ -13,6 +13,14 @@ export function saveStatus(model) {
   return '';
 }
 
+export function syncState(model, channelError = '') {
+  if (model.conflict) return { kind: 'conflict', label: 'Conflito — rascunho preservado' };
+  if (model.failed || model.storageError || channelError) return { kind: 'failure', label: 'Falha — rascunho preservado' };
+  if (model.inFlight) return { kind: 'pending', label: 'Salvando alterações…' };
+  if (model.pending) return { kind: 'pending', label: 'Pendente — salvo neste dispositivo' };
+  return { kind: 'synced', label: 'Sincronizado com a viagem compartilhada' };
+}
+
 function acknowledge(model, request, trip) {
   // O eco confirma a revisão, mas só o fim da RPC libera o próximo envio.
   const version = Number(trip.version);

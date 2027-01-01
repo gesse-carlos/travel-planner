@@ -14,7 +14,7 @@ Itens novos de orçamento guardam valores previstos e realizados em reais (BRL),
 - **AC-ORCAMENTO-06 — Registros legados estrangeiros ou sem moeda identificada:** manter moeda, valores originais e taxa histórica, excluir valores legados dos totais até que seus equivalentes em BRL sejam informados explicitamente, sem transferir uma taxa para o valor do custo. **Automatizado:** `src/App.test.jsx`.
 - **AC-ORCAMENTO-07 — Viajantes do orçamento:** oferecer os participantes reais da viagem por identidade estável, manter a opção Compartilhado, preservar registros antigos sem inferir identidade e identificar membros removidos ou não verificáveis sem atribuir seus custos a outra pessoa. **Automatizado:** `src/App.test.jsx`; `src/components/FormModal.test.jsx`; `src/lib/budgetTravelers.test.js`.
 - **AC-RESERVA-01 — Cadastro de reserva:** uma reserva cadastrada é listada com status e campos manuais; trechos de transporte continuam na sua área de origem. **Automatizado:** `src/App.test.jsx`.
-- **AC-RESERVA-02 — Formulário isolado:** criar e editar reservas preserva tipo, destino, datas, valor, moeda, status, link e notas; um intervalo invertido ou valor negativo é rejeitado sem criar registro. **Automatizado:** `src/App.test.jsx`; `src/lib/recordForms.test.js`.
+- **AC-RESERVA-02 — Formulário isolado:** criar e editar reservas preserva tipo, destino, datas, valor, moeda, status, link e notas; um intervalo invertido ou valor negativo é rejeitado sem criar registro, com o erro encaminhado ao campo ativo e o rascunho preservado. **Automatizado:** `src/App.test.jsx`; `src/lib/recordForms.test.js`.
 
 ## Matriz de rastreabilidade
 

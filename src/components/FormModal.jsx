@@ -17,6 +17,7 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
   const [tripIconPreviewUrl, setTripIconPreviewUrl] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [importedPoints, setImportedPoints] = useState(null);
   const [importStatus, setImportStatus] = useState('');
   const [customLocation, setCustomLocation] = useState({ country: false, city: false });
@@ -42,7 +43,15 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
     };
   });
   const setPoint = (index, point) => updatePoints((points) => points.map((current, position) => position === index ? point : current));
-  const setValue = (name, value) => setValues((current) => {
+  const setValue = (name, value) => {
+    setFieldErrors((errors) => {
+      if (!errors[name]) return errors;
+      const next = { ...errors };
+      delete next[name];
+      return next;
+    });
+    setError('');
+    return setValues((current) => {
     const next = {
       ...current,
       [name]: value,
@@ -55,7 +64,12 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
       }
     }
     return next;
-  });
+    });
+  };
+  const focusField = (name) => {
+    if (!name) return;
+    window.setTimeout(() => document.getElementById(name)?.focus(), 0);
+  };
   useEffect(() => {
     if (modal.kind !== 'localMovement' || !values.mapsUrl || values.mapsUrl === initialMapsUrl.current) {
       setImportedPoints(null);
@@ -91,15 +105,21 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
   const submit = async (event) => {
     event.preventDefault();
     if (modal.kind === 'localMovement' && values.mapsUrl && !getGoogleMapsUrl(values.mapsUrl)) {
-      setError('Informe um link HTTPS válido do Google Maps ou deixe o campo vazio.');
+      const message = 'Informe um link HTTPS válido do Google Maps ou deixe o campo vazio.';
+      setFieldErrors({ mapsUrl: message });
+      focusField('mapsUrl');
       return;
     }
     setSaving(true);
     setError('');
+    setFieldErrors({});
     try {
       await onSave(modal.kind === 'trip' ? { ...values, tripIconFile, removeTripIcon } : values);
     } catch (saveError) {
-      setError(saveError.message || 'Não foi possível salvar as alterações.');
+      const nextFieldErrors = saveError.fieldErrors || {};
+      setFieldErrors(nextFieldErrors);
+      setError(Object.keys(nextFieldErrors).length ? '' : (saveError.message || 'Não foi possível salvar as alterações.'));
+      focusField(Object.keys(nextFieldErrors)[0]);
     } finally {
       setSaving(false);
     }
@@ -141,6 +161,7 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
               const points = getRoutePoints(values);
               const index = field.name === 'from' ? 0 : points.length - 1;
               return <Field key={field.name} field={{ ...field, suggestions: modal.locationSuggestions }} value={points[index].label}
+                error={fieldErrors[field.name]}
                 onChange={(_, label) => setPoint(index, { label, coordinates: null })} />;
             }
             let resolvedField = {
@@ -163,29 +184,30 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
               const name = field.name;
               const options = [...resolvedField.options, { value: '__custom__', label: name === 'country' ? 'Outro país...' : 'Outra cidade...' }];
               return <React.Fragment key={name}>
-                <Field field={{ ...resolvedField, options }} value={customLocation[name] ? '__custom__' : values[name]} onChange={(_, value) => {
+                <Field field={{ ...resolvedField, options }} value={customLocation[name] ? '__custom__' : values[name]} error={fieldErrors[name]} onChange={(_, value) => {
                   setCustomLocation((current) => ({ ...current, [name]: value === '__custom__', ...(name === 'country' ? { city: false } : {}) }));
                   setValue(name, value === '__custom__' ? '' : value);
                 }} />
                 {customLocation[name] && <Field field={{ name: `${name}Custom`, label: name === 'country' ? 'Outro país' : 'Outra cidade' }}
-                  value={values[name]} onChange={(_, value) => setValue(name, value)} />}
+                  value={values[name]} error={fieldErrors[name]} onChange={(_, value) => setValue(name, value)} />}
               </React.Fragment>;
             }
             if (modal.kind === 'localMovement' && field.name === 'mapsUrl') return <React.Fragment key={field.name}>
-              <Field field={field} value={values.mapsUrl} onChange={setValue} />
+              <Field field={field} value={values.mapsUrl} error={fieldErrors[field.name]} onChange={setValue} />
               {importStatus && <div className="field-wide"><p className="muted" role="status">{importStatus}</p>
                 {importedPoints && getRoutePoints(values).some((point) => point.label.trim())
                   && JSON.stringify(getRoutePoints(values).map((point) => point.label)) !== JSON.stringify(importedPoints)
                   && <button type="button" className="inline-action" onClick={() => setValues((current) => applyPoints(current, importedPoints))}>Usar locais identificados</button>}
               </div>}
             </React.Fragment>;
-            return <Field key={field.name} field={resolvedField} value={values[field.name]} onChange={setValue} />;
+            return <Field key={field.name} field={resolvedField} value={values[field.name]} error={fieldErrors[field.name]} onChange={setValue} />;
           })}</div>
         {modal.kind === 'localMovement' && <fieldset className="route-waypoints">
           <legend>Paradas intermediárias (em ordem)</legend>
           <p className="muted">Confira e ajuste os pontos na ordem desejada.</p>
           {(values.waypoints || []).map((point, index) => <div className="waypoint-row" key={index}>
             <Field field={{ name: `waypoint-${index}`, label: `Parada ${index + 1}`, suggestions: modal.locationSuggestions }} value={point}
+              error={fieldErrors[`waypoint-${index}`]}
               onChange={(_, label) => setPoint(index + 1, { label, coordinates: null })} />
             <button type="button" className="tiny-btn" aria-label={`Subir parada ${index + 1}`} disabled={index === 0} onClick={() => {
               updatePoints((points) => { [points[index], points[index + 1]] = [points[index + 1], points[index]]; return points; });

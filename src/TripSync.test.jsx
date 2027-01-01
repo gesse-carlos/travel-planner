@@ -114,6 +114,7 @@ it('AC-CLOUD-02 AC-CLOUD-04 R04: o eco antes da resposta agenda a próxima revis
   await open();
   click('Adicionar aos favoritos');
   expect(pending()).toMatchObject({ revision: 1, baseVersion: 1, writeId: expect.any(String) });
+  expect(screen.getByText('Pendente — salvo neste dispositivo')).toBeTruthy();
   expect(screen.queryByText('Salvo na viagem compartilhada')).toBeNull();
   await tick(499);
   expect(save).not.toHaveBeenCalled();
@@ -134,7 +135,7 @@ it('AC-CLOUD-02 AC-CLOUD-04 R04: o eco antes da resposta agenda a próxima revis
     p_trip_id: 'alpha', p_expected_version: 2, p_state: { activities: [{ favorite: false }] },
   });
   expect(pending()).toBeNull();
-  expect(screen.getByText('Salvo na viagem compartilhada')).toBeTruthy();
+  expect(screen.getByText('Sincronizado com a viagem compartilhada')).toBeTruthy();
 });
 
 it('AC-CLOUD-04: falha deixa a pendência recuperável até a nova tentativa explícita', async () => {

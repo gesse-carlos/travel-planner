@@ -53,9 +53,6 @@ export function AppSidebar({
       : <div className="trip-switcher"><ChosenIcon value={{ icon: state.trip.icon, photoUrl: tripIconUrlsByTrip[cloudTripId] }} options={tripIcons} fallback={state.trip.name.slice(0, 1).toUpperCase()} className="trip-avatar" /><div><small>SUA VIAGEM</small><strong>{state.trip.name}</strong></div></div>}
     <p className="nav-caption">PLANEJAMENTO</p>
     <NavContent page={page} onSelect={(nextPage) => { setPage(nextPage); setMobileNav(false); }} />
-    <div className="sidebar-bottom">
-      <div className="local-save"><span className="save-dot" /><div><strong>{saveMessage || (cloudReady ? 'Salvo na viagem compartilhada' : 'Salvo neste dispositivo')}</strong><small>{cloudReady ? 'Atualizações em tempo real' : cloudConfigured ? 'Modo local neste navegador' : 'Supabase não configurado'}</small></div></div>
-    </div>
   </aside>;
 }
 
@@ -93,15 +90,24 @@ export function AppTopbar({
       {page === 'overview' ? <strong className="breadcrumb-trip">{state.trip.name}</strong> : <a className="breadcrumb-trip breadcrumb-trip-link" href={getPathForPage('overview')} onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); setPage('overview'); } }}>{state.trip.name}</a>}
       <span aria-hidden="true">›</span><b aria-current="page">{activeNav?.label}</b>
     </nav>
-    <div className="topbar-actions"><span className="save-status"><i /> {saveMessage || notice || (cloudReady ? 'Compartilhado em tempo real' : 'Salvo neste dispositivo')}</span>{cloudReady && <TripChangeHistory key={cloudTripId} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} profileRevision={historyProfileRevision} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div>
+    <div className="topbar-actions">{notice && <span className="notice" role="status">{notice}</span>}{cloudReady && <TripChangeHistory key={cloudTripId} tripId={cloudTripId} version={syncConflict?.remote?.version || cloudVersion} profileRevision={historyProfileRevision} />}<button className="button secondary print-button" onClick={exportPdf}><Icon name="download" size={16} /> Exportar PDF</button></div>
   </header>;
 }
 
-export function AppPageContent({ children }) {
-  return <div className="page-content">{children}</div>;
+export function SaveStateBanner({ status }) {
+  if (!status) return null;
+  const isRecoveryState = status.kind === 'failure' || status.kind === 'conflict';
+  return <div className={`save-state save-state-${status.kind}`} role={isRecoveryState ? undefined : 'status'} aria-live={isRecoveryState ? undefined : 'polite'} aria-atomic="true" aria-hidden={isRecoveryState || undefined}>
+    <span className="save-state-dot" aria-hidden="true" />
+    <strong>{status.label}</strong>
+  </div>;
 }
 
-export function AppLayout({ children, overlays, printDocument, sidebarProps, topbarProps, mobileNav, setMobileNav }) {
+export function AppPageContent({ children, saveState }) {
+  return <div className="page-content"><SaveStateBanner status={saveState} />{children}</div>;
+}
+
+export function AppLayout({ children, overlays, printDocument, sidebarProps, topbarProps, mobileNav, setMobileNav, saveState }) {
   const getMobileMediaQuery = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     ? window.matchMedia('(max-width: 780px)')
     : null;
@@ -146,7 +152,7 @@ export function AppLayout({ children, overlays, printDocument, sidebarProps, top
     {mobileNavOpen && <button className="mobile-backdrop" type="button" aria-label="Fechar menu" onClick={closeMobileNav} />}
     <main className="main-area">
       <AppTopbar {...topbarProps} mobileNav={mobileNavOpen} menuToggleRef={menuToggleRef} setMobileNav={(open) => open ? setMobileNav(true) : closeMobileNav()} />
-      <AppPageContent>{children}</AppPageContent>
+      <AppPageContent saveState={saveState}>{children}</AppPageContent>
     </main>
     {overlays}
   </div>;
