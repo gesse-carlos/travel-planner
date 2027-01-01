@@ -17,7 +17,9 @@ no GitHub. O CI e as verificações em dispositivos reais têm alcances diferent
 ## UI-02 em execução
 
 Base de trabalho: `origin/main` em `c8398b2` (merge do PR #99), na branch
-`ui-02-calendario-navegacao-abas-checklist`. Não havia branch, PR aberto ou
+`ui-02-calendario-navegacao-abas-checklist`, entregue no [PR #100](https://github.com/gesse-carlos/travel-planner/pull/100).
+O `quality-gate` passou no [SHA `bd7a5b9`](https://github.com/gesse-carlos/travel-planner/actions/runs/53215551435/job/164794022626).
+Não havia branch, PR aberto ou
 commit parcial concorrente da UI-02 no GitHub; o checkout local estava limpo
 antes da criação da branch.
 
