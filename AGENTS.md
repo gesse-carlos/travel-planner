@@ -46,7 +46,10 @@ outras alterações.
 ## Revisões de interface e segurança das skills
 
 Para revisões de UI e UX do Rota, use a [`$rota-design`](.agents/skills/rota-design/SKILL.md)
-em modo de leitura. Comece pelo [uso no celular](.agents/skills/rota-design/references/celular.md),
+v2 em modo de leitura. Use o [diagnóstico inicial oficial de UI/UX](docs/ui-ux/diagnostico-inicial.md)
+como referência histórica nas revisões complementares. Preserve os IDs dos
+achados e diferencie evidências de código, hipóteses de uso e preferências.
+Comece pelo [uso no celular](.agents/skills/rota-design/references/celular.md),
 com atenção ao toque, ao teclado virtual, ao foco e à recuperação de erros.
 Preserve a identidade visual, os temas, a navegação, a impressão e as
 [decisões de arquitetura](docs/architecture/decisions.md). Distinga o que
