@@ -83,6 +83,7 @@ function Transport({
   travelers = 1,
 }) {
   const [tab, setTab] = useState('between');
+  const tabRefs = React.useRef({});
   const [filters, setFilters] = useState({ country: '', city: '', date: '', type: '', mode: '', status: '' });
   const allItems = tab === 'between' ? state.transports : (state.localMovements || []);
   const transferSuggestions = useMemo(() => getTransferSuggestions(state), [state.transports, state.stays]);
@@ -111,6 +112,22 @@ function Transport({
   );
 
   const clearFilters = () => setFilters({ country: '', city: '', date: '', type: '', mode: '', status: '' });
+  const tabIds = ['between', 'local'];
+  const selectTab = (nextTab, focus = false) => {
+    setTab(nextTab);
+    if (focus) tabRefs.current[nextTab]?.focus();
+  };
+  const handleTabKeyDown = (event, currentTab) => {
+    const currentIndex = tabIds.indexOf(currentTab);
+    let nextIndex = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % tabIds.length;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextIndex = (currentIndex - 1 + tabIds.length) % tabIds.length;
+    if (event.key === 'Home') nextIndex = 0;
+    if (event.key === 'End') nextIndex = tabIds.length - 1;
+    if (nextIndex == null) return;
+    event.preventDefault();
+    selectTab(tabIds[nextIndex], true);
+  };
   const filtersContent = <div className="transport-filters" aria-label="Filtros de transportes">
     <label>País<select value={filters.country} onChange={(event) => setFilters((current) => ({ ...current, country: event.target.value }))}>
       <option value="">Todos</option>{countries.map((country) => <option key={country}>{country}</option>)}
@@ -141,9 +158,10 @@ function Transport({
       </button>
     </div>
     <div className="transport-tabs" role="tablist" aria-label="Seções de transportes">
-      <button type="button" role="tab" aria-selected={tab === 'between'} className={tab === 'between' ? 'active-transport-tab' : ''} onClick={() => setTab('between')}>Transportes entre destinos</button>
-      <button type="button" role="tab" aria-selected={tab === 'local'} className={tab === 'local' ? 'active-transport-tab' : ''} onClick={() => setTab('local')}>Deslocamentos locais</button>
+      <button ref={(element) => { tabRefs.current.between = element; }} id="transport-tab-between" type="button" role="tab" aria-selected={tab === 'between'} aria-controls="transport-panel-between" tabIndex={tab === 'between' ? 0 : -1} className={tab === 'between' ? 'active-transport-tab' : ''} onClick={() => selectTab('between')} onKeyDown={(event) => handleTabKeyDown(event, 'between')}>Transportes entre destinos</button>
+      <button ref={(element) => { tabRefs.current.local = element; }} id="transport-tab-local" type="button" role="tab" aria-selected={tab === 'local'} aria-controls="transport-panel-local" tabIndex={tab === 'local' ? 0 : -1} className={tab === 'local' ? 'active-transport-tab' : ''} onClick={() => selectTab('local')} onKeyDown={(event) => handleTabKeyDown(event, 'local')}>Deslocamentos locais</button>
     </div>
+    <div id={`transport-panel-${tab}`} role="tabpanel" aria-labelledby={`transport-tab-${tab}`} tabIndex="0">
     {tab === 'between' && <div className="alert info-alert"><Icon name="info" /><span>Para transportes entre destinos, distâncias, horários, duração e custos devem ser informados manualmente.</span></div>}
     {filtersContent}
     {tab === 'between' ? <>
@@ -215,6 +233,7 @@ function Transport({
         </RecordCard>;
       })}</div> : <Empty icon="pin" title="Nenhum deslocamento local" text="Planeje chegadas, saídas e trajetos entre hospedagens e atividades." />}
     </>}
+    </div>
   </section>;
 }
 

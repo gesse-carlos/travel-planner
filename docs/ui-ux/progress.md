@@ -14,6 +14,40 @@ no GitHub. O CI e as verificações em dispositivos reais têm alcances diferent
 | [UI-04](tasks/UI-04.md) | Planejada | Repetir o cenário de nomes longos e a transição 780 → 781 → 780 px. |
 | [UI-05](tasks/UI-05.md) | Condicionada a novas medições | Conferir contraste, foco com seleção e equivalência da legenda de progresso. |
 
+## UI-02 em execução
+
+Base de trabalho: `origin/main` em `c8398b2` (merge do PR #99), na branch
+`ui-02-calendario-navegacao-abas-checklist`, entregue no [PR #100](https://github.com/gesse-carlos/travel-planner/pull/100).
+O `quality-gate` passou no [SHA `bd7a5b9`](https://github.com/gesse-carlos/travel-planner/actions/runs/53215551435/job/164794022626).
+Não havia branch, PR aberto ou
+commit parcial concorrente da UI-02 no GitHub; o checkout local estava limpo
+antes da criação da branch.
+
+Escopo implementado nesta execução: UX-03 / AC-ROTEIRO-01 (nome acessível
+com data completa, seleção e quantidade de atividades no calendário, inclusive
+ao trocar mês); UX-04 / AC-NAV-02 (`aria-current="page"` no item ativo do
+menu); NOVO-RD-02 / AC-TRANSPORTE-03 (tabs e painéis associados, uma tab na
+ordem de Tab, setas, Home, End e clique); UX-08 / AC-CHECKLIST-01 (caixa,
+edição e remoção estruturalmente independentes, com nomes acessíveis).
+NOVO-RD-02 continua candidato provisório e não foi promovido a ID oficial.
+
+Validação automatizada até aqui: testes direcionados da UI-02 (9 aprovados),
+`src/App.test.jsx` (93 aprovados), suíte completa (50 arquivos, 307 testes),
+build Vite (157 módulos) e `git diff --check` aprovados. A inspeção no
+navegador local observou `innerWidth=1180`, `innerHeight=757`, sem overflow
+global (`scrollWidth=1165`), os nomes completos do calendário, os vínculos
+`aria-controls`/`aria-labelledby` das tabs e a troca por seta; o tema escuro
+foi alternado e permaneceu funcional. A impressão não foi alterada: o CSS e
+o documento próprio de impressão permanecem fora do escopo funcional.
+
+Pendências de evidência: não há aparelho físico nem tecnologia assistiva real
+nesta execução. As larguras exatas de 320, 390 e 1280 px, a impressão em
+visualização do navegador e a leitura com leitor de tela real ainda precisam
+ser conferidas separadamente; emulação/DOM não comprova esses cenários. Menu
+móvel aberto/fechado, foco e histórico permanecem cobertos pelos testes de
+componente, mas a transição visual em navegador real deve ser repetida nas
+larguras previstas antes do encerramento.
+
 ## UI-01 integrada
 
 O [último commit do PR](https://github.com/gesse-carlos/travel-planner/commit/54a00219ca5a71a06ec88a65236e3faf358cb3f2)
