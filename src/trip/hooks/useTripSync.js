@@ -10,7 +10,7 @@ import { readPendingSync } from '../storage/pendingSyncStorage.js';
 import { subscribeToTrip } from '../storage/realtime.js';
 import { saveSharedTrip } from '../storage/sharedTrips.js';
 import { checkPendingCopy, persistPendingCopy } from '../sync/pendingCopy.js';
-import { canSend, saveStatus } from '../sync/tripSync.js';
+import { canSend, saveStatus, syncState } from '../sync/tripSync.js';
 
 function initialize(localTrip) {
   return localTrip
@@ -200,6 +200,7 @@ export function useTripSync({ userId, isCurrentSession, localTrip, setCloudTrips
     syncConflict: model.conflict ? { remote } : null,
     syncError: storageError || failed?.message || reviewError || channel.error,
     saveStatus: saveStatus(model) || (channel.error ? 'Conexão indisponível' : ''),
+    syncState: syncState(model, channel.error),
     retrySync, reloadSharedTrip, downloadConflictCopy, tripChangeBlockReason, hasPendingChanges,
     isCurrentTrip, confirmIconVersion,
   };

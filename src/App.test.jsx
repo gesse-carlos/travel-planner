@@ -122,7 +122,10 @@ describe('funcionalidades locais do planejador', () => {
     fireEvent.change(within(dialog).getByLabelText('Data final', { exact: true }), { target: { value: '2027-11-29' } });
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
     expect(screen.getByText('A data final deve ser igual ou posterior à data inicial.')).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Data final', { exact: true }), { target: { value: '2027-11-30' } });
+    const endDate = within(dialog).getByLabelText('Data final', { exact: true });
+    expect(endDate.getAttribute('aria-invalid')).toBe('true');
+    await waitFor(() => expect(document.activeElement).toBe(endDate));
+    fireEvent.change(endDate, { target: { value: '2027-11-30' } });
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar', exact: true }));
     expect(screen.getByRole('heading', { name: 'Museu do Louvre' })).toBeTruthy();
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).reservations).toHaveLength(1);
