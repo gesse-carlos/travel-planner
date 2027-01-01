@@ -6,7 +6,7 @@ A sessão experimentou correções de UX-04, UX-09, UX-11 e UX-12. Foram
 registrados os commits locais `0c1d3e1`, `e4c4370` e `7fa056e` sem push
 ou PR. O ZIP contém evidências de teste, sem o código das correções. Estes
 resultados valem apenas para a cópia local. A investigação de
-[NOVO-RD-04](../README.md#novo-rd-04) permanece aberta.
+[NOVO-RD-04](novo-rd-04.md) ocorreu depois, em uma coleta independente.
 
 ## Comparação dentro do experimento
 
@@ -31,7 +31,7 @@ aprovado. Não houve CI remota dessas edições na entrega.
 - O ensaio registrou o sentido 780 → 781 px. Ainda falta verificar o foco no retorno a 780 px, como em [UX-11](p1.md#ux-11).
 - Há 28 arquivos PNG e 24 imagens distintas. Antes e depois, nos dois temas, cada imagem rotulada 780 repete a de 781. A captura ocorreu após o redimensionamento. Para comparar imagens estáticas, usar o [par independente da P2](p2.md#ux-12).
 - Em cada CSV original, duas linhas de transição têm 11 campos em vez de sete por causa de vírgulas no JSON. A tabela acima usa os JSONs de origem.
-- A alternância de tema não mede contraste. Faltam os pares de cores renderizadas, os estados e as respectivas razões.
+- Este experimento registrou a alternância de tema. Os pares de cores e as razões de contraste pertencem à coleta independente.
 
 ## Fonte
 
