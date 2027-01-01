@@ -1,8 +1,8 @@
 # Memória das auditorias de UI/UX do Rota
 
-**15 dos 16 itens passaram por investigação, alguns apenas parcialmente.**
-Falta medir a paleta e o contraste efetivo de **NOVO-RD-04**. A entrega chamada
-[P3 local](evidencias/p3-local.md) avaliou correções em quatro outros itens.
+**Rodada de investigação encerrada com 16 de 16 itens examinados.**
+Alguns têm cobertura parcial. A contagem inclui fluxos que funcionaram
+nos cenários testados. Permanecem pendentes correções e revalidações.
 
 O [diagnóstico inicial oficial](diagnostico-inicial.md) registra UX-01 a UX-12
 na base do PR #94. A revisão documental com a rota-design v2 acrescentou quatro
@@ -30,17 +30,16 @@ de aceite permanecem no diagnóstico.
 | P2 | [UX-09](evidencias/p2.md#ux-09) | Títulos e rota truncados. | Distinguir nomes com prefixos iguais antes da escolha. |
 | P2 | [UX-12](evidencias/p2.md#ux-12) | Filtro simples funcionou. A página excedeu 781 px em Transportes e Orçamento. | Combinar filtros e separar rolagem da tabela e da página. |
 | P2 | [NOVO-RD-03](evidencias/p2.md#novo-rd-03) | Inventário com 1.946 observações de controles. | Comparar ações equivalentes por função e estado. |
-| P3 prevista | [NOVO-RD-04](#novo-rd-04) | Cores literais e variáveis coexistem. Contraste pendente. | Medir os estados renderizados nos dois temas. |
+| P3 | [NOVO-RD-04](evidencias/novo-rd-04.md) | Contraste insuficiente em quatro usos de texto e no contorno de foco no tema claro. | Repetir foco com seleção, verificar a barra escura e completar os estados de alerta. |
 
 ## NOVO-RD-04
 
-A [referência de cores](../../.agents/skills/rota-design/references/cores.md)
-orienta uma futura medição vinculada a [AC-TEMA-01, AC-TEMA-02 e AC-LAYOUT-01](../criteria/interface.md).
-Comparar texto, ícones, foco, seleção, sucesso e erro em temas claro e escuro.
-Registrar o par de cores, o fundo efetivo, transparência, tamanho, peso,
-razão de contraste e exceção aplicável. Uma cor literal ou uma captura isolada
-não comprova conformidade nem falha. A revisão documental apenas interpreta
-evidências disponíveis.
+O [PR #96](https://github.com/gesse-carlos/travel-planner/pull/96) registrou
+15 itens investigados. A [medição de contraste](evidencias/novo-rd-04.md)
+completou a P3 com 50 capturas nos temas claro e escuro. A cobertura é
+parcial e há falhas confirmadas. A [P3 local](evidencias/p3-local.md) foi
+um experimento separado sobre UX-04, UX-09, UX-11 e UX-12. Seus resultados
+continuam restritos àquela cópia.
 
 ## Como comparar revisões
 
