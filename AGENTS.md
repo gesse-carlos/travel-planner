@@ -4,6 +4,23 @@ O Rota é um planejador de viagens em português brasileiro. Usa React 18, Vite 
 CSS, History API e Supabase opcional. Sem conta, os dados ficam no navegador.
 Os dados iniciais são demonstrativos.
 
+## Ciclo de implementação de UI/UX
+
+Escolha o ciclo pelo pedido. Para unidades `UI-01` a `UI-05`, siga o
+[plano de UI/UX](docs/ui-ux/roadmap.md), o [progresso](docs/ui-ux/progress.md),
+a [política de execução](docs/ui-ux/execution-policy.md) e a
+[política de modelo](docs/ui-ux/model-policy.md). As fichas ficam em
+[`docs/ui-ux/tasks/`](docs/ui-ux/tasks/). Por exemplo, a [UI-02](docs/ui-ux/tasks/UI-02.md)
+abrange calendário, navegação, abas e preservação do checklist. Os IDs
+`UX-*` e `NOVO-RD-*` identificam evidências. A manutenção usa `COR-*`,
+`MAN-*` e `GOV-*` e conserva o próprio plano.
+
+Cada unidade requer autorização explícita em uma conversa de execução.
+Ao entregar o PR e ao confirmar o merge, siga o [encerramento de UI/UX](docs/ui-ux/execution-policy.md#encerramento)
+sem esperar pedido. Informe a unidade de destino, condições, modelo e
+raciocínio. Entregue o prompt completo para uma nova conversa, com a
+obrigação de repetir o encerramento. Pare sem iniciar a unidade seguinte.
+
 ## Ciclo de manutenção pós-refatoração — uma execução por conversa
 
 O plano ativo, quando este ciclo estiver em execução, é
@@ -69,7 +86,9 @@ sem necessidade demonstrada.
 
 ## Como retomar uma tarefa
 
-1. Atualize `origin/main`. Para o ciclo de manutenção, leia
+1. Atualize `origin/main`. Para `UI-*`, siga o [ciclo de UI/UX](#ciclo-de-implementação-de-uiux)
+   e leia apenas a ficha de destino e as evidências pertinentes.
+   Para o ciclo de manutenção, leia
    `docs/maintenance/audit.md`, `roadmap.md`, `progress.md` e somente a ficha
    relevante em `docs/maintenance/tasks/`. Para o ciclo histórico, leia o
    [progresso](docs/refactoring/progress.md), o [roadmap](docs/refactoring/roadmap.md)
@@ -112,8 +131,9 @@ npm ci
 npm run dev
 ```
 
-Siga a [ordem de validação da manutenção](docs/maintenance/execution-policy.md#ordem-obrigatória)
-em cada PR do ciclo, inclusive nas correções. Para a refatoração histórica,
+Siga a [ordem de validação de UI/UX](docs/ui-ux/execution-policy.md#ordem-de-validação)
+ou a [ordem de validação da manutenção](docs/maintenance/execution-policy.md#ordem-obrigatória)
+conforme o ciclo, inclusive nas correções. Para a refatoração histórica,
 consulte a [validação daquele ciclo](docs/refactoring/execution-policy.md#validação).
 
 1. Para mudanças funcionais, confira todas as áreas em `criteria-scope`.

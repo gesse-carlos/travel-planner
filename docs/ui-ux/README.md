@@ -1,5 +1,10 @@
 # Memória das auditorias de UI/UX do Rota
 
+Para acompanhar a implementação, consulte o [plano e as cinco fichas](roadmap.md),
+o [progresso](progress.md), a [política de execução](execution-policy.md)
+e as [recomendações de modelo](model-policy.md). A matriz abaixo preserva
+os resultados das investigações na base da coleta.
+
 **Rodada de investigação encerrada com 16 de 16 itens examinados.**
 Alguns têm cobertura parcial. A contagem inclui fluxos que funcionaram
 nos cenários testados. Permanecem pendentes correções e revalidações.
