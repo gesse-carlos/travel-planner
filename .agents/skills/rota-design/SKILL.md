@@ -16,6 +16,12 @@ Comece pela tarefa de uma pessoa em viagem com uma mão livre e atenção limita
 
 ## Como começar
 
+Localize a tarefa ou o ID na [memória das auditorias](../../../docs/ui-ux/README.md).
+Leia apenas o registro relacionado. Compare a revisão, o tema, a largura e o
+método de coleta com o cenário atual. Diferencie simulação, teste em aparelho
+e experimento local. Se faltar prova de integração ou de reprodução, explicite
+essa lacuna. Os IDs `NOVO-RD-01` a `NOVO-RD-04` continuam provisórios.
+
 1. Para **uma tela**, delimite o fluxo e escolha a jornada mais próxima no [guia de celular](references/celular.md). Leia somente as referências pertinentes. Para uma solicitação ampla, organize a revisão pelas tarefas de maior risco.
 2. Para **revisão complementar**, parta do [diagnóstico inicial oficial](../../../docs/ui-ux/diagnostico-inicial.md). Registre a versão disponível e as diferenças relevantes. Preserve os IDs UX-01 a UX-12 e sinalize o que ainda requer observação.
 3. Para **auditoria documental completa**, use o [inventário e a planilha de 17 critérios](references/metodologia-auditoria.md). Inclua ausências de evidência. Não refaça a auditoria de arquitetura.
