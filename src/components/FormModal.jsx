@@ -3,7 +3,7 @@ import Dialog, { DialogActions, DialogError } from '../shared/ui/Dialog.jsx';
 import Field from './Field.jsx';
 import IconPicker, { tripIcons } from './IconPicker.jsx';
 import { getCountryCode } from '../data/countries.js';
-import { currency } from '../lib/format.js';
+import { addDays, currency } from '../lib/format.js';
 import { TRIP_ICON_MAX_SIZE } from '../lib/tripIcon.js';
 import { getRoutePoints } from '../features/transport/domain/movementRules.js';
 import { getGoogleMapsUrl, importGoogleMapsRoute } from '../features/transport/import/googleMapsRoute.js';
@@ -131,7 +131,7 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
     }
   };
   return <Dialog titleId="modal-title" title={modal.title} eyebrow={modal.eyebrow || undefined} hidden={hidden} busy={saving} onClose={onClose}>
-      {(modal.kind === 'stop' || modal.kind === 'newStop') && <p className="stop-date-help">Destinos incluem as datas inicial e final. O check-out é opcional, não conta como dia alocado e, se vazio, considera o dia seguinte ao fim. Voos e transportes só têm partida e chegada (ex.: 26→27) e não consomem dias da viagem. Bate-volta acontece dentro dos dias de outra etapa (escolha-a no seletor), com ida e retorno na mesma data e sem pernoite; não consome dias da distribuição da viagem. Ao mudar dias, a data final e as etapas consecutivas seguintes são ajustadas.</p>}
+      {(modal.kind === 'stop' || modal.kind === 'newStop') && <p className="stop-date-help">Destinos usam Check-in e Check-out. As diárias são calculadas pela diferença entre as datas: a noite do check-out fica disponível para a próxima etapa. Voos e transportes só têm partida e chegada e não consomem noites da viagem. Bate-volta acontece dentro de uma etapa escolhida, com ida e retorno na mesma data e sem pernoite. Viagens antigas sem check-out continuam preservadas até uma edição explícita.</p>}
       {modal.kind === 'budget' && budgetSharedTrip && budgetMemberStatus === 'loading' && <p className="stop-date-help" role="status">Carregando os participantes da viagem. A opção Compartilhado continua disponível.</p>}
       {modal.kind === 'budget' && budgetSharedTrip && budgetMemberStatus === 'error' && <div className="stop-date-help" role="alert">
         <p>{budgetMemberError || 'Não foi possível verificar os participantes da viagem.'} A opção Compartilhado continua disponível.</p>
@@ -161,7 +161,7 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
       <form onSubmit={submit}>
         <div className="form-grid">{modal.fields
           .filter((field) => !field.visible || field.visible(values))
-          .filter((field) => !['stop', 'newStop'].includes(modal.kind) || field.name !== 'checkOut' || values.type === 'destination' || !values.type)
+          .filter((field) => !['stop', 'newStop'].includes(modal.kind) || field.name !== 'checkOut')
           .map((field) => {
             if (modal.kind === 'localMovement' && ['from', 'to'].includes(field.name)) {
               const points = getRoutePoints(values);
@@ -181,11 +181,41 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
               resolvedField = { ...resolvedField, options };
             } else if (useCanonicalLocations && field.name === 'city') {
               const code = getCountryCode(values.country);
-              resolvedField = { ...resolvedField, options: (locations.cities[code] || []).map((city) => ({ value: city, label: city })) };
+              resolvedField = {
+                ...resolvedField,
+                type: 'location-search',
+                cities: locations.cities[code] || [],
+                usedCities: [...new Set([...(modal.usedCities?.[code] || []), values.city].filter(Boolean))],
+              };
             }
             if (modal.kind === 'budget' && field.name === 'travelerSelection') {
               resolvedField = { ...resolvedField, options: budgetTravelerOptions };
             }
+            if (['stop', 'newStop'].includes(modal.kind) && field.name === 'startDate') {
+              resolvedField = {
+                ...resolvedField,
+                label: (!values.type || values.type === 'destination') ? 'Check-in' : values.type === 'day-trip' ? 'Data do bate-volta' : 'Data inicial / partida',
+              };
+            }
+            if (['stop', 'newStop'].includes(modal.kind) && field.name === 'endDate' && (!values.type || values.type === 'destination')) {
+              const checkout = values.checkOut || (values.endDate ? addDays(values.endDate, 1) : '');
+              return <Field key="checkOut" field={{ ...resolvedField, name: 'checkOut', label: 'Check-out', type: 'date', required: true }} value={checkout} error={fieldErrors.checkOut} onChange={(name, value) => {
+                setValues((current) => ({ ...current, checkOut: value, endDate: value ? addDays(value, -1) : '' }));
+                setFieldErrors((errors) => {
+                  if (!errors[name]) return errors;
+                  const next = { ...errors };
+                  delete next[name];
+                  return next;
+                });
+              }} />;
+            }
+            const isLegacyDestinationEdit = modal.kind === 'stop'
+              && Boolean(modal.item)
+              && !modal.item.checkOut
+              && (!modal.item.type || modal.item.type === 'destination')
+              && (!values.type || values.type === 'destination');
+            if (['stop', 'newStop'].includes(modal.kind) && field.name === 'days'
+              && (!isLegacyDestinationEdit || values.type === 'day-trip' || values.type === 'flight')) return null;
             if (modal.kind === 'localMovement' && ['country', 'city'].includes(field.name)) {
               const name = field.name;
               const options = [...resolvedField.options, { value: '__custom__', label: name === 'country' ? 'Outro país...' : 'Outra cidade...' }];
