@@ -113,6 +113,7 @@ export function AppLayout({ children, overlays, printDocument, sidebarProps, top
     : null;
   const hasResponsiveMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function';
   const [isMobile, setIsMobile] = useState(() => getMobileMediaQuery()?.matches ?? false);
+  const isMobileRef = useRef(isMobile);
   const sidebarRef = useRef(null);
   const menuToggleRef = useRef(null);
 
@@ -120,10 +121,22 @@ export function AppLayout({ children, overlays, printDocument, sidebarProps, top
     const mediaQuery = getMobileMediaQuery();
     if (!mediaQuery) return undefined;
     const handleMediaChange = (event) => {
+      const wasMobile = isMobileRef.current;
+      isMobileRef.current = event.matches;
       setIsMobile(event.matches);
-      if (!event.matches) setMobileNav(false);
+      if (!event.matches) {
+        setMobileNav(false);
+        return;
+      }
+      if (!wasMobile) {
+        setMobileNav(false);
+        window.requestAnimationFrame(() => {
+          if (sidebarRef.current?.contains(document.activeElement)) menuToggleRef.current?.focus();
+        });
+      }
     };
     setIsMobile(mediaQuery.matches);
+    isMobileRef.current = mediaQuery.matches;
     mediaQuery.addEventListener?.('change', handleMediaChange);
     return () => mediaQuery.removeEventListener?.('change', handleMediaChange);
   }, [setMobileNav]);

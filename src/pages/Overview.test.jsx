@@ -35,4 +35,14 @@ describe('overview header styles', () => {
       styleElement.remove();
     }
   });
+
+  it('AC-LAYOUT-01 AC-NAV-05 / UX-09 UX-10: exibe nomes longos por quebra acessível sem depender de reticências ou hover', () => {
+    expect(stylesheet).toContain('.breadcrumb-trip { min-width: 0;');
+    expect(stylesheet).toContain('.record-title h3 { margin: 0;');
+    expect(stylesheet).toContain('overflow-wrap: anywhere;');
+    expect(stylesheet).not.toContain('.record-title h3 { overflow: hidden;');
+    expect(stylesheet).not.toContain('.trip-switcher strong { display: block; overflow: hidden;');
+    expect(stylesheet).not.toContain('.trip-history-trigger { min-height: 44px; max-width: 180px; padding: 0 4px; overflow: hidden;');
+    expect(stylesheet).not.toContain('.managed-trip-info strong { overflow: hidden;');
+  });
 });
