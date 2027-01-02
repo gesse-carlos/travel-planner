@@ -12,7 +12,7 @@ no GitHub. O CI e as verificações em dispositivos reais têm alcances diferent
 | [UI-02](tasks/UI-02.md) | Integrada com pendências de validação | [PR #100](https://github.com/gesse-carlos/travel-planner/pull/100) · calendário, navegação, abas e checklist |
 | [UI-03](tasks/UI-03.md) | Integrada | [PR #101](https://github.com/gesse-carlos/travel-planner/pull/101) · merge `d36e129` · quality-gate após merge aprovado |
 | [UI-04](tasks/UI-04.md) | Integrada com pendências de validação | [PR #102](https://github.com/gesse-carlos/travel-planner/pull/102) · merge `e752225` · CI do head e da base integrada aprovado |
-| [UI-05](tasks/UI-05.md) | Implementação local concluída; PR não publicado | Corrigir contraste, foco com seleção e distinção do progresso; aguardar autorização explícita para publicar. |
+| [UI-05](tasks/UI-05.md) | PR aberto; aguarda revisão/merge | [PR #103](https://github.com/gesse-carlos/travel-planner/pull/103) · contraste, foco, seleção e progresso; CI pendente no SHA final |
 
 ## UI-04 integrada
 
@@ -47,11 +47,12 @@ mergeado contra `main`: head final `f467ab4`, merge integrado `e752225`. O CI
 passou no head ([run #224](https://github.com/gesse-carlos/travel-planner/actions/runs/53225749952))
 e na base integrada ([run #225](https://github.com/gesse-carlos/travel-planner/actions/runs/53226508588)).
 
-## UI-05 — execução local
+## UI-05 — PR #103 aberto
 
 Base de trabalho: `origin/main` em `e752225c3f88aebb2401a2c490349db52c50f6ee`,
 merge da UI-04 confirmado no GitHub. Não havia PR UI aberta concorrente na
-verificação inicial. Esta execução altera somente a apresentação da UI-05:
+verificação inicial. O [PR #103](https://github.com/gesse-carlos/travel-planner/pull/103)
+foi publicado contra `main` e altera somente a apresentação da UI-05:
 texto de estados, foco, seleção e progresso; não promove `NOVO-RD-04` a ID
 oficial.
 
