@@ -2,7 +2,7 @@
 
 [Plano e fichas](roadmap.md) · [Política de execução](execution-policy.md) · [Memória das auditorias](README.md)
 
-**Duas das cinco unidades foram integradas.** A [rodada de investigações](https://github.com/gesse-carlos/travel-planner/pull/97)
+**Três das cinco unidades foram integradas.** A [rodada de investigações](https://github.com/gesse-carlos/travel-planner/pull/97)
 examinou 16 itens, alguns parcialmente. A contagem abaixo acompanha entregas
 no GitHub. O CI e as verificações em dispositivos reais têm alcances diferentes.
 
@@ -10,16 +10,44 @@ no GitHub. O CI e as verificações em dispositivos reais têm alcances diferent
 | --- | --- | --- |
 | [UI-01](tasks/UI-01.md) | Integrada com pendências de validação | [PR #98](https://github.com/gesse-carlos/travel-planner/pull/98) · salvamento e erros recuperáveis |
 | [UI-02](tasks/UI-02.md) | Integrada com pendências de validação | [PR #100](https://github.com/gesse-carlos/travel-planner/pull/100) · calendário, navegação, abas e checklist |
-| [UI-03](tasks/UI-03.md) | PR aberto; aguarda revisão/merge | [PR #101](https://github.com/gesse-carlos/travel-planner/pull/101) · branch `ui-03-alvos-formularios-foco` |
-| [UI-04](tasks/UI-04.md) | Planejada | Repetir o cenário de nomes longos e a transição 780 → 781 → 780 px. |
+| [UI-03](tasks/UI-03.md) | Integrada | [PR #101](https://github.com/gesse-carlos/travel-planner/pull/101) · merge `d36e129` · quality-gate após merge aprovado |
+| [UI-04](tasks/UI-04.md) | Implementada na branch; PR não publicado | nomes longos, filtros de Transportes e foco na transição 780 → 781 → 780 px; falta autorização explícita para publicar |
 | [UI-05](tasks/UI-05.md) | Condicionada a novas medições | Conferir contraste, foco com seleção e equivalência da legenda de progresso. |
 
-## UI-03 em execução
+## UI-04 em execução
 
-Base de trabalho: `origin/main` em `efe1215` (merge humano do PR #100), com
+Base de trabalho: `origin/main` em `d36e129` (merge humano do PR #101), com
 paridade confirmada antes da edição. Não havia branch, PR aberto ou commit
-parcial concorrente da UI-03 no GitHub. O escopo desta execução é somente
-UX-05, UX-06, UX-07, NOVO-RD-01 e NOVO-RD-03; os candidatos NOVO-RD continuam
+parcial concorrente da UI-04 no GitHub. O escopo desta execução é somente
+UX-09, UX-10, UX-11 e UX-12, preservando os critérios e unidades anteriores;
+nenhum candidato NOVO-RD foi promovido.
+
+Foram ajustados os nomes longos em cabeçalho, seletor de viagem, breadcrumb,
+listas, histórico e gerenciamento de viagens para quebra legível sem depender
+de hover; a tabela de orçamento continua com rolagem regional; filtros de
+Transportes podem ser combinados, removidos individualmente ou limpos; e a
+transição móvel 780 → 781 → 780 fecha/restaura o estado inerte e devolve o foco
+ao acionador. URLs, histórico, temas, impressão/PDF, rascunhos, dados locais,
+conta, compartilhamento, JSONB, RPC, RLS e Realtime não foram alterados.
+Critérios, escopos e matrizes afetados foram atualizados, e os testes novos ou
+modificados incluem os IDs correspondentes.
+
+Validação automatizada: testes direcionados da UI-04 (4 arquivos, 8 testes),
+suíte completa (51 arquivos, 314 testes), build Vite (157 módulos), `git diff
+--check` e `npm run check:criteria -- origin/main` passaram. A medição
+observada no navegador local foi `innerWidth=1180`, `visualViewport.width=1165`,
+`documentElement.clientWidth=1165`, `scrollWidth=1165`, sem overflow global,
+nos temas claro e escuro. A transição de tema e o contrato de foco foram
+cobertos separadamente; a verificação visual exata em 320, 390, 780, 781 e
+1280 px, impressão/PDF, emulação dedicada, aparelho físico, teclado virtual e
+tecnologia assistiva real permanecem pendentes e não serão inferidos a partir
+da janela de 1180 px ou de testes DOM.
+
+## UI-03 integrada
+
+Base de trabalho: `origin/main` em `d36e129` (merge humano do PR #101), com
+paridade confirmada no início da UI-04. O escopo da UI-03 foi somente UX-05,
+UX-06, UX-07, NOVO-RD-01 e NOVO-RD-03; os candidatos NOVO-RD continuam
 provisórios e não foram promovidos a IDs oficiais.
 
 Foram ajustados alvos compactos, formulários móveis, rolagem até erro/último
@@ -37,13 +65,12 @@ com o diálogo de edição (`input` de 42 px e 12 px nesta largura), retorno de
 foco por Escape e alternância funcional para o tema escuro.
 
 O [PR #101](https://github.com/gesse-carlos/travel-planner/pull/101) foi
-publicado contra `main`; o quality-gate e o deploy de preview devem ser
-acompanhados no SHA final do PR. Pendências de evidência: as larguras efetivas exatas de 320, 390 e 1280 px,
-emulação dedicada, visualização de impressão/PDF, aparelho físico, teclado
-virtual e tecnologia assistiva real não foram validadas nesta execução e
-precisam ser conferidas separadamente. A inspeção de navegador em 1180 px e
-os testes de DOM não substituem essas verificações. O check de critérios e a
-conferência da base foram aprovados antes da publicação.
+integrado em `main` no merge `d36e129`; o quality-gate da cabeça e da base
+integrada passou. Pendências de evidência: as larguras efetivas exatas de
+320, 390 e 1280 px, emulação dedicada, visualização de impressão/PDF, aparelho
+físico, teclado virtual e tecnologia assistiva real não foram validadas na
+execução da UI-03 e precisam ser conferidas separadamente. A inspeção de
+navegador em 1180 px e os testes de DOM não substituem essas verificações.
 
 ## UI-02 integrada
 

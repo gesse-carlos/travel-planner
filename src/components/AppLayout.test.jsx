@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AppLayout } from './AppLayout.jsx';
 
@@ -84,4 +84,23 @@ it('AC-NAV-02 AC-LAYOUT-01: controla foco, Escape e mudança entre larguras do m
   act(() => change(true));
   expect(sidebar.getAttribute('aria-hidden')).toBe('true');
   expect(sidebar.getAttribute('inert')).toBe('');
+});
+
+it('AC-NAV-02 AC-NAV-05 AC-LAYOUT-01 / UX-09 UX-10 UX-11: mantém o foco válido ao reentrar no móvel após a transição 780 → 781 → 780 px', async () => {
+  const { media, change } = mobileMediaQuery();
+  vi.stubGlobal('matchMedia', vi.fn(() => media));
+  render(<Harness media={media} />);
+
+  const toggle = screen.getByRole('button', { name: 'Abrir navegação' });
+  await userEvent.setup().click(toggle);
+  const navLink = screen.getByRole('button', { name: 'Visão geral' });
+  expect(document.activeElement).toBe(navLink);
+
+  act(() => change(false));
+  expect(document.getElementById('mobile-navigation').getAttribute('aria-hidden')).toBeNull();
+  expect(document.activeElement).toBe(navLink);
+
+  act(() => change(true));
+  await waitFor(() => expect(document.activeElement).toBe(toggle));
+  expect(document.getElementById('mobile-navigation').getAttribute('inert')).toBe('');
 });

@@ -12,8 +12,8 @@ const state = {
   stays: [],
 };
 
-const renderTransport = () => render(<Transport
-  state={state}
+const renderTransport = (providedState = state) => render(<Transport
+  state={providedState}
   openForm={vi.fn()}
   removeItem={vi.fn()}
   preferMovement={vi.fn()}
@@ -64,4 +64,31 @@ it('AC-TRANSPORTE-03 NOVO-RD-02: ativa a aba correta por clique e mantém uma en
   await user.click(between);
   expect(screen.getByRole('heading', { name: 'Transportes e rotas' })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Trajetos locais' })).toBeNull();
+});
+
+it('AC-TRANSPORTE-03 / UX-12: combina filtros, remove um filtro sem perder o outro e limpa a seleção', async () => {
+  const user = userEvent.setup();
+  const filteredState = {
+    ...state,
+    transports: [
+      { ...state.transports[0], id: 'flight-france', name: 'Voo Londres Paris', country: 'França', city: 'Paris', status: 'Confirmado' },
+      { ...state.transports[0], id: 'flight-italy', name: 'Voo Paris Roma', country: 'Itália', city: 'Roma', status: 'A confirmar' },
+    ],
+  };
+  renderTransport(filteredState);
+
+  expect(screen.getByRole('heading', { name: 'Voo Londres Paris' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Voo Paris Roma' })).toBeTruthy();
+  await user.selectOptions(screen.getByLabelText('País'), 'França');
+  await user.selectOptions(screen.getByLabelText('Status'), 'Confirmado');
+  expect(screen.getByRole('heading', { name: 'Voo Londres Paris' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Voo Paris Roma' })).toBeNull();
+
+  await user.selectOptions(screen.getByLabelText('País'), '');
+  expect(screen.getByRole('heading', { name: 'Voo Londres Paris' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Voo Paris Roma' })).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+  expect(screen.getByRole('heading', { name: 'Voo Londres Paris' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Voo Paris Roma' })).toBeTruthy();
 });
