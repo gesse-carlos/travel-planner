@@ -76,13 +76,49 @@ describe('tema da interface', () => {
     expect(css).toMatch(/@media screen\s*\{\s*:root\[data-theme="dark"\]\s*\{\s*color-scheme:\s*dark;/);
 
     const value = (name) => css.match(new RegExp(`--${name}:\\s*#([\\da-f]{6});`, 'i'))[1];
-    const luminance = (hex) => [0, 2, 4].map((offset) => {
-      const channel = parseInt(hex.slice(offset, offset + 2), 16) / 255;
-      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-    }).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+    const luminance = (value) => {
+      const hex = value.replace('#', '');
+      return [0, 2, 4].map((offset) => {
+        const channel = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      }).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+    };
     const raised = luminance(value('dark-raised'));
     for (const name of ['dark-text', 'dark-muted', 'dark-danger']) {
       expect((luminance(value(name)) + 0.05) / (raised + 0.05)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it('AC-TEMA-01 AC-TEMA-02 AC-LAYOUT-01 / NOVO-RD-04: mantém texto, foco, seleção e progresso distinguíveis nos dois temas', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/assets/styles.css'), 'utf8');
+    const luminance = (value) => {
+      const hex = value.replace('#', '');
+      return [0, 2, 4].map((offset) => {
+        const channel = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      }).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+    };
+    const contrast = (foreground, background) => {
+      const first = luminance(foreground);
+      const second = luminance(background);
+      return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+    };
+
+    expect(css).toContain('light-dark(#68766c, var(--dark-muted))');
+    expect(css).toContain('light-dark(#6b786e, var(--dark-muted))');
+    expect(css).toContain('light-dark(#5f6e63, var(--dark-muted))');
+    expect(css).toContain('light-dark(#5b6b60, var(--dark-muted))');
+    expect(css).toContain('outline: 3px solid light-dark(#8a4d1e, #f2c56d)');
+    expect(css).toContain('background: light-dark(#568060, #d8f2d4)');
+    expect(css).toContain('border-color: light-dark(#9ab19a, #b7d2c1)');
+
+    expect(contrast('#68766c', '#fffefa')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#6b786e', '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#5f6e63', '#f9f8f4')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#5b6b60', '#f0f3ec')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#8a4d1e', '#e8eee5')).toBeGreaterThanOrEqual(3);
+    expect(contrast('#f2c56d', '#53627a')).toBeGreaterThanOrEqual(3);
+    expect(contrast('#568060', '#edf0e9')).toBeGreaterThanOrEqual(3);
+    expect(contrast('#d8f2d4', '#53627a')).toBeGreaterThanOrEqual(3);
   });
 });
