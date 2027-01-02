@@ -76,10 +76,9 @@ Informe PR, SHA final, CI com link, arquivos, validações e pendências.
 Após o merge, diferencie o SHA integrado do último commit da branch e
 verifique o CI da `main`. Atualize a orientação mesmo sem novo pedido.
 
-1. Cruze o [progresso](progress.md), a ordem do [plano](roadmap.md) e a
-   ficha de destino. Na preparação deste ciclo, UI-01 já foi integrada no
-   PR #98. A próxima unidade é UI-02, com o escopo completo de sua ficha.
-   Nas retomadas, prevalecem os merges e as evidências atuais.
+1. Cruze o [progresso](progress.md) e a ordem do [plano](roadmap.md) com
+   os merges e as evidências atuais. Se o plano terminou, siga o passo 4.
+   Caso contrário, consulte a ficha da próxima unidade.
 2. Enquanto o PR aguarda merge, condicione o próximo início ao merge e à
    aprovação do CI. Se existir trabalho da próxima unidade, oriente a retomada.
    Se faltar uma condição além do merge pendente, explique o bloqueio e

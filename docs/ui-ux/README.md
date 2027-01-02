@@ -1,13 +1,13 @@
 # Memória das auditorias de UI/UX do Rota
 
-Para acompanhar a implementação, consulte o [plano e as cinco fichas](roadmap.md),
-o [progresso](progress.md), a [política de execução](execution-policy.md)
-e as [recomendações de modelo](model-policy.md). A matriz abaixo preserva
-os resultados das investigações na base da coleta.
+**Implementação encerrada com 5 de 5 unidades integradas.** Consulte os
+[merges e resultados do CI](progress.md) e as [validações pendentes](progress.md#validações-pendentes).
+O [plano e as cinco fichas](roadmap.md), a [política de execução](execution-policy.md)
+e as [recomendações de modelo](model-policy.md) registram o escopo do ciclo.
 
 **Rodada de investigação encerrada com 16 de 16 itens examinados.**
-Alguns têm cobertura parcial. A contagem inclui fluxos que funcionaram
-nos cenários testados. Permanecem pendentes correções e revalidações.
+Alguns tiveram cobertura parcial. A matriz abaixo preserva as observações
+anteriores à implementação, inclusive os fluxos que já funcionavam.
 
 O [diagnóstico inicial oficial](diagnostico-inicial.md) registra UX-01 a UX-12
 na base do PR #94. A revisão documental com a rota-design v2 acrescentou quatro
