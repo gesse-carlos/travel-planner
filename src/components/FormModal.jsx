@@ -68,7 +68,13 @@ function FormModal({ modal, onClose, onSave, hidden = false, canUploadTripIcon =
   };
   const focusField = (name) => {
     if (!name) return;
-    window.setTimeout(() => document.getElementById(name)?.focus(), 0);
+    window.setTimeout(() => {
+      const activeDialog = [...document.querySelectorAll('[role="dialog"]')]
+        .reverse()
+        .find((dialog) => !dialog.closest('[aria-hidden="true"]'));
+      const field = document.getElementById(name);
+      if (field && (!activeDialog || activeDialog.contains(field))) field.focus();
+    }, 0);
   };
   useEffect(() => {
     if (modal.kind !== 'localMovement' || !values.mapsUrl || values.mapsUrl === initialMapsUrl.current) {

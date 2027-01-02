@@ -10,6 +10,13 @@ export default function TripChangeHistory({ supabase, tripId, version, profileRe
   const [hasMore, setHasMore] = useState(false);
   const requestRef = useRef(0);
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const popoverRef = useRef(null);
+
+  const close = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
 
   const load = async (offset = 0) => {
     const request = ++requestRef.current;
@@ -35,7 +42,13 @@ export default function TripChangeHistory({ supabase, tripId, version, profileRe
   useEffect(() => {
     if (!open) return undefined;
     const dismiss = (event) => {
-      if (event.key === 'Escape' || (event.type === 'pointerdown' && !containerRef.current?.contains(event.target))) setOpen(false);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+      } else if (event.type === 'pointerdown' && !containerRef.current?.contains(event.target)) {
+        event.preventDefault();
+        close();
+      }
     };
     document.addEventListener('keydown', dismiss);
     document.addEventListener('pointerdown', dismiss);
@@ -45,11 +58,17 @@ export default function TripChangeHistory({ supabase, tripId, version, profileRe
     };
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const frame = window.requestAnimationFrame(() => popoverRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
+
   return <div className="trip-history" ref={containerRef}>
-    <button className="trip-history-trigger" type="button" aria-expanded={open} aria-controls="trip-change-history" onClick={() => setOpen(!open)}>
+    <button ref={triggerRef} className="trip-history-trigger" type="button" aria-expanded={open} aria-controls="trip-change-history" onClick={() => (open ? close() : setOpen(true))}>
       {!error && entries.length ? `${entries[0].author_name || 'Usuário sem nome'} · última alteração` : 'Histórico de alterações'}
     </button>
-    {open && <section id="trip-change-history" className="trip-history-popover" aria-label="Histórico de alterações">
+    {open && <section ref={popoverRef} id="trip-change-history" className="trip-history-popover" aria-label="Histórico de alterações" tabIndex="-1">
       <strong>Histórico de alterações</strong>
       {error && <p role="alert">{error} <button type="button" onClick={() => load()}>Tentar novamente</button></p>}
       {!loading && !error && !entries.length && <p>Ainda não há alterações registradas.</p>}

@@ -30,6 +30,18 @@ describe('histórico de alterações', () => {
     expect(screen.queryByRole('region', { name: 'Histórico de alterações' })).toBeNull();
   });
 
+  it('AC-HIST-01 / UX-07: devolve o foco ao acionador ao dispensar o painel fora dele', async () => {
+    const user = userEvent.setup();
+    const supabase = clientWithPages({ 0: { data: [{ version: 1, author_name: 'Marina', changed_at: '2027-01-02T12:00:00Z', changes: ['Hospedagens'] }], error: null } });
+    render(<TripChangeHistory supabase={supabase} tripId="trip-a" version={1} />);
+    const trigger = await screen.findByRole('button', { name: 'Marina · última alteração' });
+    await user.click(trigger);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Histórico de alterações' })));
+    await user.click(document.body);
+    expect(screen.queryByRole('region', { name: 'Histórico de alterações' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('AC-NOME-01: atualiza o histórico após edição do perfil e preserva fallback para autor ausente', async () => {
     const user = userEvent.setup();
     const supabase = clientWithPages({ 0: { data: [{ version: 1, author_name: null, changed_at: '2027-01-01T12:00:00Z', changes: ['Transportes'] }], error: null } });

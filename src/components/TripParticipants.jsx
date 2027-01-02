@@ -8,15 +8,24 @@ export default function TripParticipants({ query, tripId, localTravelers }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
   const triggerRef = useRef(null);
+  const popoverRef = useRef(null);
   const popoverId = React.useId();
+
+  const close = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
 
   useEffect(() => {
     if (!open) return undefined;
     const dismiss = (event) => {
       if (event.key === 'Escape') {
-        setOpen(false);
-        triggerRef.current?.focus();
-      } else if (event.type === 'pointerdown' && !containerRef.current?.contains(event.target)) setOpen(false);
+        event.preventDefault();
+        close();
+      } else if (event.type === 'pointerdown' && !containerRef.current?.contains(event.target)) {
+        event.preventDefault();
+        close();
+      }
     };
     document.addEventListener('keydown', dismiss);
     document.addEventListener('pointerdown', dismiss);
@@ -26,6 +35,12 @@ export default function TripParticipants({ query, tripId, localTravelers }) {
     };
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const frame = window.requestAnimationFrame(() => popoverRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
+
   const list = tripId ? participants : localTravelers.map((name, index) => ({ user_id: index, display_name: name }));
   const label = loading && tripId ? 'Carregando viajantes...' : error && tripId ? 'Viajantes indisponíveis' : `${list.length} ${list.length === 1 ? 'viajante' : 'viajantes'}`;
   return <div className="trip-participants" ref={containerRef}>
@@ -33,7 +48,7 @@ export default function TripParticipants({ query, tripId, localTravelers }) {
       setOpen(!open);
       if (!open && tripId && !loading) refresh();
     }}><Icon name="users" size={14} /> {label}</button>
-    {open && <section id={popoverId} className="trip-history-popover trip-participants-popover" aria-label="Viajantes da viagem">
+    {open && <section ref={popoverRef} id={popoverId} className="trip-history-popover trip-participants-popover" aria-label="Viajantes da viagem" tabIndex="-1">
       <strong>Viajantes da viagem</strong>
       {loading && tripId && <p role="status">Carregando viajantes...</p>}
       {error && tripId && <p role="alert">{error} <button type="button" onClick={refresh}>Tentar novamente</button></p>}
