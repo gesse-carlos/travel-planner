@@ -10,7 +10,7 @@ no GitHub. O CI e as verificações em dispositivos reais têm alcances diferent
 | --- | --- | --- |
 | [UI-01](tasks/UI-01.md) | Integrada com pendências de validação | [PR #98](https://github.com/gesse-carlos/travel-planner/pull/98) · salvamento e erros recuperáveis |
 | [UI-02](tasks/UI-02.md) | Integrada com pendências de validação | [PR #100](https://github.com/gesse-carlos/travel-planner/pull/100) · calendário, navegação, abas e checklist |
-| [UI-03](tasks/UI-03.md) | Implementada localmente; PR não publicado | Branch `ui-03-alvos-formularios-foco` · aguarda decisão explícita para publicar |
+| [UI-03](tasks/UI-03.md) | PR aberto; aguarda revisão/merge | [PR #101](https://github.com/gesse-carlos/travel-planner/pull/101) · branch `ui-03-alvos-formularios-foco` |
 | [UI-04](tasks/UI-04.md) | Planejada | Repetir o cenário de nomes longos e a transição 780 → 781 → 780 px. |
 | [UI-05](tasks/UI-05.md) | Condicionada a novas medições | Conferir contraste, foco com seleção e equivalência da legenda de progresso. |
 
@@ -36,12 +36,14 @@ completa (`npm test`: 50 arquivos, 310 testes), build Vite (157 módulos) e
 com o diálogo de edição (`input` de 42 px e 12 px nesta largura), retorno de
 foco por Escape e alternância funcional para o tema escuro.
 
-Pendências de evidência: as larguras efetivas exatas de 320, 390 e 1280 px,
+O [PR #101](https://github.com/gesse-carlos/travel-planner/pull/101) foi
+publicado contra `main`; o quality-gate e o deploy de preview devem ser
+acompanhados no SHA final do PR. Pendências de evidência: as larguras efetivas exatas de 320, 390 e 1280 px,
 emulação dedicada, visualização de impressão/PDF, aparelho físico, teclado
 virtual e tecnologia assistiva real não foram validadas nesta execução e
 precisam ser conferidas separadamente. A inspeção de navegador em 1180 px e
 os testes de DOM não substituem essas verificações. O check de critérios e a
-conferência final da base serão registrados após o commit.
+conferência da base foram aprovados antes da publicação.
 
 ## UI-02 integrada
 
