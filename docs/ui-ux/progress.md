@@ -12,7 +12,7 @@ no GitHub. O CI e as verificações em dispositivos reais têm alcances diferent
 | [UI-02](tasks/UI-02.md) | Integrada com pendências de validação | [PR #100](https://github.com/gesse-carlos/travel-planner/pull/100) · calendário, navegação, abas e checklist |
 | [UI-03](tasks/UI-03.md) | Integrada | [PR #101](https://github.com/gesse-carlos/travel-planner/pull/101) · merge `d36e129` · quality-gate após merge aprovado |
 | [UI-04](tasks/UI-04.md) | Integrada com pendências de validação | [PR #102](https://github.com/gesse-carlos/travel-planner/pull/102) · merge `e752225` · CI do head e da base integrada aprovado |
-| [UI-05](tasks/UI-05.md) | PR aberto; aguarda revisão/merge | [PR #103](https://github.com/gesse-carlos/travel-planner/pull/103) · contraste, foco, seleção e progresso; CI pendente no SHA final |
+| [UI-05](tasks/UI-05.md) | PR aberto; aguarda revisão/merge | [PR #103](https://github.com/gesse-carlos/travel-planner/pull/103) · head `cd72ab9` · quality-gate aprovado no run #227; aguarda revisão humana |
 
 ## UI-04 integrada
 
@@ -78,6 +78,11 @@ essas verificações de tecnologia assistiva permanecem pendentes e não foram
 inferidas de DOM, emulação ou Chromium headless. Estados de sucesso, erro e
 controle desabilitado foram preservados textualmente; o leitor de tela real
 para seleção, favorito, progresso e avisos ainda precisa ser conferido.
+
+O [quality-gate do PR #103](https://github.com/gesse-carlos/travel-planner/actions/runs/53229548649)
+passou no head `cd72ab9`, incluindo critérios, testes unitários, build,
+integração local isolada e testes de banco Supabase local. O PR permanece
+aberto para revisão humana; não houve merge.
 
 ## UI-03 integrada
 
