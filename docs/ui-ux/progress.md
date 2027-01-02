@@ -2,7 +2,7 @@
 
 [Plano e fichas](roadmap.md) · [Política de execução](execution-policy.md) · [Memória das auditorias](README.md)
 
-**Três das cinco unidades foram integradas.** A [rodada de investigações](https://github.com/gesse-carlos/travel-planner/pull/97)
+**Quatro das cinco unidades foram integradas.** A [rodada de investigações](https://github.com/gesse-carlos/travel-planner/pull/97)
 examinou 16 itens, alguns parcialmente. A contagem abaixo acompanha entregas
 no GitHub. O CI e as verificações em dispositivos reais têm alcances diferentes.
 
@@ -11,14 +11,13 @@ no GitHub. O CI e as verificações em dispositivos reais têm alcances diferent
 | [UI-01](tasks/UI-01.md) | Integrada com pendências de validação | [PR #98](https://github.com/gesse-carlos/travel-planner/pull/98) · salvamento e erros recuperáveis |
 | [UI-02](tasks/UI-02.md) | Integrada com pendências de validação | [PR #100](https://github.com/gesse-carlos/travel-planner/pull/100) · calendário, navegação, abas e checklist |
 | [UI-03](tasks/UI-03.md) | Integrada | [PR #101](https://github.com/gesse-carlos/travel-planner/pull/101) · merge `d36e129` · quality-gate após merge aprovado |
-| [UI-04](tasks/UI-04.md) | PR aberto; aguarda merge | [PR #102](https://github.com/gesse-carlos/travel-planner/pull/102) · quality-gate aprovado; pendem validações reais |
-| [UI-05](tasks/UI-05.md) | Condicionada a novas medições | Conferir contraste, foco com seleção e equivalência da legenda de progresso. |
+| [UI-04](tasks/UI-04.md) | Integrada com pendências de validação | [PR #102](https://github.com/gesse-carlos/travel-planner/pull/102) · merge `e752225` · CI do head e da base integrada aprovado |
+| [UI-05](tasks/UI-05.md) | PR aberto; aguarda revisão/merge | [PR #103](https://github.com/gesse-carlos/travel-planner/pull/103) · head `5bc2622` · quality-gate aprovado no run #228; aguarda revisão humana |
 
-## UI-04 — PR aberto
+## UI-04 integrada
 
 Base de trabalho: `origin/main` em `d36e129` (merge humano do PR #101), com
-paridade confirmada antes da edição. Não havia branch, PR aberto ou commit
-parcial concorrente da UI-04 no GitHub. O escopo desta execução é somente
+paridade confirmada antes da edição. O escopo desta execução foi somente
 UX-09, UX-10, UX-11 e UX-12, preservando os critérios e unidades anteriores;
 nenhum candidato NOVO-RD foi promovido.
 
@@ -44,10 +43,46 @@ tecnologia assistiva real permanecem pendentes e não serão inferidos a partir
 da janela de 1180 px ou de testes DOM.
 
 O [PR #102](https://github.com/gesse-carlos/travel-planner/pull/102) foi
-publicado contra `main`. O quality-gate do PR passou no
-[run #222](https://github.com/gesse-carlos/travel-planner/actions/runs/53224952602),
-incluindo critérios, testes, build e integração local isolada; o preview do
-Vercel está pronto. O PR permanece aberto e não foi mergeado.
+mergeado contra `main`: head final `f467ab4`, merge integrado `e752225`. O CI
+passou no head ([run #224](https://github.com/gesse-carlos/travel-planner/actions/runs/53225749952))
+e na base integrada ([run #225](https://github.com/gesse-carlos/travel-planner/actions/runs/53226508588)).
+
+## UI-05 — PR #103 aberto
+
+Base de trabalho: `origin/main` em `e752225c3f88aebb2401a2c490349db52c50f6ee`,
+merge da UI-04 confirmado no GitHub. Não havia PR UI aberta concorrente na
+verificação inicial. O [PR #103](https://github.com/gesse-carlos/travel-planner/pull/103)
+foi publicado contra `main` e altera somente a apresentação da UI-05:
+texto de estados, foco, seleção e progresso; não promove `NOVO-RD-04` a ID
+oficial.
+
+Na revisão renderizada com Chromium, em 390 e 1280 px, nos temas claro e
+escuro, foram corrigidos os quatro pares históricos de texto do tema claro e
+o foco passou a usar tons específicos por tema. As razões calculadas sem
+arredamento para aprovação foram: dia fora `#68766C`/`#FFFEFA` = 4,73:1;
+placeholder `#6B786E`/`#FFFFFF` = 4,63:1; salvamento `#5F6E63`/fundo composto
+`#F9F8F4` = 5,07:1; alerta informativo `#5B6B60`/`#F0F3EC` = 5,04:1; foco
+claro `#8A4D1E`/`#E8EEE5` = 5,63:1; foco escuro `#F2C56D`/`#53627A` =
+3,82:1; progresso claro `#568060`/`#EDF0E9` = 3,92:1; progresso escuro
+`#D8F2D4`/`#53627A` = 5,17:1. A seleção permaneceu nomeada por
+`aria-label`/`aria-pressed`; favoritos mantiveram nome de ação; a legenda
+passou de `0 de 6 concluídas` para `1 de 6 concluídas` junto com a largura da
+barra após a animação.
+
+Validação funcional: testes direcionados de `ThemeControl` (5 testes), suíte
+completa (51 arquivos, 315 testes), build Vite (157 módulos), `git diff
+--check` e `npm run check:criteria -- origin/main` passaram nesta execução,
+inclusive após o commit. A inspeção por navegador não substitui
+impressão/PDF visual, aparelho físico, teclado virtual ou leitor de tela real;
+essas verificações de tecnologia assistiva permanecem pendentes e não foram
+inferidas de DOM, emulação ou Chromium headless. Estados de sucesso, erro e
+controle desabilitado foram preservados textualmente; o leitor de tela real
+para seleção, favorito, progresso e avisos ainda precisa ser conferido.
+
+O [quality-gate do PR #103](https://github.com/gesse-carlos/travel-planner/actions/runs/53229852181)
+passou no head `5bc2622`, incluindo critérios, testes unitários, build,
+integração local isolada e testes de banco Supabase local. O PR permanece
+aberto para revisão humana; não houve merge.
 
 ## UI-03 integrada
 
