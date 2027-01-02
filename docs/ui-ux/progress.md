@@ -11,7 +11,7 @@ no GitHub. O CI e as verificações em dispositivos reais têm alcances diferent
 | [UI-01](tasks/UI-01.md) | Integrada com pendências de validação | [PR #98](https://github.com/gesse-carlos/travel-planner/pull/98) · salvamento e erros recuperáveis |
 | [UI-02](tasks/UI-02.md) | Integrada com pendências de validação | [PR #100](https://github.com/gesse-carlos/travel-planner/pull/100) · calendário, navegação, abas e checklist |
 | [UI-03](tasks/UI-03.md) | Integrada | [PR #101](https://github.com/gesse-carlos/travel-planner/pull/101) · merge `d36e129` · quality-gate após merge aprovado |
-| [UI-04](tasks/UI-04.md) | PR aberto; aguarda merge | [PR #102](https://github.com/gesse-carlos/travel-planner/pull/102) · SHA `bc37156` · quality-gate aprovado; pendem validações reais |
+| [UI-04](tasks/UI-04.md) | PR aberto; aguarda merge | [PR #102](https://github.com/gesse-carlos/travel-planner/pull/102) · quality-gate aprovado; pendem validações reais |
 | [UI-05](tasks/UI-05.md) | Condicionada a novas medições | Conferir contraste, foco com seleção e equivalência da legenda de progresso. |
 
 ## UI-04 — PR aberto
@@ -44,7 +44,7 @@ tecnologia assistiva real permanecem pendentes e não serão inferidos a partir
 da janela de 1180 px ou de testes DOM.
 
 O [PR #102](https://github.com/gesse-carlos/travel-planner/pull/102) foi
-publicado contra `main` no SHA `bc37156`. O quality-gate do PR passou no
+publicado contra `main`. O quality-gate do PR passou no
 [run #222](https://github.com/gesse-carlos/travel-planner/actions/runs/53224952602),
 incluindo critérios, testes, build e integração local isolada; o preview do
 Vercel está pronto. O PR permanece aberto e não foi mergeado.
