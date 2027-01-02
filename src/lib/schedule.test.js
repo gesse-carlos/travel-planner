@@ -15,6 +15,16 @@ describe('derivação do cronograma', () => {
     expect(selected.id).toBe('later');
   });
 
+  it('AC-ROTEIRO-01: prefere a etapa de chegada quando intervalos de visitas se sobrepõem', () => {
+    const overlapping = [
+      { id: 'old', name: 'Londres', city: 'Londres', type: 'destination', startDate: '2027-11-26', endDate: '2027-11-30' },
+      { id: 'arrival', name: 'Londres', city: 'Londres', type: 'destination', startDate: '2027-11-30', endDate: '2027-12-03' },
+    ];
+    const { stopDates } = deriveSchedule({ stops: overlapping, trip });
+
+    expect(findScheduleStop(stopDates, '2027-11-30', (stop) => stop.city === 'Londres').id).toBe('arrival');
+  });
+
   it('AC-CRONO-04: centraliza a ordem, o total alocado e o fim inclusivo da viagem', () => {
     const { stopDates, sumDays, balance, tripEnd } = deriveSchedule({ stops, trip });
 

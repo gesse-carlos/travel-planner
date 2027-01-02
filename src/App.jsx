@@ -9,7 +9,7 @@ import { downloadJson } from './trip/storage/downloadJson.js';
 import LocalTripRecovery from './components/LocalTripRecovery.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
 import { getPageFromPath, getPathForPage } from './lib/routes.js';
-import { allocatedDays, getMaxAllocatedDays, getParentStopOptions, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, reconcileDayTrips, resizeStopAllocations, shiftStopDates, sumAllocatedDays } from './lib/stops.js';
+import { allocatedDays, getMaxAllocatedDays, getMaxAllocatedNights, getParentStopOptions, getStopCheckout, getStopDateRanges, insertStopBeforeReturn, isValidStopCheckout, isValidStopDateRange, reconcileDayTrips, resizeStopAllocations, shiftStopDates, sumAllocatedDays, tripNights } from './lib/stops.js';
 import { deriveSchedule, findScheduleStop, matchesStopLocation } from './lib/schedule.js';
 import { findStayConflicts } from './features/stay/domain/stayDates.js';
 import { createStayActions } from './features/stay/actions/stayActions.js';
@@ -366,7 +366,7 @@ function AppContent({ session, localTrip, onReloadLocal }) {
 
   const dashboard = useMemo(() => getDashboardSummary(state), [state]);
   const { schedule, destinationStops, budget: budgetSummary, pendingPrep, pendingBookings } = dashboard;
-  const { stopDates, sumDays, balance, tripEnd } = schedule;
+  const { stopDates, sumDays, balance, tripEnd, tripNights: tripNightsTotal, nightModel } = schedule;
   const draftDays = Number(totalDaysDraft);
   const validDraftDays = Number.isSafeInteger(draftDays) && draftDays >= 1
     && draftDays <= dayDiff(state.trip.startDate, '9999-12-31');
@@ -550,6 +550,15 @@ function AppContent({ session, localTrip, onReloadLocal }) {
   };
 
   const collections = { activity: 'activities', stay: 'stays', transport: 'transports', localMovement: 'localMovements', budget: 'budgets', reservation: 'reservations', document: 'documents' };
+  const usedCitiesByCountry = () => {
+    const used = {};
+    [...state.stops, ...state.stays, ...state.activities].forEach((item) => {
+      if (!item.city || !item.country || item.country === 'flight') return;
+      const code = getCountryCode(item.country) || item.country;
+      used[code] = [...new Set([...(used[code] || []), item.city])];
+    });
+    return used;
+  };
   const openForm = (kind, item = null, initialValues = null) => {
     const config = modalConfigs[kind];
     const formItem = kind === 'stop' && item
@@ -609,6 +618,7 @@ function AppContent({ session, localTrip, onReloadLocal }) {
       tripId: cloudTripId,
       initialValues: nextInitialValues,
       locationSuggestions,
+      usedCities: usedCitiesByCountry(),
       suggestOrigin: kind === 'activity' ? suggestedOrigin : undefined,
       title: item ? (config.title.startsWith('Editar') ? config.title : `Editar ${config.title.toLowerCase().replace(/^adicionar /, '')}`) : config.title,
     });
@@ -741,13 +751,13 @@ function AppContent({ session, localTrip, onReloadLocal }) {
       return next;
     });
   };
-  const addStop = () => setModal({
+  const addStop = (initialOverrides = {}) => setModal({
     kind: 'newStop', title: 'Adicionar etapa ao cronograma', initialValues: (() => {
       const timeline = deriveSchedule(state).stopDates;
       const lastStage = [...timeline].reverse().find((stop) => stop.type !== 'flight' && stop.type !== 'day-trip');
       const startDate = lastStage ? addDays(lastStage.endDate, 1) : state.trip.startDate;
-      return { days: 1, type: 'destination', country: 'it', startDate, endDate: startDate };
-    })(), fields: [
+      return { days: 1, type: 'destination', country: 'it', startDate, endDate: startDate, ...initialOverrides };
+    })(), usedCities: usedCitiesByCountry(), fields: [
       { name: 'name', label: 'Nome da etapa', required: true },
       { name: 'country', label: 'País', type: 'select', options: () => [...europeanLocations.countries.map((country) => ({ value: country.code, label: country.name })), { value: 'flight', label: 'Transporte / voo' }] },
       { name: 'city', label: 'Cidade', type: 'select', visible: (values) => values.type !== 'flight', options: (values) => (europeanLocations.cities[values.country] || []).map((city) => ({ value: city, label: city })) },
@@ -757,6 +767,16 @@ function AppContent({ session, localTrip, onReloadLocal }) {
       { name: 'startDate', label: 'Data inicial / partida', type: 'date', required: true }, { name: 'endDate', label: 'Data final / chegada', type: 'date', required: true },
       { name: 'checkOut', label: 'Check-out do destino (opcional)', type: 'date' },
     ],
+  });
+  const addDayTrip = (parent) => addStop({
+    name: `Bate-volta em ${parent.city || parent.name}`,
+    type: 'day-trip',
+    parentStopId: parent.id,
+    country: parent.country,
+    city: parent.city || parent.name,
+    startDate: parent.startDate,
+    endDate: parent.startDate,
+    days: 0,
   });
   const withoutOrphanParent = (stop) => {
     if (stop.type === 'day-trip' || !('parentStopId' in stop)) return stop;
@@ -773,22 +793,39 @@ function AppContent({ session, localTrip, onReloadLocal }) {
     }
     return true;
   };
+  const isDestinationValues = (values) => !values.type || values.type === 'destination';
+  const normalizeDestinationValues = (values, isNew = false) => {
+    if (!isDestinationValues(values)) return values;
+    const checkOut = values.checkOut || (isNew && values.endDate ? addDays(values.endDate, 1) : '');
+    if (!checkOut) return values;
+    const nights = tripNights(values.startDate, checkOut);
+    return {
+      ...values,
+      startDate: values.startDate,
+      endDate: checkOut,
+      checkOut,
+      days: nights,
+    };
+  };
   const saveNewStop = (values) => {
-    const days = values.type === 'flight' ? 1 : Number(values.days);
+    const normalized = normalizeDestinationValues(values, true);
+    const days = normalized.type === 'flight' ? 1 : normalized.type === 'day-trip' ? 0 : isDestinationValues(normalized) && normalized.checkOut
+      ? getMaxAllocatedNights(normalized.startDate, normalized.checkOut) : Number(normalized.days);
     const current = stateRef.current;
     const available = Number(current.trip.totalDays) - sumAllocatedDays(current.stops);
-    if (!Number.isSafeInteger(days) || days < 1) throw formValidationError('Informe um número válido de dias alocados.', 'days');
-    if (!isValidStopDateRange(values.startDate, values.endDate)) throw formValidationError('Informe datas válidas e uma data final igual ou posterior à inicial.', 'endDate');
-    if ((!values.type || values.type === 'destination') && !isValidStopCheckout(values.endDate, values.checkOut)) throw formValidationError('O check-out deve ser uma data válida igual ou posterior ao fim do destino.', 'checkOut');
-    if (values.type === 'day-trip' && (days !== 1 || values.startDate !== values.endDate)) throw formValidationError('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.', 'endDate');
-    const parentValidation = validateDayTripParent(values, current);
+    if (!Number.isSafeInteger(days) || days < 0 || (!isDestinationValues(normalized) && normalized.type !== 'day-trip' && days < 1)) throw formValidationError('Informe um número válido de diárias.', isDestinationValues(normalized) ? 'checkOut' : 'days');
+    const dateEnd = isDestinationValues(normalized) && normalized.checkOut ? normalized.checkOut : normalized.endDate;
+    if (!isValidStopDateRange(normalized.startDate, dateEnd)) throw formValidationError('Informe datas válidas e uma data final igual ou posterior à inicial.', 'endDate');
+    if (isDestinationValues(normalized) && !isValidStopCheckout(normalized.startDate, normalized.checkOut)) throw formValidationError('O check-out deve ser uma data igual ou posterior ao check-in.', 'checkOut');
+    if (normalized.type === 'day-trip' && (days !== 0 || normalized.startDate !== normalized.endDate)) throw formValidationError('Bate-volta deve ter uma data de ida e retorno iguais, sem diária própria.', 'endDate');
+    const parentValidation = validateDayTripParent(normalized, current);
     if (parentValidation !== true) throw formValidationError(parentValidation, 'parentStopId');
-    const requested = allocatedDays({ type: values.type, days });
+    const requested = allocatedDays({ ...normalized, days });
     if (requested > available) {
-      setAllocation({ pending: { ...values, days, id: newId() }, amount: requested - available, mode: 'add' });
+      setAllocation({ pending: { ...normalized, days, id: newId() }, amount: requested - available, mode: 'add' });
       return;
     }
-    if (values.type !== 'flight' && days > getMaxAllocatedDays(values.startDate, values.endDate)) {
+    if (!isDestinationValues(normalized) && normalized.type !== 'flight' && days > getMaxAllocatedDays(normalized.startDate, normalized.endDate)) {
       throw formValidationError('A alocação não pode exceder os dias visíveis entre as datas da etapa.', 'days');
     }
     let applied = false;
@@ -796,7 +833,7 @@ function AppContent({ session, localTrip, onReloadLocal }) {
       const availableNow = Number(latest.trip.totalDays) - sumAllocatedDays(latest.stops);
       if (requested > availableNow) return latest;
       applied = true;
-      return { ...latest, stops: insertStopBeforeReturn(latest.stops, withoutOrphanParent({ ...values, days, id: newId(), country: values.country || 'it', type: values.type || 'destination' })) };
+      return { ...latest, stops: insertStopBeforeReturn(latest.stops, withoutOrphanParent({ ...normalized, days, id: newId(), country: normalized.country || 'it', type: normalized.type || 'destination' })) };
     }));
     if (!applied) throw formValidationError('O saldo mudou. Revise a alocação antes de salvar.');
     setModal(null);
@@ -805,23 +842,26 @@ function AppContent({ session, localTrip, onReloadLocal }) {
     if (modal.tripId !== tripIdRef.current) throw new Error('A viagem mudou. Reabra o formulário.');
     const current = stateRef.current;
     const values = mergeRecordEdit(modal.item, draft, stopFormValues(current, stopDates, modal.item.id));
-    const days = values.type === 'flight' ? 1 : Number(values.days);
+    const normalized = normalizeDestinationValues(values);
+    const days = normalized.type === 'flight' ? 1 : normalized.type === 'day-trip' ? 0 : isDestinationValues(normalized) && normalized.checkOut
+      ? getMaxAllocatedNights(normalized.startDate, normalized.checkOut) : Number(normalized.days);
     const target = current.stops.find((stop) => stop.id === modal.item.id);
     if (!target) throw formValidationError('A etapa não está mais disponível.');
     const available = Number(current.trip.totalDays) - sumAllocatedDays(current.stops);
-    if (!Number.isSafeInteger(days) || days < 1) throw formValidationError('Informe um número válido de dias alocados.', 'days');
-    if (!isValidStopDateRange(values.startDate, values.endDate)) throw formValidationError('Informe datas válidas e uma data final igual ou posterior à inicial.', 'endDate');
-    if ((!values.type || values.type === 'destination') && !isValidStopCheckout(values.endDate, values.checkOut)) throw formValidationError('O check-out deve ser uma data válida igual ou posterior ao fim do destino.', 'checkOut');
-    if (values.type === 'day-trip' && (days !== 1 || values.startDate !== values.endDate)) throw formValidationError('Bate-volta deve ter 1 dia e a mesma data de ida e retorno.', 'endDate');
-    const parentValidation = validateDayTripParent(values, current, target.id);
+    if (!Number.isSafeInteger(days) || days < 0 || (!isDestinationValues(normalized) && normalized.type !== 'day-trip' && days < 1)) throw formValidationError('Informe um número válido de diárias.', isDestinationValues(normalized) ? 'checkOut' : 'days');
+    const dateEnd = isDestinationValues(normalized) && normalized.checkOut ? normalized.checkOut : normalized.endDate;
+    if (!isValidStopDateRange(normalized.startDate, dateEnd)) throw formValidationError('Informe datas válidas e uma data final igual ou posterior à inicial.', 'endDate');
+    if (isDestinationValues(normalized) && !isValidStopCheckout(normalized.startDate, normalized.checkOut)) throw formValidationError('O check-out deve ser uma data igual ou posterior ao check-in.', 'checkOut');
+    if (normalized.type === 'day-trip' && (days !== 0 || normalized.startDate !== normalized.endDate)) throw formValidationError('Bate-volta deve ter uma data de ida e retorno iguais, sem diária própria.', 'endDate');
+    const parentValidation = validateDayTripParent(normalized, current, target.id);
     if (parentValidation !== true) throw formValidationError(parentValidation, 'parentStopId');
-    const requested = allocatedDays({ ...values, days });
+    const requested = allocatedDays({ ...normalized, days });
     const increase = requested - allocatedDays(target);
     if (increase > 0 && increase > available) {
-      setAllocation({ stopId: target.id, original: target, pending: { ...values, days }, amount: increase - available, mode: 'edit' });
+      setAllocation({ stopId: target.id, original: target, pending: { ...normalized, days }, amount: increase - available, mode: 'edit' });
       return;
     }
-    if (values.type !== 'flight' && days > getMaxAllocatedDays(values.startDate, values.endDate)) {
+    if (!isDestinationValues(normalized) && normalized.type !== 'flight' && days > getMaxAllocatedDays(normalized.startDate, normalized.endDate)) {
       throw formValidationError('A alocação não pode exceder os dias visíveis entre as datas da etapa.', 'days');
     }
     let applied = false;
@@ -831,7 +871,7 @@ function AppContent({ session, localTrip, onReloadLocal }) {
       const delta = requested - allocatedDays(actual);
       if (!actual || (delta > 0 && delta > availableNow)) return latest;
       applied = true;
-      const editedStops = latest.stops.map((stop) => stop.id === target.id ? withoutOrphanParent({ ...stop, ...values, days }) : stop);
+      const editedStops = latest.stops.map((stop) => stop.id === target.id ? withoutOrphanParent({ ...stop, ...normalized, days }) : stop);
       return { ...latest, stops: reconcileDayTrips(latest.stops, editedStops, latest.trip.startDate) };
     }));
     if (!applied) throw formValidationError('O saldo mudou. Revise a etapa antes de salvar.');
@@ -1019,8 +1059,8 @@ function AppContent({ session, localTrip, onReloadLocal }) {
   const deleteTask = (group, id) => setState((current) => ({ ...current, [group]: current[group].filter((task) => task.id !== id) }));
   const exportPdf = () => window.print();
 
-  const renderSchedulePage = () => renderSchedule({ state, totalDaysDraft, changeTotalDays, commitTotalDays, tripEnd: scheduleEnd, onEndDateChange, onStartDateChange, scheduleError, balance, sumDays, stopDates, dateConflicts, addStop, updateTrip, askAllocation, reorderStop, openForm, removeStop });
-  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, upcoming: dashboard.upcoming, staySummaries: dashboard.staySummaries, cloudReady, userId: authSession?.user?.id, profileIconsByUser, participants, cloudTripId, tripIconUrl: tripIconUrlsByTrip[cloudTripId] });
+  const renderSchedulePage = () => renderSchedule({ state, totalDaysDraft, changeTotalDays, commitTotalDays, tripEnd: scheduleEnd, onEndDateChange, onStartDateChange, scheduleError, balance, sumDays, tripNights: tripNightsTotal, nightModel, stopDates, coverage: schedule.coverage, dateConflicts, addStop, addDayTrip, askAllocation, reorderStop, openForm, removeStop });
+  const renderOverviewPage = () => renderOverview({ state, setState, tripEnd, destinationStops, setPage, sumDays, tripNights: tripNightsTotal, stopDates, totalPlanned, totalSpend, openForm, pendingPrep, pendingBookings, upcoming: dashboard.upcoming, staySummaries: dashboard.staySummaries, cloudReady, userId: authSession?.user?.id, profileIconsByUser, participants, cloudTripId, tripIconUrl: tripIconUrlsByTrip[cloudTripId] });
   const renderPlacesPage = () => renderPlaces({ state, setState, openForm, removeItem, travelers: state.trip.travelers?.length || 1 });
   const renderStaysPage = () => renderStays({ state, stopDates, dateConflicts, openForm, removeItem, updateStayDates, destinationStops, travelers: state.trip.travelers?.length || 1 });
   const preferMovement = (movementId) => setState((current) => {

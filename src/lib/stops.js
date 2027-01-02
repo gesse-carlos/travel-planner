@@ -11,9 +11,27 @@ export const isDayTrip = (stop) => stop?.type === 'day-trip';
 
 export const isFlight = (stop) => stop?.type === 'flight';
 
+export const tripDays = (startDate, endDate) => dayOffset(startDate, endDate) + 1;
+export const tripNights = (startDate, endDate) => Math.max(0, dayOffset(startDate, endDate));
+
+const hasExplicitCheckout = (stop) => !isFlight(stop) && !isDayTrip(stop)
+  && isValidStopDateRange(stop?.startDate, stop?.checkOut)
+  // A legacy record can have a custom check-out alongside its old inclusive
+  // endDate. Treat it as legacy until the person saves the new two-date form.
+  && (!stop?.endDate || stop.endDate === stop.checkOut);
+
+// New records use check-in/check-out as the source of truth. Legacy records keep
+// their inclusive `days` field until a person edits them, so opening a trip is
+// read-only and cannot silently convert historical data.
+export const stopNights = (stop) => {
+  if (isDayTrip(stop) || isFlight(stop)) return 0;
+  if (hasExplicitCheckout(stop)) return tripNights(stop.startDate, stop.checkOut);
+  return Number(stop?.days) || 0;
+};
+
 // Um bate-volta acontece dentro dos dias de outra etapa e um voo/transporte só tem data de
 // partida e de chegada: nenhum dos dois consome a distribuição de dias da viagem.
-export const allocatedDays = (stop) => (isDayTrip(stop) || isFlight(stop) ? 0 : Number(stop?.days) || 0);
+export const allocatedDays = (stop) => stopNights(stop);
 
 // Etapas que formam a sequência contínua de dias (destinos, inclusive os antigos sem tipo).
 const isChainStage = (stop) => !isFlight(stop) && !isDayTrip(stop);
@@ -64,7 +82,9 @@ const isDate = (value) => {
     && `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}` === value;
 };
 const stageDays = (stop) => Math.max(1, Number(stop.days) || 1);
-const isContiguous = (stop, nextStop) => nextStop.startDate === addCalendarDays(stop.endDate, 1);
+const isContiguous = (stop, nextStop) => nextStop.startDate === (hasExplicitCheckout(stop)
+  ? stop.checkOut
+  : addCalendarDays(stop.endDate, 1));
 const endDateForAllocation = (startDate, days) => addCalendarDays(startDate, days - 1);
 
 export const isValidStopDateRange = (startDate, endDate) =>
@@ -75,9 +95,59 @@ export const isValidStopCheckout = (endDate, checkOut) =>
 
 export const getStopCheckout = (stop) => stop.checkOut || (stop.end ? addCalendarDays(stop.end, 1) : '');
 
+export const getStopNightRange = (stop) => {
+  const start = stop?.start ?? stop?.startDate;
+  const checkout = getStopCheckout(stop);
+  if (!hasExplicitCheckout(stop) || !start || !checkout || !isValidStopDateRange(start, checkout) || tripNights(start, checkout) === 0) return null;
+  return { start, end: addCalendarDays(checkout, -1) };
+};
+
+export const getTripDurationSummary = (startDate, endDate) => ({
+  days: tripDays(startDate, endDate),
+  nights: tripNights(startDate, endDate),
+});
+
+export const getNightCoverage = ({ stops = [], tripStartDate, tripEndDate }) => {
+  const destinations = [];
+  const transit = [];
+  normalizeStops(stops).forEach((stop) => {
+    const range = getStopNightRange(stop);
+    if (range) destinations.push({ ...range, id: stop.id, name: stop.name, kind: 'destination' });
+    if (isFlight(stop) && Array.isArray(stop.transitNights)) {
+      stop.transitNights.filter((date) => date >= tripStartDate && date < tripEndDate)
+        .forEach((date) => transit.push({ date, id: stop.id, name: stop.name, kind: 'transit' }));
+    }
+  });
+  const byDate = new Map();
+  const add = (date, entry) => byDate.set(date, [...(byDate.get(date) || []), entry]);
+  destinations.forEach((range) => {
+    for (let date = range.start; date <= range.end; date = addCalendarDays(date, 1)) add(date, range);
+  });
+  transit.forEach((entry) => add(entry.date, entry));
+  const dates = [];
+  for (let date = tripStartDate; date && date < tripEndDate; date = addCalendarDays(date, 1)) dates.push(date);
+  const overlaps = dates.filter((date) => (byDate.get(date) || []).length > 1)
+    .map((date) => ({ date, entries: byDate.get(date) }));
+  const gaps = dates.filter((date) => !(byDate.get(date) || []).length);
+  return {
+    destinations,
+    transit,
+    byDate,
+    overlaps,
+    gaps,
+    allocatedNights: dates.filter((date) => byDate.has(date)).length,
+    availableNights: gaps.length,
+  };
+};
+
 export const getMaxAllocatedDays = (startDate, endDate) => {
   if (!isValidStopDateRange(startDate, endDate)) return 0;
   return Math.max(1, dayOffset(startDate, endDate) + 1);
+};
+
+export const getMaxAllocatedNights = (checkIn, checkOut) => {
+  if (!isValidStopDateRange(checkIn, checkOut)) return 0;
+  return Math.max(0, tripNights(checkIn, checkOut));
 };
 
 // Reconcile day trips after an edit or a redistribution. The visit keeps its
@@ -129,8 +199,9 @@ export const resizeStopAllocations = (stops, tripStartDate, allocations) => {
     const changed = Object.prototype.hasOwnProperty.call(allocations, range.id);
     const days = changed ? allocations[range.id] : stageDays(range);
     const startDate = addCalendarDays(range.startDate, shiftedEndBy);
+    const explicitCheckout = hasExplicitCheckout(range);
     const endDate = changed
-      ? endDateForAllocation(startDate, days)
+      ? explicitCheckout ? addCalendarDays(startDate, days) : endDateForAllocation(startDate, days)
       : addCalendarDays(range.endDate, shiftedEndBy);
     const endShift = dayOffset(range.endDate, endDate);
     const original = stops.find((stop) => stop.id === range.id);
@@ -139,6 +210,7 @@ export const resizeStopAllocations = (stops, tripStartDate, allocations) => {
     updated.set(range.id, {
       ...original,
       ...(changed ? { days } : {}),
+      ...(explicitCheckout ? { checkOut: endDate } : {}),
       ...(original.checkOut && isValidStopCheckout(range.endDate, original.checkOut)
         ? { checkOut: addCalendarDays(original.checkOut, endShift) } : {}),
       ...(changed || startDate !== range.startDate || endDate !== range.endDate
@@ -196,11 +268,12 @@ export const getStopDateRanges = (stops, tripStartDate) => {
   sequence.forEach((stop, index) => {
     if (!isChainStage(stop)) return;
     const days = stageDays(stop);
-    const startDate = isValidStopDateRange(stop.startDate, stop.endDate)
+    const hasDates = isValidStopDateRange(stop.startDate, stop.endDate) || hasExplicitCheckout(stop);
+    const startDate = hasDates
       ? stop.startDate
       : previous ? addCalendarDays(previous.endDate, 1) : tripStartDate;
-    const endDate = isValidStopDateRange(stop.startDate, stop.endDate)
-      ? stop.endDate
+    const endDate = hasDates
+      ? (hasExplicitCheckout(stop) ? stop.checkOut : stop.endDate)
       : addCalendarDays(startDate, days - 1);
     const range = { ...stop, startDate, endDate, start: startDate, end: endDate, orderIndex: index };
     previous = range;

@@ -37,7 +37,7 @@ describe('documento de impressão', () => {
     expect(doc.getByText(/01 de mai de 2027.*02 de mai de 2027/)).toBeTruthy();
     expect(doc.queryByText(/3 dias/)).toBeNull();
     expect(doc.queryByText(/podem ocupar um único dia alocado/)).toBeNull();
-    expect(doc.getByText('Datas de destinos incluem início e fim; voos mostram somente partida e chegada.')).toBeTruthy();
+    expect(doc.getByText(/Destinos mostram check-in.*check-out.*Voos mostram somente partida e chegada/)).toBeTruthy();
   });
 
   it('AC-PDF-04 / COR-04-D06: imprime trecho, legenda e deslocamento preferencial uma única vez', () => {
@@ -87,7 +87,7 @@ describe('documento de impressão', () => {
     expect(doc.getByText('Itália')).toBeTruthy();
     expect(doc.getByText(/01 de mai de 2027.*02 de mai de 2027/)).toBeTruthy();
     const dayTripDetails = doc.getAllByText(/sem pernoite/)[0];
-    expect(dayTripDetails.textContent).toContain('1 dia');
+    expect(dayTripDetails.textContent).not.toContain('dia');
     expect(dayTripDetails.textContent).toContain('dentro de Lisboa');
     expect(container.querySelector('input, textarea, select, button, [contenteditable="true"]')).toBeNull();
   });

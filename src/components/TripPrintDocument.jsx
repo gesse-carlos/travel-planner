@@ -2,6 +2,7 @@ import React from 'react';
 import { currency, fmtDate } from '../lib/format.js';
 import { countryNames } from '../data/countries.js';
 import { getPreferredMovements } from '../features/transport/domain/movementRules.js';
+import { getStopCheckout, stopNights } from '../lib/stops.js';
 
 const date = (value) => fmtDate(value, { day: '2-digit', month: 'short', year: 'numeric' });
 const fields = {
@@ -38,7 +39,7 @@ function TripPrintDocument({ state, stopDates, tripEnd }) {
       <p className="print-subtitle">Seu roteiro de viagem</p>
       <div className="print-summary">
         <div><span>Período</span><strong>{date(state.trip.startDate)} – {date(tripEnd)}</strong></div>
-        <div><span>Duração</span><strong>{state.trip.totalDays} {state.trip.totalDays === 1 ? 'dia' : 'dias'}</strong></div>
+        <div><span>Duração</span><strong>{state.trip.totalDays} {state.trip.totalDays === 1 ? 'dia' : 'dias'} · {Math.max(0, state.trip.totalDays - 1)} {state.trip.totalDays === 2 ? 'noite' : 'noites'}</strong></div>
         <div><span>Viajantes</span><strong>{state.trip.travelers.join(', ') || 'Não informados'}</strong></div>
       </div>
     </header>
@@ -49,14 +50,14 @@ function TripPrintDocument({ state, stopDates, tripEnd }) {
         <div><span className="print-type">{stop.type === 'flight' ? 'Voo / transporte' : stop.type === 'day-trip' ? 'Bate-volta' : 'Destino'}</span><h3>{stop.name}</h3>
           {stop.type === 'flight' && stop.segment?.trim() && <p>{stop.segment}</p>}
           {(stop.city && stop.city !== stop.name || stop.country && stop.country !== 'flight') && <p>{[stop.city !== stop.name && stop.city, stop.country !== 'flight' && (countryNames[stop.country] || stop.country)].filter(Boolean).join(' · ')}</p>}
-          <p><strong>{date(stop.start)}{stop.type !== 'day-trip' && <> {stop.type === 'flight' ? '→' : '–'} {date(stop.end)}</>}</strong>{stop.type !== 'flight' && <> · {stop.days} {stop.days === 1 ? 'dia' : 'dias'}</>}{stop.type === 'day-trip' && ` · sem pernoite${stopDates.find((other) => other.id === stop.parentStopId) ? ` · dentro de ${stopDates.find((other) => other.id === stop.parentStopId).name}` : ''}`}</p>
+          <p><strong>{date(stop.start)}{stop.type !== 'day-trip' && <> → {date(stop.type === 'flight' ? stop.end : getStopCheckout(stop))}</>}</strong>{stop.type !== 'flight' && stop.type !== 'day-trip' && <> · {stopNights(stop)} {stopNights(stop) === 1 ? 'diária' : 'diárias'}</>}{stop.type === 'day-trip' && ` · sem pernoite${stopDates.find((other) => other.id === stop.parentStopId) ? ` · dentro de ${stopDates.find((other) => other.id === stop.parentStopId).name}` : ''}`}</p>
         </div>
       </li>)}</ol> : <p>Nenhuma etapa cadastrada.</p>}
-      <p className="print-caption">Datas de destinos incluem início e fim; voos mostram somente partida e chegada.</p>
+      <p className="print-caption">Destinos mostram check-in → check-out; a diária ocupa a noite desde o check-in até a véspera do check-out. Voos mostram somente partida e chegada.</p>
       <dl className="print-legend" aria-label="Legenda do cronograma">
         <div><dt>Voo / transporte</dt><dd>partida → chegada, sem dias alocados</dd></div>
         <div><dt>Bate-volta</dt><dd>sem pernoite, dentro da etapa indicada</dd></div>
-        <div><dt>Destino</dt><dd>datas inclusivas e dias de permanência</dd></div>
+        <div><dt>Destino</dt><dd>check-in → check-out; diárias calculadas pela diferença entre as datas</dd></div>
       </dl>
     </section>
     <Records title="Lugares e atividades" items={state.activities} />

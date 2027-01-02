@@ -1,7 +1,11 @@
 import React from 'react';
 import Select from '../shared/ui/Select.jsx';
+import LocationSearch from './LocationSearch.jsx';
 
 function Field({ field, value, onChange, error }) {
+  if (field.type === 'location-search') {
+    return <LocationSearch field={field} value={value} onChange={onChange} error={error} cities={field.cities} usedCities={field.usedCities} />;
+  }
   const errorId = error ? `${field.name}-error` : undefined;
   const common = {
     id: field.name,

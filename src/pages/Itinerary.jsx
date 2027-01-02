@@ -43,7 +43,7 @@ function Itinerary({ state, tripIdentity = 'local', onAdd, onEdit, onDelete, onM
   const currentDate = selected || state.trip.startDate;
   const destination = useMemo(() => {
     return sortStopsByDate(getStopDateRanges(state.stops, state.trip.startDate))
-      .find((stop) => stop.type !== 'flight' && currentDate >= stop.startDate && currentDate <= stop.endDate) || null;
+      .filter((stop) => stop.type !== 'flight' && currentDate >= stop.startDate && currentDate <= stop.endDate).at(-1) || null;
   }, [state.stops, state.trip.startDate, currentDate]);
   const activities = state.activities
     .filter((item) => item.date === currentDate)
