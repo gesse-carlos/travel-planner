@@ -11,10 +11,10 @@ no GitHub. O CI e as verificações em dispositivos reais têm alcances diferent
 | [UI-01](tasks/UI-01.md) | Integrada com pendências de validação | [PR #98](https://github.com/gesse-carlos/travel-planner/pull/98) · salvamento e erros recuperáveis |
 | [UI-02](tasks/UI-02.md) | Integrada com pendências de validação | [PR #100](https://github.com/gesse-carlos/travel-planner/pull/100) · calendário, navegação, abas e checklist |
 | [UI-03](tasks/UI-03.md) | Integrada | [PR #101](https://github.com/gesse-carlos/travel-planner/pull/101) · merge `d36e129` · quality-gate após merge aprovado |
-| [UI-04](tasks/UI-04.md) | Implementada na branch; PR não publicado | nomes longos, filtros de Transportes e foco na transição 780 → 781 → 780 px; falta autorização explícita para publicar |
+| [UI-04](tasks/UI-04.md) | PR aberto; aguarda merge | [PR #102](https://github.com/gesse-carlos/travel-planner/pull/102) · SHA `bc37156` · quality-gate aprovado; pendem validações reais |
 | [UI-05](tasks/UI-05.md) | Condicionada a novas medições | Conferir contraste, foco com seleção e equivalência da legenda de progresso. |
 
-## UI-04 em execução
+## UI-04 — PR aberto
 
 Base de trabalho: `origin/main` em `d36e129` (merge humano do PR #101), com
 paridade confirmada antes da edição. Não havia branch, PR aberto ou commit
@@ -32,7 +32,7 @@ conta, compartilhamento, JSONB, RPC, RLS e Realtime não foram alterados.
 Critérios, escopos e matrizes afetados foram atualizados, e os testes novos ou
 modificados incluem os IDs correspondentes.
 
-Validação automatizada: testes direcionados da UI-04 (4 arquivos, 8 testes),
+Validação automatizada local: testes direcionados da UI-04 (4 arquivos, 8 testes),
 suíte completa (51 arquivos, 314 testes), build Vite (157 módulos), `git diff
 --check` e `npm run check:criteria -- origin/main` passaram. A medição
 observada no navegador local foi `innerWidth=1180`, `visualViewport.width=1165`,
@@ -42,6 +42,12 @@ cobertos separadamente; a verificação visual exata em 320, 390, 780, 781 e
 1280 px, impressão/PDF, emulação dedicada, aparelho físico, teclado virtual e
 tecnologia assistiva real permanecem pendentes e não serão inferidos a partir
 da janela de 1180 px ou de testes DOM.
+
+O [PR #102](https://github.com/gesse-carlos/travel-planner/pull/102) foi
+publicado contra `main` no SHA `bc37156`. O quality-gate do PR passou no
+[run #222](https://github.com/gesse-carlos/travel-planner/actions/runs/53224952602),
+incluindo critérios, testes, build e integração local isolada; o preview do
+Vercel está pronto. O PR permanece aberto e não foi mergeado.
 
 ## UI-03 integrada
 
