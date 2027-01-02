@@ -2,12 +2,12 @@
 
 [Progresso](progress.md) · [Execução](execution-policy.md) · [Modelo](model-policy.md) · [Evidências](README.md)
 
-O objetivo é permitir que uma pessoa em viagem reconheça o resultado de uma
-ação, consiga corrigir erros e navegue com segurança no celular e no desktop.
-O ciclo começa pela recuperação de dados e pela acessibilidade. Depois vêm
-o uso por toque, a adaptação à largura disponível e o contraste dos estados.
+**Plano concluído com a integração da UI-05 no [PR #103](https://github.com/gesse-carlos/travel-planner/pull/103).**
+As cinco unidades trataram de recuperação de dados, acessibilidade, uso por
+toque, adaptação à largura disponível e contraste. O [registro de encerramento](progress.md)
+reúne os commits, as validações e as limitações de cada entrega.
 
-## Unidades e ordem proposta
+## Unidades e ordem de implementação
 
 As prioridades de implementação vão de P0 (mais alta) a P2. Elas orientam
 o trabalho dentro de cada unidade. Os blocos P0 a P3 do [índice](README.md)
@@ -21,10 +21,10 @@ identificam a ordem dos ensaios anteriores e conservam sua classificação.
 | [UI-04](tasks/UI-04.md) | Identificar viagens e comparar dados sem perder contexto ao mudar de largura | P1 · UX-09, UX-11 / P2 · UX-10, UX-12 | Reproduzir cortes e excessos antes de editar. Conferir o foco com a navegação da UI-02. |
 | [UI-05](tasks/UI-05.md) | Ler textos e identificar estados nos dois temas | P1 · NOVO-RD-04 | Repetir as medições na revisão atual e verificar a função de cada indicador. |
 
-Cada ficha delimita um PR funcional possível. O número indica a sequência
-recomendada. As dependências técnicas e as condições de medição constam nas
-fichas. A preparação documental fica fora da contagem. Para selecionar a
-próxima unidade, confira o [progresso](progress.md) e o GitHub.
+As fichas preservam as condições de medição e o escopo de cada PR funcional.
+A preparação e o encerramento documentais ficam fora da contagem.
+Não há próxima unidade prevista. As [validações pendentes](progress.md#validações-pendentes)
+pertencem às entregas existentes.
 
 ## Como interpretar a cobertura
 
